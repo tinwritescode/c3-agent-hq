@@ -1,0 +1,89 @@
+---
+title: API Response & Pagination Standards
+description: Industry-standard REST response shapes (direct resource, RFC 9457 Problem Details, Cursor vs. Offset pagination) and why C3 NestJS defaults to keyset cursor pagination.
+---
+
+import { Tabs, TabItem, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="REST Standard" variant="tip" /> <Badge text="RFC 9457 + Keyset Pagination" variant="note" />
+
+C3 NestJS follows modern REST standards shared by **Stripe**, **Google AIP-158**, **GitHub**, and **RFC 9457** — wire-compatible down to the byte with Go C3 (including opaque pagination cursors!).
+
+---
+
+## 1. The Four Standard Response Shapes
+
+<Tabs>
+  <TabItem label="Single Resource (Default)">
+    Return the resource **directly** at the JSON root and rely on real HTTP status codes (`200`, `201`, `204`) plus headers (`ETag`, `Location`, `X-Request-Id`).
+
+    ```json title="GET /api/v1/notes/{id} -> 200 OK"
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "owner_id": "demo",
+      "title": "Master NestJS SoC",
+      "body": "Use battle-tested libraries behind clean seams.",
+      "version": 1,
+      "created_at": "2026-12-15T14:00:00.000Z",
+      "updated_at": "2026-12-15T14:00:00.000Z"
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Cursor Pagination (Default for Lists)">
+    **C3's default standard for all list endpoints (`CursorPage<T>`):**
+
+    ```json title="GET /api/v1/notes?limit=2 -> 200 OK"
+    {
+      "items": [ ... ],
+      "next_cursor": "eyJjIjoiMjAyNi0xMi0xNVQxNDowMDowMFoiLCJpIjoiNTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAwIn0",
+      "has_more": true,
+      "limit": 2
+    }
+    ```
+
+    When `has_more` is `true`, C3 NestJS also emits the RFC 8288 header:
+    `Link: </api/v1/notes?limit=2&cursor=...>; rel="next"`.
+  </TabItem>
+
+  <TabItem label="Offset Pagination (Admin Tables Only)">
+    Available via `createOffsetPage<T>` (`OffsetPage<T>`) for small, bounded admin tables where numbered page jumping is required:
+
+    ```json
+    {
+      "items": [ ... ],
+      "page": 1,
+      "limit": 20,
+      "total_items": 42,
+      "total_pages": 3,
+      "has_more": true
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Error (RFC 9457 Problem Details)">
+    Every `4xx` / `5xx` error uses `Content-Type: application/problem+json`:
+
+    ```json title="GET /api/v1/notes?cursor=bad!!! -> 400 Bad Request"
+    {
+      "title": "Bad Request",
+      "status": 400,
+      "detail": "invalid pagination cursor: invalid base64"
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+---
+
+## 2. Why Keyset Cursor Pagination Wins
+
+| Criterion | Cursor (Keyset) Pagination (**Default**) | Offset Pagination (`page` / `limit`) |
+|---|---|---|
+| **DB Performance** | **`O(1)` B-tree index seek** via `(created_at, id) > ($1, $2)` | **`O(N)` scan & discard** at deep pages |
+| **Write Consistency** | **Zero duplicates or skipped rows** under concurrent inserts | Drifts immediately on new writes |
+| **`COUNT(*)` Cost** | **None** (`LIMIT limit + 1` sentinel trick) | Extra `SELECT COUNT(*)` per request |
+
+<Aside type="tip" title="Go C3 Cursor Interoperability">
+  Both Go C3 and C3 NestJS encode cursors as base64url JSON `{"c":"<ISO8601-UTC>","i":"<uuid>"}` — a cursor issued by one server decodes seamlessly on the other.
+</Aside>

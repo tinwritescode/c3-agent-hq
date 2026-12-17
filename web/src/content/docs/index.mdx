@@ -1,0 +1,74 @@
+---
+title: C3 NestJS — Bun + Prisma Web Architecture
+description: Learn clean, production-ready NestJS (Bun + Prisma 7) web architecture phase by phase with OpenAPI 3.1 (Scalar), Clerk & JWT auth, PostgreSQL, and safe auto-migrations.
+template: splash
+hero:
+  tagline: Master Separation of Concerns, Layer Separation, DRY, Type-Safe Prisma, IETF RFC Compliance, Clerk/JWT Auth, and Zero-Downtime Migrations in NestJS on Bun.
+  actions:
+    - text: Start Phase 1
+      link: /phases/phase-1-layout-config-logging/
+      icon: right-arrow
+    - text: Quick Start
+      link: /getting-started/quickstart/
+      variant: secondary
+    - text: Original Go C3
+      link: https://github.com/tinwritescode/C3
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## Rule #0: Don't Reinvent the Wheel
+
+Instead of hand-rolling HTTP routers, JWT parsers, loggers, or ad-hoc error wrappers, **C3 NestJS** composes well-maintained TypeScript libraries on **Bun** behind narrow, testable seams — achieving 1:1 IETF RFC compliance with [C3](https://github.com/tinwritescode/C3).
+
+<CardGrid>
+  <Card title="NestJS 11 + Zod + OpenAPI 3.1 + Scalar" icon="rocket">
+    One Zod DTO class (`nestjs-zod`) acts as the single source of truth for request parsing, runtime schema validation (RFC 9457 `422`), OpenAPI 3.1.0, and interactive **Scalar** docs at `/docs`.
+  </Card>
+  <Card title="Clerk & Bearer JWT Auth" icon="approve-check-circle">
+    `@RequireBearerAuth()` enforces Clerk RS256 JWKS/PEM or local dev HS256 (`jose`) behind `AuthVerifier`, applies post-auth per-principal rate limiting, and annotates OpenAPI `bearerAuth` in one decorator.
+  </Card>
+  <Card title="PostgreSQL + Prisma 7 + Safe Migrations" icon="seti:db">
+    Type-safe Prisma 7 (`@prisma/adapter-pg` + `pg.Pool`) hidden behind consumer-owned repository seams, advisory-locked startup auto-migrations, and an automated Safe-Drop CI guard.
+  </Card>
+  <Card title="Strict Layer Separation & CI" icon="setting">
+    Domain services have zero NestJS, HTTP, JWT, or Prisma imports. GitHub Actions runs Biome, `tsc --noEmit`, `prisma validate`, Safe-Drop guard, and `bun test` against Postgres 16.
+  </Card>
+</CardGrid>
+
+## Jump Straight Into a Phase
+
+<CardGrid>
+  <LinkCard
+    title="Phase 1 — Layout, Config & Logging"
+    description="Vertical slices vs platform/, Zod-typed env config, prod JWT guard, and Pino."
+    href="/phases/phase-1-layout-config-logging/"
+  />
+  <LinkCard
+    title="Phase 2 — NestJS, Middleware & Shutdown"
+    description="RequestID, Pino request logging, security/HSTS, CORS, body limits, rate limits, and graceful shutdown."
+    href="/phases/phase-2-nestjs-middleware-shutdown/"
+  />
+  <LinkCard
+    title="Phase 3 — OpenAPI 3.1, Scalar & JWT Auth"
+    description="Zod DTOs, Scalar UI at /docs, @RequireBearerAuth(), Clerk RS256 JWKS/PEM, and local HS256."
+    href="/phases/phase-3-openapi-scalar-jwt/"
+  />
+  <LinkCard
+    title="Phase 4 — Vertical Slices & Type-Safe Prisma"
+    description="Pure domain model, consumer-owned repository seam, Prisma 7 adapter, and thin NestJS controller."
+    href="/phases/phase-4-vertical-slices-prisma/"
+  />
+  <LinkCard
+    title="Phase 5 — Postgres & Safe Auto-Migrations"
+    description="Docker Compose, pg_advisory_lock startup auto-migrations, @@ignore models, and Safe-Drop CI guard."
+    href="/phases/phase-5-postgres-safe-migrations/"
+  />
+  <LinkCard
+    title="Phase 6 — Testing, Linting & GitHub Actions CI"
+    description="bun test unit & Postgres 16 integration suites, Biome, tsc, and live Go-vs-NestJS 1:1 parity proof."
+    href="/phases/phase-6-testing-linting-ci/"
+  />
+</CardGrid>

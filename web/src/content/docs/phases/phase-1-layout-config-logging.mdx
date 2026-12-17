@@ -1,0 +1,40 @@
+---
+title: "Phase 1: Layout, Typed Config & Structured Logging"
+description: Days 1–2 — Stop scattering process.env and console.log across your NestJS backend. Build a thin Composition Root with Zod env validation and Pino.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Days 1–2" variant="tip" /> <Badge text="Foundation" variant="note" />
+
+**Goal:** Establish strict module boundaries (`src/platform/` vs `src/modules/`), parse and validate all environment variables once at startup with fail-fast production guards, and inject structured Pino logging explicitly.
+
+---
+
+## Why This Phase Matters
+
+Scattering `process.env.JWT_SECRET` or `console.log(...)` across services creates hidden coupling, weak production defaults, and unreadable logs. C3 NestJS mirrors Go C3's Phase 1 discipline:
+
+<Steps>
+
+1. **Zod-Validated Typed Env Config (`src/config/config.ts`)**
+
+   `loadConfig()` parses every env var once using Zod, supports Go-style duration strings (`10s`, `30m`, `24h`) and byte limits (`1M`, `32B`), honors Railway's `PORT` override, and enforces startup invariants:
+   - `AUTH_PROVIDER=clerk` fails fast if neither `CLERK_SECRET_KEY` nor `CLERK_JWT_KEY` is provided.
+   - `AUTH_PROVIDER=local` in `APP_ENV=production` rejects empty, default, or `< 32`-byte `JWT_SECRET` values (RFC 7518 §3.2).
+
+2. **Structured Logging with Pino (`src/platform/logger/logger.ts`)**
+
+   - Production emits machine-parseable ISO-timestamped JSON logs (`pino`).
+   - Development renders colorized pretty output (`pino-pretty`).
+   - Tests receive `createSilentLogger()` with zero noisy stdout.
+
+3. **Thin Composition Root (`src/main.ts`)**
+
+   `main()` is the only place that wires concrete infrastructure (`PrismaService`, `runMigrations`, `PrismaNoteRepository`, `PrismaIdempotencyStore`) into `AppModule.forRoot(...)`.
+
+</Steps>
+
+<Aside type="tip" title="Zero console.log Rule">
+  Every module receives a scoped child logger (`log.child({ module: 'note' })`) via dependency injection so every log line carries structured fields (`request_id`, `note_id`, `owner_id`) without touching global console output.
+</Aside>

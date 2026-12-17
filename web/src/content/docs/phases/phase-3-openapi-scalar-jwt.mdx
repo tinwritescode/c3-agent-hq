@@ -1,0 +1,43 @@
+---
+title: "Phase 3: OpenAPI 3.1, Scalar UI & JWT BearerAuth"
+description: Days 5–6 — Drive validation, OpenAPI 3.1.0, and Scalar UI from Zod DTOs, and enforce Clerk or local HS256 JWT auth from a single @RequireBearerAuth() decorator.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Days 5–6" variant="tip" /> <Badge text="API Contract & Auth" variant="note" />
+
+**Goal:** Eliminate drift between TypeScript types, runtime validation, OpenAPI specs, and authentication guards.
+
+---
+
+## Single Source of Truth (DRY)
+
+<Steps>
+
+1. **Zod DTOs (`nestjs-zod`) → Validation + OpenAPI 3.1 + Scalar UI**
+
+   Each request and response schema is declared once with `zod` and wrapped in `createZodDto(...)`. The global `ZodValidationPipe` rejects malformed inputs with **RFC 9457 `422 Unprocessable Entity`** (`application/problem+json`), while `@nestjs/swagger` + `cleanupOpenApiDoc` emits **OpenAPI 3.1.0** at `/openapi.json` and `/openapi.yaml`, rendered by `@scalar/nestjs-api-reference` (`theme: 'kepler'`, `darkMode: true`) at `/docs`.
+
+2. **Narrow `AuthVerifier` Seam (`src/platform/auth/auth.types.ts`)**
+
+   Both `ClerkVerifier` (RS256 JWKS / static PEM for production) and `LocalTokenManager` (HS256 via `jose` for zero-setup dev) implement the exact same one-method interface:
+
+   ```ts
+   export interface AuthVerifier {
+     verify(rawToken: string): Promise<Principal>;
+   }
+   ```
+
+3. **One Decorator for Auth, OpenAPI Security, and Principal Rate Limiting**
+
+   Applying `@RequireBearerAuth()` on a controller or route:
+   - Adds OpenAPI `security: [{ bearerAuth: [] }]` so Scalar displays the lock icon and sends `Authorization: Bearer ...`.
+   - Runs `BearerAuthGuard` (emits `WWW-Authenticate: Bearer realm="c3-api"` + `401` RFC 9457 on failure).
+   - Runs `PrincipalRateLimitGuard` keyed strictly on verified `principal.user_id`.
+
+</Steps>
+
+<Aside type="tip" title="Automatic Local Route Isolation">
+  `POST /api/v1/auth/token` is mounted **only** when `AUTH_PROVIDER=local`. Switching to `AUTH_PROVIDER=clerk` removes the demo login route completely while keeping `GET /api/v1/auth/me` and all protected routes identical.
+</Aside>

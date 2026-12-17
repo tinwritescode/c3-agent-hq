@@ -1,0 +1,44 @@
+---
+title: Safe Schema Migrations (Deprecate-before-Drop)
+description: Zero-downtime Expand–Contract policy enforced automatically by C3 NestJS's Bun tests and GitHub Actions CI.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+
+**Golden Rule:** Never `DROP TABLE` or `DROP COLUMN` in the same release that removes application code referencing it.
+
+<Aside type="danger" title="Why Immediate Drops Break Production">
+  During rolling deployments (Kubernetes, Railway, ECS, blue/green), Release N-1 containers continue querying PostgreSQL while Release N boots and runs startup auto-migrations. Dropping a table or column immediately crashes Release N-1 traffic and prevents safe rollback.
+</Aside>
+
+---
+
+## Two-Release Expand–Contract Workflow
+
+<Steps>
+
+1. **Release N — Deprecate, Don't Drop**
+   - Remove all TypeScript/Prisma reads & writes referencing the obsolete table or column.
+   - Mark the obsolete model `@@ignore` in `prisma/schema.prisma` so Prisma Client generates zero accessors for it while schema validation stays clean.
+   - Add a forward migration (`prisma/migrations/<version>_<name>/migration.sql`) annotating the table/column with `COMMENT ON TABLE/COLUMN`.
+   - Record it in `prisma/DEPRECATED.md` and deploy Release N across all environments.
+
+2. **Release N+1 — Physical Drop With Explicit Confirmation**
+   - Once all environments run Release N cleanly and rollback to Release N-1 is no longer needed, add a cleanup migration referencing the earlier deprecation version:
+
+   ```sql
+   -- safe-drop: deprecated-in=00005 confirmed-unused-in-all-envs
+   DROP TABLE IF EXISTS refresh_tokens;
+   ```
+
+   - Remove the `@@ignore` model from `prisma/schema.prisma` and update `prisma/DEPRECATED.md`.
+
+</Steps>
+
+## Automated CI Enforcement (`src/platform/database/migration-guard.ts`)
+
+`bun run test:guard` (and `bun test`) scans every `prisma/migrations/*/migration.sql` file using a single-pass lexical SQL comment stripper (preventing `-- note /* ...` comment tricks) and fails CI on:
+- Direct `DROP TABLE`
+- Direct `ALTER TABLE ... DROP COLUMN`
+- PostgreSQL shorthand `ALTER TABLE ... DROP <col>` (single- and multi-action statements)
+- Missing or invalid `-- safe-drop: deprecated-in=<earlier_version> confirmed-unused-in-all-envs` headers

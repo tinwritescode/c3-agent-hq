@@ -1,0 +1,39 @@
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Content-Security-Policy "upgrade-insecure-requests"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	@immutable {
+		path /_astro/*
+	}
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	@revalidating {
+		not path /_astro/* /healthz
+	}
+	header @revalidating Cache-Control "public, max-age=300, stale-while-revalidate=86400"
+
+	handle {
+		file_server
+	}
+
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}

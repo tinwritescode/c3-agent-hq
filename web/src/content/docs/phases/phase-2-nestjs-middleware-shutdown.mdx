@@ -1,0 +1,33 @@
+---
+title: "Phase 2: NestJS, Middleware Pipeline & Graceful Shutdown"
+description: Days 3–4 — Wire cross-cutting HTTP concerns once in src/platform/httpserver and shut down cleanly on SIGINT/SIGTERM.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Days 3–4" variant="tip" /> <Badge text="HTTP Platform" variant="note" />
+
+**Goal:** Configure every cross-cutting HTTP safeguard **once** in `src/platform/httpserver/http-setup.ts` so feature controllers stay tiny and focused purely on transport mapping.
+
+---
+
+## Single HTTP Pipeline (`bootstrapHttpApp`)
+
+Both `src/main.ts` and `src/test/http-test-helper.ts` call the exact same `bootstrapHttpApp()` function (DRY), which installs middlewares in deterministic order:
+
+<Steps>
+
+1. **Request ID (`X-Request-Id`)** — Propagates caller-supplied IDs or generates a UUID per request.
+2. **Structured Pino Request Logger** — Logs `method`, `path` (URI path only, **never** raw query strings), `status`, `latency_ms`, and `request_id`.
+3. **Security Headers & Production HSTS** — Emits `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Strict-Transport-Security: max-age=31536000` on HTTPS/trusted-proxy requests in production.
+4. **CORS** — Automatically disables `Access-Control-Allow-Credentials` when `*` is configured, exposes `ETag`, `Location`, `Link`, `Retry-After`, `X-RateLimit-Limit`, `Idempotency-Replayed`, and answers `OPTIONS` preflights with `204 No Content`.
+5. **Proxy-Aware IP Rate Limiters** — Edge 4× NAT IP ceiling (skipping `/healthz`, `/docs`, `/openapi*`) plus strict `/api/v1/auth/token` IP bucket. Walks `X-Forwarded-For` right-to-left across loopback, private, link-local, and RFC 6598 CGNAT (`100.64.0.0/10`) hops when `TRUST_PROXY_HEADERS=true`.
+6. **Timeouts (`READ_TIMEOUT`, `WRITE_TIMEOUT`, `IDLE_TIMEOUT`, `REQUEST_TIMEOUT`) & Streaming BodyLimit (`413`)** — Maps `READ_TIMEOUT` to Node/Bun `requestTimeout` & `headersTimeout`, `IDLE_TIMEOUT` to `keepAliveTimeout`, enforces wall-clock `WRITE_TIMEOUT` on response writes, cancels downstream PostgreSQL queries on `REQUEST_TIMEOUT` via `AbortController` (`set_config('statement_timeout', ..., true)` + `pg_cancel_backend`), and captures `rawBody` in a `WeakMap` `RequestContext` while rejecting oversized chunked/streaming bodies with RFC 9457 `413 Payload Too Large`.
+7. **Global RFC 9457 `ProblemDetailsFilter`** — Serializes every `4xx`/`5xx` exception as `application/problem+json` and masks internal `500` causes.
+8. **Graceful Shutdown (`src/main.ts`)** — Listens for `SIGINT` / `SIGTERM`, disposes rate-limiter timers, drains NestJS HTTP connections, and disconnects Prisma cleanly within `SHUTDOWN_TIMEOUT`.
+
+</Steps>
+
+<Aside type="caution" title="Always Pass bodyParser: false to NestFactory.create">
+  Disabling NestJS's default Express body parser ensures `http-setup.ts` owns both `BODY_LIMIT` enforcement and `req.rawBody` byte capture for exact SHA-256 idempotency hashing.
+</Aside>

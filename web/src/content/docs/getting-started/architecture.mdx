@@ -1,0 +1,56 @@
+---
+title: Architecture & Separation of Concerns
+description: Understand C3 NestJS's directory layout, inward dependency direction, Composition Root, and why domain modules stay 100% framework- and ORM-agnostic.
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+C3 NestJS organizes code by **vertical feature slices** (`src/modules/note/`) plus shared **platform infrastructure** (`src/platform/`), wired together once in the thin **Composition Root** (`src/main.ts`).
+
+## Repository Map
+
+<FileTree>
+
+- .github/workflows/
+  - ci.yml Automated PR CI (Biome, tsc, Prisma validate, Safe-Drop guard, Postgres 16 tests, build, docs)
+- prisma/
+  - schema.prisma Active Note & IdempotencyKey models + @@ignore Phase-1 deprecated tables
+  - DEPRECATED.md Expand-Contract deprecation registry
+  - migrations/ Forward SQL migrations guarded by Safe-Drop CI tests
+- src/
+  - main.ts Composition Root ONLY (config, logger, Prisma, migrator, NestJS bootstrap, shutdown)
+  - app.module.ts Thin DI root wiring platform & feature slices
+  - config/ Zod-validated env config + Railway PORT + prod guards
+  - platform/
+    - auth/ AuthVerifier seam (ClerkVerifier + LocalTokenManager) + @RequireBearerAuth()
+    - database/ PrismaService (pg.Pool + PrismaPg) + advisory-locked migrator + Safe-Drop guard
+    - httpserver/ Express pipeline + OpenAPI 3.1 + Scalar + 3-tier RateLimiter + RFC 9457 filter
+    - idempotency/ IdempotencyInterceptor + PrismaIdempotencyStore + MemoryIdempotencyStore
+    - logger/ Pino structured logger factory
+    - pagination/ Generic CursorPage and OffsetPage + opaque base64url cursor
+  - modules/note/
+    - domain/ Pure Note model, errors, NoteRepository interface + MemoryNoteRepository, NoteService
+    - infrastructure/ PrismaNoteRepository (Prisma types stop here)
+    - presentation/ Zod DTOs + thin NoteController
+- web/ Independent Astro Starlight docs site
+
+</FileTree>
+
+## Strict Inward Dependency Rule
+
+```text
+NoteController (HTTP / NestJS / Zod DTO)
+       │
+       ▼
+NoteService (Pure TypeScript — ZERO NestJS, Express, JWT, or Prisma imports)
+       │
+       ▼
+NoteRepository (Consumer-owned TypeScript interface in domain/)
+       ▲
+       │ implements
+PrismaNoteRepository (Prisma 7 + @prisma/adapter-pg)   │   MemoryNoteRepository (Unit Tests)
+```
+
+<Aside type="note" title="Why Domain Files Never Import Prisma or NestJS">
+  Keeping `src/modules/note/domain/` free of `@nestjs/*` and `PrismaClient` imports guarantees that every business rule (title rune length, partial PATCH semantics, BOLA owner scoping, cursor pagination, optimistic version conflict) executes in sub-millisecond `bun test` unit tests without booting NestJS or Postgres.
+</Aside>

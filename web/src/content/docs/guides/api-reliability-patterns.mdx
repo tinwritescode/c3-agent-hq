@@ -1,0 +1,43 @@
+---
+title: API Reliability & Production Edge Cases
+description: Real-world failure scenarios every production NestJS API must handle — Idempotency, Optimistic Concurrency, Rate Limiting, Transactions/Outbox, BOLA/IDOR, Timeouts, and Safe Evolution.
+---
+
+import { Aside, Steps, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Production Readiness" variant="tip" /> <Badge text="IETF RFC Matrix" variant="note" />
+
+Happy-path CRUD is the easy 20% of backend engineering. Production incidents happen in the remaining 80%. This guide maps all **10 essential production API edge cases** directly to official IETF RFCs and C3 NestJS implementations.
+
+## Standards & Maintained Libraries Compliance Matrix
+
+| Concern | Official Open Standard / IETF RFC | Implementation in C3 NestJS |
+|---|---|---|
+| **HTTP Errors** | **RFC 9457** (`application/problem+json`) | Global `ProblemDetailsFilter` + `sendProblemResponse` |
+| **API Schema & Docs** | **OpenAPI 3.1.0** | `nestjs-zod` + `@nestjs/swagger` + **Scalar UI** (`/docs`) |
+| **Authentication** | **RFC 7519** (JWT) + **RFC 6750** (`Bearer` + `WWW-Authenticate`) | `BearerAuthGuard` + `ClerkVerifier` (`@clerk/backend` + `jose`) / `LocalTokenManager` |
+| **Idempotency** | **`draft-ietf-httpapi-idempotency-key-header`** + **RFC 9651** | `IdempotencyInterceptor` + `PrismaIdempotencyStore` (`ON CONFLICT DO NOTHING`) |
+| **Optimistic Concurrency** | **RFC 9110 §8.8.3 / §13.1.1** (`ETag` + `If-Match` → `412`) + **RFC 6585** (`428`) | `PATCH /api/v1/notes/:id` (atomic `COALESCE` + `ANY` Prisma query) |
+| **Pagination & Linking** | **Google AIP-158** / Stripe Keyset Cursor + **RFC 8288** (`Link`) | `src/platform/pagination` + `(owner_id, created_at, id)` B-tree index |
+| **Rate Limiting** | **RFC 6585 §4** (`429`) + **RFC 9110 §10.2.3** (`Retry-After`) | Edge IP + Auth IP Express limiters + post-auth `PrincipalRateLimitGuard` |
+| **Migrations & SQL** | Expand–Contract (Deprecate-before-Drop) | `migrator.ts` (`pg_advisory_lock`) + Prisma 7 + `migration-guard.ts` |
+| **Logging & Config** | 12-Factor Env Config + Structured JSON | `pino` + Zod env validation (`src/config/config.ts`) |
+
+---
+
+## Key Production Patterns Built Into C3 NestJS
+
+<Steps>
+
+1. **Idempotent `POST` Retries (`Idempotency-Key`)** — Accepts unquoted or RFC 9651 quoted keys (≤ 128 chars), hashes `METHOD + PATH + rawBody` via SHA-256, acquires an atomic PostgreSQL lock (`ON CONFLICT DO NOTHING`), returns `409` while in-flight, `422` on payload mismatch, replays exact status/body/`ETag`/`Location`/`Link` + `Idempotency-Replayed: true`, and releases locks on transient `5xx` errors.
+2. **Optimistic Concurrency (`ETag` + `If-Match`)** — `GET`/`POST`/`PATCH` emit strong `ETag: "<version>"`. `PATCH` requires `If-Match` (`"1"`, `"1", "2"`, `*`) or fallback body `version`; missing both returns `428`, stale or weak `W/"1"` returns `412`, stale fallback `version` returns `409`.
+3. **3-Tier Rate Limiting (`429` + `Retry-After`)** — Edge IP 4× NAT ceiling, strict IP-only `/api/v1/auth/token` bucket (defeats forged `Authorization` bypass and leftmost `X-Forwarded-For` spoofing on CGNAT proxies), and post-auth verified `PrincipalRateLimitGuard`.
+4. **BOLA / IDOR Isolation** — Every read, update, and delete scopes Prisma queries by `owner_id = principal.user_id`, returning `404` for cross-user IDs.
+5. **Streaming Body Limits & Timeouts** — Rejects oversized chunked/streaming bodies with `413` Problem Details and enforces `REQUEST_TIMEOUT`, `READ_TIMEOUT`, `IDLE_TIMEOUT`, and bounded `SHUTDOWN_TIMEOUT`.
+6. **Error Masking & Observability** — Every response carries `X-Request-Id`, logs URI path only (never query strings), and masks internal `500` causes from clients while logging full context to Pino.
+
+</Steps>
+
+<Aside type="tip" title="Verify Everything Live">
+  Run `bun run prove:parity` to verify every single RFC scenario above side-by-side against the original Go C3 server.
+</Aside>

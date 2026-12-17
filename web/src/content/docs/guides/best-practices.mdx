@@ -1,0 +1,35 @@
+---
+title: Best Practices & IDE Setup
+description: Side-by-side Bad Practice vs. Best Practice comparisons for SoC, DRY, TypeScript modeling, Prisma seams, and IDE tooling.
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+## Bad Practice vs. Best Practice
+
+<Tabs>
+  <TabItem label="Separation of Concerns">
+    - **Bad Practice:** Fat NestJS services injecting `PrismaClient` directly, throwing `HttpException` inside business logic, and coupling domain entities to generated Prisma types.
+    - **Best Practice (C3 NestJS):** Vertical slices (`src/modules/note/`) with strict inward dependencies: `NoteController -> NoteService -> NoteRepository interface <- PrismaNoteRepository`. Domain files have **zero** `@nestjs/*`, Express, JWT, or Prisma imports.
+  </TabItem>
+
+  <TabItem label="DRY & TypeScript">
+    - **Bad Practice:** Duplicating Zod/class-validator schemas, Swagger `@ApiProperty` decorators, and manual TypeScript interfaces; scattering `as any` casts across code and tests.
+    - **Best Practice (C3 NestJS):** One Zod schema (`createZodDto`) drives validation, TypeScript types, and OpenAPI 3.1. Discriminated union error kinds (`const _exhaustive: never`), `unknown` over `any` (enforced by Biome `noExplicitAny: "error"`), and `@RequireBearerAuth()` unifying Auth + Principal RateLimit + OpenAPI `bearerAuth`.
+  </TabItem>
+
+  <TabItem label="Testing">
+    - **Bad Practice:** Mocking `PrismaClient` methods with brittle Jest spies or binding tests to hardcoded port `8080`.
+    - **Best Practice (C3 NestJS):** Swap `MemoryNoteRepository` for instant domain/HTTP tests, bind real HTTP test servers to OS-assigned ephemeral port `127.0.0.1:0`, and verify SQL behavior against real PostgreSQL 16 in integration tests.
+  </TabItem>
+</Tabs>
+
+## Recommended IDE Setup (VS Code / Cursor / WebStorm)
+
+1. Install the **Biome** extension and enable format-on-save (`biome.json` handles formatting, import sorting, and zero-`any` linting in ~10ms).
+2. Install the **Prisma** extension for syntax highlighting and schema formatting on `prisma/schema.prisma`.
+3. Configure TypeScript workspace SDK so strict checks (`strict`, `noUncheckedIndexedAccess`, `isolatedModules`) surface inline.
+
+<Aside type="tip" title="One-Command Pre-Push Verification">
+  Run `make ci` to verify Biome formatting/lint, `tsc --noEmit`, `prisma validate`, Safe-Drop migration guard, `bun test`, `bun run build`, and Starlight docs build.
+</Aside>

@@ -1,0 +1,42 @@
+---
+title: Adding a New API / Feature Service
+description: Mandatory design gate, vertical-slice file blueprint, and PR checklist when adding a new domain module to C3 NestJS.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Contributor Playbook" variant="tip" /> <Badge text="Vertical Slices" variant="note" />
+
+Whenever you add a new domain feature (e.g., `src/modules/task/` or `src/modules/order/`) to **C3 NestJS**, follow this blueprint and PR checklist so the codebase stays clean, DRY, testable, and RFC-compliant.
+
+---
+
+## Step 0: Design Gate (Before Writing Code)
+
+Answer these six questions before creating files:
+
+1. **AuthZ / BOLA:** Is every resource scoped by `owner_id` / `tenant_id` in Prisma queries?
+2. **Idempotency:** Are non-idempotent `POST` creations protected by `IdempotencyInterceptor` (`Idempotency-Key`) + DB `UNIQUE` constraints?
+3. **Concurrency:** Do mutable updates require RFC 9110 `ETag` + `If-Match` (`412` / `428`)?
+4. **Pagination:** Does every collection endpoint default to `CursorPage<T>` with a composite B-tree index `(owner_id, created_at, id)` and RFC 8288 `Link` header?
+5. **Rate Limiting:** Does the route inherit `@RequireBearerAuth()` (Bearer JWT + `PrincipalRateLimitGuard`)?
+6. **Migrations:** Are all DDL changes additive, or following two-phase Deprecate-before-Drop?
+
+---
+
+## Vertical Slice Blueprint (`src/modules/<feature>/`)
+
+<Steps>
+
+1. **`domain/<feature>.model.ts`** — Pure domain entities + discriminated domain errors (`ZERO` NestJS/Express/Prisma imports).
+2. **`domain/<feature>.repository.ts`** — Consumer-owned repository interface + `Memory<Feature>Repository`.
+3. **`domain/<feature>.service.ts`** — Pure business rules + `domain/<feature>.service.spec.ts`.
+4. **`infrastructure/prisma-<feature>.repository.ts`** — Thin Prisma 7 adapter + real Postgres spec (`prisma-<feature>.repository.spec.ts`).
+5. **`presentation/<feature>.dto.ts` & `<feature>.controller.ts`** — Single-source-of-truth Zod DTOs (`createZodDto`), `@RequireBearerAuth()`, `@UseInterceptors(IdempotencyInterceptor)`, RFC 9457 domain error mapping, and HTTP tests.
+6. **Wire in `src/app.module.ts` and `src/main.ts`** — Inject the concrete Prisma repository once in the Composition Root.
+
+</Steps>
+
+<Aside type="tip" title="PR Checklist">
+  Run `make ci` and confirm zero Biome errors, zero `tsc --noEmit` errors, valid Prisma schema, passing Safe-Drop migration guard, passing unit + Postgres tests, and updated OpenAPI 3.1 docs visible in `/docs`.
+</Aside>

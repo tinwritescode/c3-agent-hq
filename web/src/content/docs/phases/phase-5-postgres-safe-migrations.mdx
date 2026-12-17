@@ -1,0 +1,38 @@
+---
+title: "Phase 5: PostgreSQL, Prisma Migrations & Safe Auto-Migrations"
+description: Days 10–12 — Run PostgreSQL 16 locally with Docker Compose, auto-migrate on boot under Postgres session advisory locks, and block unsafe DROP migrations in CI.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Days 10–12" variant="tip" /> <Badge text="Zero-Downtime DB" variant="note" />
+
+**Goal:** Guarantee safe, repeatable PostgreSQL schema evolution across local dev, rolling multi-replica container deployments, and CI.
+
+---
+
+## How Startup Auto-Migrations Work (`src/platform/database/migrator.ts`)
+
+<Steps>
+
+1. **PostgreSQL Session Advisory Lock (`72707369`)**
+
+   When `DB_AUTO_MIGRATE=true`, `runMigrations()` acquires `pg_advisory_lock(72707369)` (the exact lock ID used by Prisma Migrate) on a dedicated connection so simultaneous replica boots serialize cleanly instead of racing on DDL.
+
+2. **`_prisma_migrations` Interoperability (Verified in Integration Tests)**
+
+   At runtime, `migrator.ts` runs each `prisma/migrations/<version>_<name>/migration.sql` inside a transaction over `pg.Pool` and records its SHA-256 checksum in `_prisma_migrations`. Integration tests explicitly run `bunx prisma migrate deploy` immediately after `runMigrations()` and assert `"No pending migrations to apply"`.
+
+3. **Zero-Drift Deprecation with `@@ignore`**
+
+   Tables deprecated during Release N of Expand–Contract (such as the legacy self-hosted auth tables annotated in `00005_deprecate_self_hosted_auth_tables`) are marked `@@ignore` in `prisma/schema.prisma`. Prisma Client generates **zero** application accessors for them while keeping schema validation clean until Release N+1 drops them.
+
+4. **Automated Safe-Drop CI Guard (`src/platform/database/migration-guard.ts`)**
+
+   Every `bun test` run scans all forward SQL migrations with a single-pass lexical comment stripper and blocks `DROP TABLE`, `DROP COLUMN`, and PostgreSQL shorthand `ALTER TABLE ... DROP <col>` unless annotated with `-- safe-drop: deprecated-in=<earlier_version> confirmed-unused-in-all-envs`.
+
+</Steps>
+
+<Aside type="tip" title="Zero-CLI Production Container">
+  Because `migrator.ts` executes migrations directly over `pg.Pool` at startup, the production Bun Docker image does not need to bundle the Prisma CLI binary at runtime.
+</Aside>

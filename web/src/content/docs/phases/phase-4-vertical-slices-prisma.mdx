@@ -1,0 +1,44 @@
+---
+title: "Phase 4: Vertical Slices & Type-Safe Prisma 7"
+description: Days 7–9 — Keep domain services 100% pure TypeScript while backing repositories with Prisma 7 (@prisma/adapter-pg) behind consumer-owned interfaces.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Days 7–9" variant="tip" /> <Badge text="Domain & Persistence" variant="note" />
+
+**Goal:** Build cohesive vertical feature slices (`src/modules/note/`) where business rules never import NestJS, Express, JWT, or Prisma, and database access stays 100% type-safe via Prisma 7.
+
+---
+
+## Inside the Note Vertical Slice (`src/modules/note/`)
+
+<Steps>
+
+1. **Domain Model & Discriminated Errors (`domain/note.model.ts`)**
+
+   Defines pure `Note`, `CreateNoteInput`, `UpdateNoteInput`, `ListNotesQuery`, and `NoteDomainError` subclasses discriminated by `kind` (`not_found`, `invalid_title`, `empty_update`, `invalid_version`, `conflict`, `invalid_owner`) so transport layers perform exhaustive mapping with `const _exhaustive: never`.
+
+2. **Consumer-Owned Repository Seam (`domain/note.repository.ts`)**
+
+   Declares the `NoteRepository` interface plus `MemoryNoteRepository` so domain and controller tests run in milliseconds without Postgres.
+
+3. **Pure Business Logic (`domain/note.service.ts`)**
+
+   Enforces owner validation, Unicode code-point rune length (`1..120`), partial PATCH rules, optimistic version preconditions, and N+1 cursor pagination (`createCursorPage`). Zero `@nestjs/*` or Prisma imports.
+
+4. **Thin Prisma 7 Adapter (`infrastructure/prisma-note.repository.ts`)**
+
+   Wraps `PrismaService` (`PrismaClient` + `@prisma/adapter-pg`):
+   - `list` uses PostgreSQL tuple keyset comparison `(created_at, id) > ($cursorCreatedAt, $cursorId)` against `idx_notes_owner_created_at` for O(1) index seeks.
+   - `update` uses an atomic `UPDATE ... SET title = COALESCE(...), body = COALESCE(...), version = version + 1 WHERE id = ... AND owner_id = ... AND (match_any OR version = ANY(...)) RETURNING ...` query and distinguishes `NoteNotFoundError` vs `NoteConflictError`.
+
+5. **Thin NestJS Controller (`presentation/note.controller.ts`)**
+
+   Handles RFC 9110 `ETag` / `If-Match` parsing (`*`, strong lists, weak ETag rejection → `412`), `428 Precondition Required`, `Location` header on `201`, RFC 8288 `Link` header on cursor pages, and maps domain errors to RFC 9457 Problem Details.
+
+</Steps>
+
+<Aside type="note" title="Prisma Types Never Leak">
+  Notice `PrismaClient` and generated Prisma types appear **only** inside `src/platform/database/` and `infrastructure/` repository files. Swapping or upgrading Prisma never touches domain logic or controllers.
+</Aside>

@@ -1,0 +1,127 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import type { z } from 'zod';
+import { AppModule, type AppModuleOptions } from '../app.module';
+import { type AppConfig, AUTH_PROVIDER_LOCAL, DEFAULT_JWT_SECRET } from '../config/config';
+import { MemoryNoteRepository } from '../modules/note/domain/note.repository';
+import { assertHttpServer, bootstrapHttpApp } from '../platform/httpserver/http-setup';
+import { MemoryIdempotencyStore } from '../platform/idempotency/idempotency.types';
+import { createSilentLogger } from '../platform/logger/logger';
+
+export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
+  return {
+    appEnv: 'development',
+    addr: '127.0.0.1:0',
+    port: '',
+    bodyLimit: '1M',
+    corsAllowOrigins: ['*'],
+    readTimeoutMs: 5_000,
+    writeTimeoutMs: 5_000,
+    idleTimeoutMs: 15_000,
+    requestTimeoutMs: 5_000,
+    shutdownTimeoutMs: 2_000,
+    rateLimitRps: 0,
+    rateLimitBurst: 0,
+    authRateLimitRps: 0,
+    authRateLimitBurst: 0,
+    trustProxyHeaders: false,
+    idempotencyTtlMs: 60 * 60 * 1000,
+
+    authProvider: AUTH_PROVIDER_LOCAL,
+
+    clerkSecretKey: '',
+    clerkJwtKey: '',
+    clerkAuthorizedParties: [],
+    clerkProxyUrl: '',
+
+    jwtSecret: DEFAULT_JWT_SECRET,
+    jwtIssuer: 'c3-test',
+    jwtTtlMs: 15 * 60 * 1000,
+    authDemoEnabled: true,
+    authDemoUsername: 'demo',
+    authDemoPassword: 'demo1234',
+
+    databaseUrl: 'postgres://postgres:postgres@localhost:5432/c3?sslmode=disable',
+    dbAutoMigrate: false,
+    dbMaxConns: 5,
+    dbMinConns: 0,
+    dbMaxConnLifetimeMs: 5 * 60 * 1000,
+    dbMaxConnIdleTimeMs: 60 * 1000,
+    dbConnectTimeoutMs: 5_000,
+    ...overrides,
+  };
+}
+
+/**
+ * Extracts the OS-assigned TCP port from a bound Node HTTP server without `as` casts.
+ */
+export function getBoundPort(server: unknown): number {
+  const httpServer = assertHttpServer(server);
+  const address = httpServer.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('expected TCP AddressInfo from bound HTTP server');
+  }
+  return address.port;
+}
+
+/**
+ * Parses a Fetch JSON response against a Zod schema (zero `as` casts in tests).
+ */
+export async function parseJsonResponse<T extends z.ZodType>(
+  res: Response,
+  schema: T,
+): Promise<z.infer<T>> {
+  const raw: unknown = await res.json();
+  return schema.parse(raw);
+}
+
+export interface RunningTestServer {
+  readonly app: INestApplication;
+  readonly baseUrl: string;
+  readonly port: number;
+  readonly close: () => Promise<void>;
+}
+
+/**
+ * Starts a real NestJS HTTP server bound to an OS-assigned ephemeral port (`127.0.0.1:0`)
+ * so parallel test suites never collide on hardcoded ports.
+ */
+export async function startTestServer(
+  options: Partial<AppModuleOptions> & { cfg?: AppConfig } = {},
+): Promise<RunningTestServer> {
+  const cfg = options.cfg ?? createTestConfig();
+  const log = options.log ?? createSilentLogger();
+
+  const app = await NestFactory.create(
+    AppModule.forRoot({
+      cfg,
+      log,
+      noteRepository: options.noteRepository ?? new MemoryNoteRepository(),
+      idempotencyStore: options.idempotencyStore ?? new MemoryIdempotencyStore(),
+      verifier: options.verifier,
+      tokenManager: options.tokenManager,
+      demoCredentials: options.demoCredentials,
+      mountLocalTokenRoute: options.mountLocalTokenRoute,
+    }),
+    {
+      bodyParser: false,
+      logger: false,
+    },
+  );
+
+  const handle = await bootstrapHttpApp({ app, cfg, log });
+  const httpServer = assertHttpServer(await app.listen(0, '127.0.0.1'));
+  const port = getBoundPort(httpServer);
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  return {
+    app,
+    baseUrl,
+    port,
+    close: async () => {
+      handle.dispose();
+      await app.close();
+    },
+  };
+}

@@ -1,0 +1,53 @@
+---
+title: Managed Authentication with Clerk
+description: Offload Google OAuth, Passwordless OTP/Magic Links, MFA, passkeys, and session lifecycle to Clerk while keeping C3 NestJS domain slices 100% SDK-agnostic.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="jose RS256 JWKS" variant="tip" /> <Badge text="Static PEM" variant="note" /> <Badge text="Zero Domain Lock-in" variant="success" />
+
+Rather than maintaining custom OAuth/OIDC callbacks, email OTP delivery, and refresh-token rotation tables, **C3 NestJS delegates production authentication to [Clerk](https://clerk.com)** behind the narrow `AuthVerifier` interface (`src/platform/auth/auth.types.ts`).
+
+---
+
+## 1. Narrow `AuthVerifier` Seam
+
+```ts
+export interface Principal {
+  readonly user_id: string;
+  readonly role: string;
+}
+
+export interface AuthVerifier {
+  verify(rawToken: string): Promise<Principal>;
+}
+```
+
+- **Local dev (`AUTH_PROVIDER=local`):** `LocalTokenManager` signs and verifies HS256 JWTs (`POST /api/v1/auth/token` + `GET /api/v1/auth/me`).
+- **Production (`AUTH_PROVIDER=clerk`):** `ClerkVerifier` validates Clerk RS256 session JWTs; `/api/v1/auth/token` is not mounted.
+
+---
+
+## 2. Production Hardening Built Into `ClerkVerifier`
+
+<Steps>
+
+1. **Two Verification Modes**
+   - **Static PEM (`CLERK_JWT_KEY`):** Parsed once at startup via `jose.importSPKI` (supports escaped `\n` from single-line env vars) for zero-network, zero per-request ASN.1 parsing overhead.
+   - **Cached JWKS (`CLERK_SECRET_KEY`):** Fetches `<CLERK_BACKEND_URL>/jwks` with a 1-hour cache, **singleflight coalescing** (10 concurrent cold-start requests trigger 1 `/jwks` fetch), **refresh rate limiting** (burst 2 / 10s to prevent random-`kid` amplification attacks), and a **1 MiB response cap**.
+
+2. **Strict Session Enforcement**
+   - Rejects tokens missing `sub`, `sid`, or `exp` so non-session JWT templates cannot be replayed.
+   - Rejects non-session Clerk `cat` headers and OAuth `at+jwt` tokens.
+   - Enforces valid Clerk issuer (`https://clerk.*`, `*.clerk.accounts*`, or `CLERK_PROXY_URL`).
+   - Enforces `CLERK_AUTHORIZED_PARTIES` (`azp` allowlist; rejects missing or disallowed `azp`).
+
+3. **Organization Role Mapping**
+   - Maps Clerk JWT v2 active org role (`o.rol: "admin"` → `"org:admin"`) and v1 `org_role`, defaulting to `"member"`.
+
+</Steps>
+
+<Aside type="caution" title="Never Trust Frontend User IDs in Request Bodies">
+  Always read the caller identity from `@CurrentPrincipal()` (populated by `BearerAuthGuard`) and pass `principal.user_id` into domain services and Prisma `WHERE owner_id = ...` filters.
+</Aside>

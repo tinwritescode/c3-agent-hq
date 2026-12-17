@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Note {
+  id        String   @id @db.Uuid
+  ownerId   String   @default("demo") @map("owner_id") @db.Text
+  title     String   @db.VarChar(120)
+  body      String   @default("") @db.Text
+  version   Int      @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@index([createdAt, id], map: "idx_notes_created_at")
+  @@index([ownerId, createdAt, id], map: "idx_notes_owner_created_at")
+  @@map("notes")
+}
+
+model IdempotencyKey {
+  principalId     String   @map("principal_id") @db.Text
+  key             String   @db.Text
+  method          String   @db.Text
+  path            String   @db.Text
+  requestHash     String   @map("request_hash") @db.Text
+  status          String   @default("in_progress") @db.Text
+  responseCode    Int      @default(0) @map("response_code")
+  responseBody    Bytes    @default(dbgenerated("''::bytea")) @map("response_body") @db.ByteA
+  contentType     String   @default("application/json") @map("content_type") @db.Text
+  responseHeaders Json     @default(dbgenerated("'{}'::jsonb")) @map("response_headers") @db.JsonB
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz
+
+  @@id([principalId, key])
+  @@index([expiresAt], map: "idx_idempotency_keys_expires_at")
+  @@map("idempotency_keys")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1 Deprecated Tables (Expand–Contract / Deprecate-before-Drop Policy)
+//
+// Marked @@ignore so Prisma Client generates ZERO application methods for them
+// while preserving zero-drift rolling deployments until Release N+1 drops them
+// with `-- safe-drop: deprecated-in=00005 confirmed-unused-in-all-envs`.
+// See prisma/DEPRECATED.md.
+// ---------------------------------------------------------------------------
+
+model DeprecatedUser {
+  id              String    @id @db.Uuid
+  email           String    @unique @db.Text
+  displayName     String    @default("") @map("display_name") @db.Text
+  role            String    @default("member") @db.Text
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@ignore
+  @@map("users")
+}
+
+model DeprecatedUserIdentity {
+  id              String   @id @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  provider        String   @db.Text
+  issuer          String   @db.Text
+  providerSubject String   @map("provider_subject") @db.Text
+  email           String   @db.Text
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([issuer, providerSubject])
+  @@index([userId], map: "idx_user_identities_user_id")
+  @@ignore
+  @@map("user_identities")
+}
+
+model DeprecatedAuthChallenge {
+  id             String    @id @db.Uuid
+  email          String    @db.Text
+  otpHash        String    @map("otp_hash") @db.Text
+  magicTokenHash String    @unique @map("magic_token_hash") @db.Text
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5) @map("max_attempts")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz
+  consumedAt     DateTime? @map("consumed_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([email, createdAt(sort: Desc)], map: "idx_auth_challenges_email_created")
+  @@index([expiresAt], map: "idx_auth_challenges_expires_at")
+  @@ignore
+  @@map("auth_challenges")
+}
+
+model DeprecatedOidcAuthState {
+  stateHash          String   @id @map("state_hash") @db.Text
+  provider           String   @db.Text
+  browserBindingHash String   @map("browser_binding_hash") @db.Text
+  nonce              String   @db.Text
+  pkceVerifier       String   @map("pkce_verifier") @db.Text
+  redirectTo         String   @default("") @map("redirect_to") @db.Text
+  expiresAt          DateTime @map("expires_at") @db.Timestamptz
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([expiresAt], map: "idx_oidc_auth_states_expires_at")
+  @@ignore
+  @@map("oidc_auth_states")
+}
+
+model DeprecatedOidcExchangeCode {
+  codeHash           String   @id @map("code_hash") @db.Text
+  userId             String   @map("user_id") @db.Uuid
+  browserBindingHash String   @map("browser_binding_hash") @db.Text
+  expiresAt          DateTime @map("expires_at") @db.Timestamptz
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([expiresAt], map: "idx_oidc_exchange_codes_expires_at")
+  @@ignore
+  @@map("oidc_exchange_codes")
+}
+
+model DeprecatedRefreshToken {
+  id           String    @id @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.Text
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz
+  replacedById String?   @map("replaced_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([familyId], map: "idx_refresh_tokens_family_id")
+  @@index([userId], map: "idx_refresh_tokens_user_id")
+  @@index([expiresAt], map: "idx_refresh_tokens_expires_at")
+  @@ignore
+  @@map("refresh_tokens")
+}
