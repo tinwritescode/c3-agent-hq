@@ -19,6 +19,7 @@ import { createSilentLogger } from '../logger/logger';
 import { assertHttpServer, bootstrapHttpApp } from './http-setup';
 import { internalServerProblem } from './problem-details';
 import { extractRealIp, isRequestSecure, type ProxyAwareRequest } from './proxy';
+import { RAPIDOC_SCRIPT_INTEGRITY, RAPIDOC_SCRIPT_URL } from './rapidoc';
 
 const openApiSummarySchema = z.object({
   openapi: z.string(),
@@ -70,7 +71,7 @@ class ProbeController {
 class ProbeModule {}
 
 describe('httpserver', () => {
-  test('serves Scalar UI at /docs, OpenAPI 3.1 JSON & YAML, masks 500s, handles 422 & CORS', async () => {
+  test('serves RapiDoc UI (1-click TRY + persist-auth) at /docs, OpenAPI 3.1 JSON & YAML, masks 500s, handles 422 & CORS', async () => {
     const cfg = createTestConfig({
       corsAllowOrigins: ['https://app.example.com'],
     });
@@ -98,13 +99,26 @@ describe('httpserver', () => {
     const baseUrl = `http://127.0.0.1:${port}`;
 
     try {
-      // 1. Serves modern Scalar UI at /docs instead of Swagger UI.
+      // 1. Serves RapiDoc UI (1-click inline TRY + persistent Bearer auth) at /docs.
       const docsRes = await fetch(`${baseUrl}/docs`);
       expect(docsRes.status).toBe(200);
       expect(docsRes.headers.get('content-type')).toContain('text/html');
-      const docsHtml = (await docsRes.text()).toLowerCase();
-      expect(docsHtml).toContain('scalar');
+      const docsHtml = await docsRes.text();
+      expect(docsHtml).toContain('<rapi-doc');
+      expect(docsHtml).toContain(`src="${RAPIDOC_SCRIPT_URL}"`);
+      expect(docsHtml).toContain(`integrity="${RAPIDOC_SCRIPT_INTEGRITY}"`);
+      expect(docsHtml).toContain('spec-url="/openapi.json"');
+      expect(docsHtml).toContain('color-scheme="dark"');
+      expect(docsHtml).toContain('persist-auth="true"');
+      expect(docsHtml).toContain('allow-try="true"');
+      expect(docsHtml).toContain('window.location.origin');
+      expect(docsHtml).toContain("setAttribute('server-url'");
+      expect(docsHtml).toContain("setAttribute('default-api-server'");
       expect(docsHtml).not.toContain('swagger-ui');
+
+      const docsHeadRes = await fetch(`${baseUrl}/docs`, { method: 'HEAD' });
+      expect(docsHeadRes.status).toBe(200);
+      expect(await docsHeadRes.text()).toBe('');
 
       // 2. Serves OpenAPI 3.1.0 JSON at /openapi.json and YAML at /openapi.yaml.
       const specRes = await fetch(`${baseUrl}/openapi.json`);

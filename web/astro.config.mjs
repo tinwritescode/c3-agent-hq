@@ -4,7 +4,7 @@ import starlightThemeVintage from 'starlight-theme-vintage';
 
 const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://c3.tinwritescode.xyz').replace(/\/+$/, '');
 const apiBaseUrl = (process.env.PUBLIC_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
-const scalarDocsUrl = `${apiBaseUrl}/docs`;
+const apiDocsUrl = `${apiBaseUrl}/docs`;
 
 export default defineConfig({
   site: siteUrl,
@@ -16,7 +16,7 @@ export default defineConfig({
     starlight({
       title: 'C3 NestJS Docs',
       description:
-        'Interactive learning guide for C3 NestJS — clean NestJS (Bun + Prisma 7) web architecture with OpenAPI 3.1 (Scalar), Clerk & JWT auth, PostgreSQL, and safe auto-migrations.',
+        'Interactive learning guide for C3 NestJS — clean NestJS (Bun + Prisma 7) web architecture with OpenAPI 3.1 (RapiDoc), Clerk & JWT auth, PostgreSQL, and safe auto-migrations.',
       plugins: [starlightThemeVintage()],
       head: [
         {
@@ -95,8 +95,8 @@ export default defineConfig({
             { label: 'Best Practices & IDE Setup', slug: 'guides/best-practices' },
             { label: 'Safe Schema Migrations', slug: 'guides/safe-migrations' },
             {
-              label: 'API Reference (Scalar)',
-              link: scalarDocsUrl,
+              label: 'API Reference (RapiDoc)',
+              link: apiDocsUrl,
               attrs: { target: '_blank', rel: 'noopener noreferrer' },
             },
           ],

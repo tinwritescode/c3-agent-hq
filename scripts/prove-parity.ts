@@ -306,25 +306,31 @@ async function run(): Promise<void> {
       return { goResult: '200 ok + headers', nestResult: '200 ok + headers' };
     });
 
-    // 2. Scalar UI at /docs
-    await record('OpenAPI 3.1', 'GET /docs serves Scalar UI (no Swagger UI)', async () => {
-      const [goRes, nestRes] = await Promise.all([
-        fetch(`${goBase}/docs`),
-        fetch(`${nestBase}/docs`),
-      ]);
-      assertEqual(goRes.status, 200, 'go docs');
-      assertEqual(nestRes.status, 200, 'nest docs');
-      const [goHtml, nestHtml] = [
-        (await goRes.text()).toLowerCase(),
-        (await nestRes.text()).toLowerCase(),
-      ];
-      assertTrue(goHtml.includes('scalar') && !goHtml.includes('swagger-ui'), 'go scalar html');
-      assertTrue(
-        nestHtml.includes('scalar') && !nestHtml.includes('swagger-ui'),
-        'nest scalar html',
-      );
-      return { goResult: '200 Scalar HTML', nestResult: '200 Scalar HTML' };
-    });
+    // 2. Interactive OpenAPI UI at /docs (Go: Scalar, Nest: RapiDoc 1-click TRY + persist-auth)
+    await record(
+      'OpenAPI 3.1',
+      'GET /docs serves interactive OpenAPI UI (no Swagger UI)',
+      async () => {
+        const [goRes, nestRes] = await Promise.all([
+          fetch(`${goBase}/docs`),
+          fetch(`${nestBase}/docs`),
+        ]);
+        assertEqual(goRes.status, 200, 'go docs');
+        assertEqual(nestRes.status, 200, 'nest docs');
+        const [goHtml, nestHtml] = [
+          (await goRes.text()).toLowerCase(),
+          (await nestRes.text()).toLowerCase(),
+        ];
+        assertTrue(goHtml.includes('scalar') && !goHtml.includes('swagger-ui'), 'go scalar html');
+        assertTrue(
+          nestHtml.includes('<rapi-doc') &&
+            nestHtml.includes('persist-auth="true"') &&
+            !nestHtml.includes('swagger-ui'),
+          'nest rapidoc html',
+        );
+        return { goResult: '200 Scalar HTML', nestResult: '200 RapiDoc HTML (persist-auth)' };
+      },
+    );
 
     // 3. OpenAPI 3.1.0 JSON exact paths, operationIds, and bearerAuth scheme
     await record('OpenAPI 3.1', 'GET /openapi.json paths, operationIds & bearerAuth', async () => {

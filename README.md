@@ -19,7 +19,7 @@
 
 **C3 NestJS** is a 1:1 architectural and wire-protocol remake of [C3](https://github.com/tinwritescode/C3) written in **NestJS + TypeScript on Bun + Prisma 7**, designed around the same three core principles:
 
-1. **Don't Reinvent the Wheel** — Compose battle-tested libraries (`@nestjs/core`, `@nestjs/swagger`, `nestjs-zod`, `zod`, `@scalar/nestjs-api-reference`, `jose`, `prisma` + `@prisma/adapter-pg`, `pino`, `@biomejs/biome`) behind narrow, testable seams.
+1. **Don't Reinvent the Wheel** — Compose battle-tested libraries (`@nestjs/core`, `@nestjs/swagger`, `nestjs-zod`, `zod`, `rapidoc`, `jose`, `prisma` + `@prisma/adapter-pg`, `pino`, `@biomejs/biome`) behind narrow, testable seams.
 2. **Strict Separation of Concerns (SoC) & DRY** — Organize features as vertical slices (`src/modules/note/`) where domain models and business services (`domain/`) have **zero NestJS, Express, HTTP, JWT, or Prisma imports**, wired once in a thin Composition Root (`src/main.ts`).
 3. **Production Reliability & IETF Standards** — Ship the mechanisms real production APIs require: `Idempotency-Key` deduplication (with RFC 9651 quoted strings), `ETag`/`If-Match` optimistic locking, keyset cursor pagination (wire-compatible with Go C3!), 3-tier rate limiting, advisory-locked startup migrations, and an automated CI guard against unsafe schema drops.
 
@@ -29,7 +29,7 @@
 
 ```mermaid
 flowchart LR
-    Client["Client / Scalar UI"] --> Express["Express Middleware<br/>RequestID · Pino Log · Security/HSTS<br/>CORS · BodyLimit · IP RateLimit"]
+    Client["Client / RapiDoc UI"] --> Express["Express Middleware<br/>RequestID · Pino Log · Security/HSTS<br/>CORS · BodyLimit · IP RateLimit"]
     Express --> Auth["BearerAuthGuard + PrincipalRateLimitGuard<br/>Clerk RS256 JWKS/PEM or Local HS256"]
     Auth --> Idem["IdempotencyInterceptor<br/>PostgreSQL ON CONFLICT Lock"]
     Idem --> Controller["NoteController + ZodValidationPipe<br/>OpenAPI 3.1 · RFC 9457 · ETag/If-Match"]
@@ -63,7 +63,7 @@ Every API convention maps directly to an official specification rather than ad-h
 | Capability | Standard / Specification | Implementation in C3 NestJS |
 |---|---|---|
 | **Error Responses** | **RFC 9457** (`application/problem+json`) | Global `ProblemDetailsFilter` + `sendProblemResponse` (masks internal `500` causes, honors `HEAD`) |
-| **API Schema & Docs** | **OpenAPI 3.1.0** | Zod schemas (`nestjs-zod` DTOs) drive validation, OpenAPI 3.1 (`/openapi.json`, `/openapi.yaml`), & **Scalar UI** at `/docs` |
+| **API Schema & Docs** | **OpenAPI 3.1.0** | Zod schemas (`nestjs-zod` DTOs) drive validation, OpenAPI 3.1 (`/openapi.json`, `/openapi.yaml`), & **RapiDoc UI** (`1-click TRY` + `persist-auth`) at `/docs` |
 | **Authentication** | **RFC 7519** (JWT) + **RFC 6750** (`Bearer` + `WWW-Authenticate`) + **RS256 JWKS** | Pluggable `AuthVerifier` seam: [**Clerk**](https://clerk.com) (`ClerkVerifier` with 1h cached + singleflight-coalesced + rate-limited JWKS / static PEM & compact base64 SPKI + `azp` & `sid` checks) for production, plus local HS256 (`LocalTokenManager` via `jose`) for zero-setup dev |
 | **Idempotency** | **`draft-ietf-httpapi-idempotency-key-header`** + **RFC 9651** | PostgreSQL-backed `Idempotency-Key` (`PrismaIdempotencyStore` `ON CONFLICT DO NOTHING`, `409` in-flight, `422` payload mismatch, `413` oversized streaming body, `Idempotency-Replayed: true`, replays `ETag`/`Location`/`Link`) |
 | **Optimistic Concurrency** | **RFC 9110** (`ETag` + `If-Match` → `412`) + **RFC 6585** (`428`) | Strong `ETag` on `GET`/`POST`/`PATCH` (`Location` on `201`), atomic partial `COALESCE` + owner-scoped `ANY` / `*` Prisma update (`409` on fallback body `version` mismatch, rejects weak `W/"..."`) |
@@ -78,7 +78,7 @@ Every API convention maps directly to an official specification rather than ad-h
 | Layer | Library / Tool | Responsibility |
 |---|---|---|
 | **Runtime & Framework** | [**Bun 1.4+**](https://bun.sh/) + [**NestJS 11**](https://nestjs.com/) (Express 5) | Fast TS runtime, DI modules, guards, interceptors, middleware, graceful shutdown |
-| **OpenAPI & Validation** | [`zod`](https://zod.dev/) + [`nestjs-zod`](https://github.com/BenLorantfy/nestjs-zod) + [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction) + [**Scalar**](https://scalar.com) | Single-source-of-truth DTO validation (`422` RFC 9457), OpenAPI 3.1.0 JSON/YAML, Scalar UI (`/docs`) |
+| **OpenAPI & Validation** | [`zod`](https://zod.dev/) + [`nestjs-zod`](https://github.com/BenLorantfy/nestjs-zod) + [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction) + [**RapiDoc**](https://rapidocweb.com) | Single-source-of-truth DTO validation (`422` RFC 9457), OpenAPI 3.1.0 JSON/YAML, RapiDoc 1-click UI (`/docs`) with persistent Bearer auth |
 | **Auth** | [`jose`](https://github.com/panva/jose) | Managed Clerk RS256 session JWTs (JWKS coalescing/rate-limiting + static PEM) & local dev HS256 JWTs behind `AuthVerifier` |
 | **PostgreSQL & ORM** | [**Prisma 7**](https://www.prisma.io/) + [`@prisma/adapter-pg`](https://www.prisma.io/docs/orm/overview/databases/postgresql) + [`pg`](https://node-postgres.com/) | Type-safe Prisma Client, `pg.Pool` tuning, composite keyset & atomic `COALESCE` optimistic queries |
 | **Migrations** | `src/platform/database/migrator.ts` (`_prisma_migrations` + `prisma migrate deploy` verified) + `migration-guard.ts` | Startup auto-migrations over `pg.Pool` under Postgres session advisory lock `72707369` (verified compatible with `bunx prisma migrate deploy`) + CI Safe-Drop policy enforcement |
@@ -124,7 +124,7 @@ c3-nest/
 │   ├── platform/
 │   │   ├── auth/                             # AuthVerifier seam (ClerkVerifier + LocalTokenManager) + @RequireBearerAuth
 │   │   ├── database/                         # PrismaService (pg.Pool + PrismaPg) + advisory-locked migrator + Safe-Drop guard
-│   │   ├── httpserver/                       # Express pipeline + OpenAPI 3.1 + Scalar + 3-tier RateLimiter + RFC 9457 filter
+│   │   ├── httpserver/                       # Express pipeline + OpenAPI 3.1 + RapiDoc + 3-tier RateLimiter + RFC 9457 filter
 │   │   ├── idempotency/                      # IdempotencyInterceptor + PrismaIdempotencyStore + MemoryIdempotencyStore
 │   │   ├── logger/                           # Pino structured logger factory (dev/prod)
 │   │   └── pagination/                       # Generic CursorPage<T> & OffsetPage<T> + opaque base64url cursor
@@ -164,7 +164,7 @@ cp .env.example .env
 bun install
 bun run prisma:generate
 make up            # Starts PostgreSQL 16 (or `make db-tools` for Adminer on :8081)
-make run           # Connects Prisma pool, runs advisory-locked migrations, serves API + Scalar at http://localhost:8080/docs
+make run           # Connects Prisma pool, runs advisory-locked migrations, serves API + RapiDoc at http://localhost:8080/docs
 ```
 
 Launch the interactive **Astro Starlight** learning docs locally:

@@ -1,7 +1,7 @@
 {
   "name": "c3-nest",
   "version": "1.0.0",
-  "description": "Production-grade NestJS (Bun + Prisma) web architecture — 1:1 remake of C3 with IETF RFC compliance, strict SoC, OpenAPI 3.1 + Scalar, Clerk/JWT auth, and zero-downtime migrations.",
+  "description": "Production-grade NestJS (Bun + Prisma) web architecture — 1:1 remake of C3 with IETF RFC compliance, strict SoC, OpenAPI 3.1 + RapiDoc, Clerk/JWT auth, and zero-downtime migrations.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -28,7 +28,6 @@
     "@nestjs/swagger": "^11.4.8",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "@scalar/nestjs-api-reference": "^1.2.50",
     "jose": "^6.3.1",
     "nestjs-zod": "^5.6.0",
     "pg": "^8.23.1",

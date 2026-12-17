@@ -3,7 +3,6 @@ import { Server as HttpServer } from 'node:http';
 import type { Socket } from 'node:net';
 import { HttpStatus, type INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
-import { apiReference } from '@scalar/nestjs-api-reference';
 import type express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
@@ -21,6 +20,7 @@ import {
   sendProblemResponse,
 } from './problem-details';
 import { isRequestSecure } from './proxy';
+import { renderRapiDocHtml } from './rapidoc';
 import { createIpRateLimiter } from './rate-limiter';
 import { ensureRequestContext } from './request-context';
 
@@ -255,7 +255,7 @@ export function attachServerTimeouts(params: {
  *   - Per-request `AbortController` observing BOTH `REQUEST_TIMEOUT` and client disconnect
  *   - ZodValidationPipe (single source of truth -> `422` strict / `415` media type / `400` empty or bad JSON)
  *   - Global ProblemDetailsFilter (`application/problem+json`, masks 500 causes)
- *   - OpenAPI 3.1.0 at `/openapi.json` & `/openapi.yaml` + Scalar UI at `/docs`
+ *   - OpenAPI 3.1.0 at `/openapi.json` & `/openapi.yaml` + RapiDoc UI (1-click TRY + persistent Bearer auth) at `/docs`
  */
 export async function bootstrapHttpApp(options: {
   app: INestApplication;
@@ -538,12 +538,12 @@ export async function bootstrapHttpApp(options: {
   app.useGlobalPipes(new C3ValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter(log));
 
-  // 11. OpenAPI 3.1.0 Spec + Scalar UI at /docs (replaces legacy Swagger UI).
+  // 11. OpenAPI 3.1.0 Spec + RapiDoc UI at /docs (1-click inline TRY + persist-auth).
   const swaggerBuilder = new DocumentBuilder()
     .setTitle('C3 API')
     .setVersion('1.0.0')
     .setDescription(
-      "Clean, idiomatic NestJS (Bun + Prisma) web architecture with OpenAPI 3.1 + Scalar, Clerk / Bearer JWT auth, RFC 9457 Problem Details, RFC 9110 ETag/If-Match, Idempotency-Key, Keyset Cursor Pagination, and Pino structured logging. Paste a Clerk session JWT (or local dev JWT from POST /api/v1/auth/token when AUTH_PROVIDER=local) into Scalar's bearerAuth box.",
+      "Clean, idiomatic NestJS (Bun + Prisma) web architecture with OpenAPI 3.1 + RapiDoc (1-click TRY + persistent Bearer auth), Clerk / Bearer JWT auth, RFC 9457 Problem Details, RFC 9110 ETag/If-Match, Idempotency-Key, Keyset Cursor Pagination, and Pino structured logging. Paste a Clerk session JWT (or local dev JWT from POST /api/v1/auth/token when AUTH_PROVIDER=local) into RapiDoc's Authentication panel.",
     )
     .addBearerAuth(
       {
@@ -551,7 +551,7 @@ export async function bootstrapHttpApp(options: {
         scheme: 'bearer',
         bearerFormat: 'JWT',
         description:
-          'Clerk session JWT (AUTH_PROVIDER=clerk) or local dev JWT from POST /api/v1/auth/token (AUTH_PROVIDER=local). Paste only the raw token in Scalar.',
+          'Clerk session JWT (AUTH_PROVIDER=clerk) or local dev JWT from POST /api/v1/auth/token (AUTH_PROVIDER=local). Paste only the raw token in RapiDoc; persisted across reloads.',
       },
       BEARER_SCHEME_NAME,
     )
@@ -566,6 +566,10 @@ export async function bootstrapHttpApp(options: {
 
   const openApiJson = JSON.stringify(openApiDocument, null, 2);
   const openApiYaml = YAML.stringify(openApiDocument);
+  const docsHtml = renderRapiDocHtml({
+    title: 'C3 API — Interactive Docs',
+    specUrl: '/openapi.json',
+  });
 
   expressApp.get('/openapi.json', (_req: Request, res: Response) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -577,14 +581,14 @@ export async function bootstrapHttpApp(options: {
     res.status(HttpStatus.OK).send(openApiYaml);
   });
 
-  expressApp.use(
-    '/docs',
-    apiReference({
-      url: '/openapi.json',
-      theme: 'kepler',
-      darkMode: true,
-    }),
-  );
+  expressApp.get(['/docs', '/docs/'], (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (req.method === 'HEAD') {
+      res.status(HttpStatus.OK).end();
+      return;
+    }
+    res.status(HttpStatus.OK).send(docsHtml);
+  });
 
   // Configure server-level READ_TIMEOUT / IDLE_TIMEOUT BEFORE app.listen() so Bun/Node's
   // internal `connectionsCheckingInterval` tracking starts with the right cadence.
