@@ -28,7 +28,7 @@ const ALLOWED_CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
 const ALLOWED_CORS_HEADERS =
   'Accept, Authorization, Content-Type, X-Request-Id, Idempotency-Key, If-Match';
 const EXPOSED_CORS_HEADERS =
-  'X-Request-Id, ETag, Location, Link, Retry-After, X-RateLimit-Limit, Idempotency-Replayed';
+  'X-Request-Id, ETag, Location, Link, Retry-After, X-RateLimit-Limit, Idempotency-Replayed, X-Export-Engine';
 
 export interface HttpSetupHandle {
   readonly openApiDocument: OpenAPIObject;

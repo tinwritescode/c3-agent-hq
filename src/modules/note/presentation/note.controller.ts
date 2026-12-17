@@ -17,12 +17,14 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiCreatedResponse,
   ApiHeader,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -48,14 +50,38 @@ import {
   toNoteJson,
 } from '../domain/note.model';
 import { NoteService } from '../domain/note.service';
+import { NOTE_CSV_EXPORTER_TOKEN, type NoteCsvExporter } from '../domain/note-export.port';
+import { type NoteImportJobJson, toNoteImportJobJson } from '../domain/note-import.model';
+import { NoteImportService } from '../domain/note-import.service';
 import {
   CreateNoteDto,
+  CreateNoteImportDto,
   CursorNotePageResponseDto,
   ListNotesQueryDto,
   NoteIdParamDto,
+  NoteImportJobIdParamDto,
+  NoteImportJobResponseDto,
   NoteResponseDto,
   UpdateNoteDto,
 } from './note.dto';
+
+function waitForDrainOrClose(res: Response): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (res.destroyed || res.writableEnded) {
+      resolve();
+      return;
+    }
+    const onDone = (): void => {
+      res.off('drain', onDone);
+      res.off('close', onDone);
+      res.off('error', onDone);
+      resolve();
+    };
+    res.once('drain', onDone);
+    res.once('close', onDone);
+    res.once('error', onDone);
+  });
+}
 
 export function formatStrongETag(version: number): string {
   return `"${version}"`;
@@ -120,6 +146,9 @@ export function parseIfMatchHeader(raw: string): NoteVersionPrecondition {
 export class NoteController {
   constructor(
     private readonly service: NoteService,
+    @Inject(NOTE_CSV_EXPORTER_TOKEN)
+    private readonly exporter: NoteCsvExporter,
+    private readonly importService: NoteImportService,
     @Optional()
     @Inject(APP_LOGGER_TOKEN)
     private readonly log?: AppLogger,
@@ -234,6 +263,174 @@ export class NoteController {
       safeSetHeader({ res, req, name: 'ETag', value: formatStrongETag(created.version) });
       safeSetHeader({ res, req, name: 'Location', value: `/api/v1/notes/${created.id}` });
       return toNoteJson(created);
+    } catch (err) {
+      throw this.mapDomainError(err);
+    }
+  }
+
+  @Get('export.csv')
+  @ApiOperation({
+    operationId: 'export-notes-csv',
+    summary: 'Stream notes as RFC 4180 CSV (Hybrid NestJS + Go Engine example)',
+    description:
+      'Streams all notes owned by the authenticated principal as text/csv. Delegates to go-engine (X-Export-Engine: go) when GO_ENGINE_URL is configured for O(1) streaming memory, or falls back to InProcessNoteExporter (X-Export-Engine: ts).',
+  })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({
+    description: 'RFC 4180 CSV stream of notes',
+    headers: {
+      'X-Export-Engine': {
+        description: 'Execution engine that produced the CSV stream ("go" or "ts")',
+        schema: { type: 'string', enum: ['go', 'ts'], example: 'go' },
+      },
+    },
+  })
+  async exportCsv(
+    @CurrentPrincipal() principal: Principal,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    const cancellation = getRequestCancellation(req);
+    const requestId = String(res.getHeader('X-Request-Id') ?? '');
+
+    let exportResult: Awaited<ReturnType<NoteCsvExporter['exportCsv']>>;
+    try {
+      exportResult = await this.exporter.exportCsv({
+        ownerId: parseOwnerId(principal.user_id),
+        requestId,
+        signal: cancellation.signal,
+        timeoutMs: cancellation.timeoutMs,
+      });
+    } catch (err) {
+      throw this.mapDomainError(err);
+    }
+
+    const reader = exportResult.stream.getReader();
+    try {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="notes.csv"');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Export-Engine', exportResult.engine);
+      res.status(HttpStatus.OK);
+
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+
+      res.flushHeaders();
+      while (true) {
+        if (res.destroyed || cancellation.signal?.aborted) {
+          break;
+        }
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        if (value && value.byteLength > 0) {
+          if (!res.write(value)) {
+            await waitForDrainOrClose(res);
+          }
+        }
+      }
+
+      if (!res.destroyed && !res.writableEnded) {
+        res.end();
+      }
+    } catch (err) {
+      this.log?.warn({ err, request_id: requestId }, 'csv export stream interrupted');
+      if (!res.destroyed) {
+        res.destroy();
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  }
+
+  @Post('imports')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    operationId: 'enqueue-note-import',
+    summary: 'Enqueue async bulk note import (Postgres Outbox + Go pgx.CopyFrom)',
+    description:
+      'Persists a bulk note import job into PostgreSQL and returns 202 Accepted immediately. The companion go-engine worker pool claims pending jobs via FOR UPDATE SKIP LOCKED and copies rows atomically using pgx.CopyFrom. Supports Idempotency-Key deduplication.',
+  })
+  @ApiHeader({
+    name: IDEMPOTENCY_HEADER_NAME,
+    required: false,
+    description:
+      'Optional idempotency key so retried POST /imports requests only enqueue the batch once',
+    example: '4c297434-03aa-4479-9e08-35b9d50112e7',
+  })
+  @ApiAcceptedResponse({
+    type: NoteImportJobResponseDto,
+    headers: {
+      Location: {
+        description: 'RFC 9110 status polling URI for the queued import job',
+        schema: {
+          type: 'string',
+          example: '/api/v1/notes/imports/550e8400-e29b-41d4-a716-446655440000',
+        },
+      },
+    },
+  })
+  async enqueueImport(
+    @CurrentPrincipal() principal: Principal,
+    @Body() body: CreateNoteImportDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<NoteImportJobJson> {
+    try {
+      const cancellation = getRequestCancellation(req);
+      const requestId = String(res.getHeader('X-Request-Id') ?? '');
+      const job = await this.importService.enqueue({
+        ownerId: parseOwnerId(principal.user_id),
+        items: body.items,
+        requestId,
+        signal: cancellation.signal,
+        timeoutMs: cancellation.timeoutMs,
+      });
+
+      safeSetHeader({
+        res,
+        req,
+        name: 'Location',
+        value: `/api/v1/notes/imports/${job.id}`,
+      });
+      return toNoteImportJobJson(job);
+    } catch (err) {
+      throw this.mapDomainError(err);
+    }
+  }
+
+  @Get('imports/:id')
+  @ApiOperation({
+    operationId: 'get-note-import-job',
+    summary: 'Get async bulk note import job status',
+    description:
+      'Returns the lifecycle status and imported_count of an import job owned by the authenticated principal.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Note import job UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiOkResponse({ type: NoteImportJobResponseDto })
+  async getImportById(
+    @CurrentPrincipal() principal: Principal,
+    @Param() params: NoteImportJobIdParamDto,
+    @Req() req: Request,
+  ): Promise<NoteImportJobJson> {
+    try {
+      const cancellation = getRequestCancellation(req);
+      const job = await this.importService.getById({
+        ownerId: parseOwnerId(principal.user_id),
+        id: params.id,
+        signal: cancellation.signal,
+        timeoutMs: cancellation.timeoutMs,
+      });
+      return toNoteImportJobJson(job);
     } catch (err) {
       throw this.mapDomainError(err);
     }
@@ -438,6 +635,7 @@ export class NoteController {
         case 'invalid_body':
         case 'invalid_version':
         case 'empty_update':
+        case 'invalid_import_batch':
           return new ProblemDetailsException({
             status: HttpStatus.UNPROCESSABLE_ENTITY,
             detail: err.message,
@@ -456,6 +654,11 @@ export class NoteController {
           return new ProblemDetailsException({
             status: HttpStatus.SERVICE_UNAVAILABLE,
             detail: 'request timeout exceeded',
+          });
+        case 'upstream_error':
+          return new ProblemDetailsException({
+            status: HttpStatus.BAD_GATEWAY,
+            detail: 'upstream engine unavailable',
           });
         default: {
           const _exhaustive: never = err.kind;

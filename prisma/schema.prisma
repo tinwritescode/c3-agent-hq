@@ -40,6 +40,24 @@ model IdempotencyKey {
   @@map("idempotency_keys")
 }
 
+model NoteImportJob {
+  id            String    @id @db.Uuid
+  ownerId       String    @map("owner_id") @db.Text
+  status        String    @default("pending") @db.Text
+  attempt       Int       @default(0)
+  payload       Json      @db.JsonB
+  totalItems    Int       @default(0) @map("total_items")
+  importedCount Int       @default(0) @map("imported_count")
+  errorMessage  String    @default("") @map("error_message") @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  startedAt     DateTime? @map("started_at") @db.Timestamptz
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)], map: "idx_note_import_jobs_owner_created")
+  @@map("note_import_jobs")
+}
+
 // ---------------------------------------------------------------------------
 // Phase 1 Deprecated Tables (Expand–Contract / Deprecate-before-Drop Policy)
 //

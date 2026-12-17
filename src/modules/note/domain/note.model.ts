@@ -21,8 +21,12 @@ export type NoteId = string & { readonly __brand: 'NoteId' };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function isNoteId(value: string): value is NoteId {
+export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
+}
+
+export function isNoteId(value: string): value is NoteId {
+  return isUuid(value);
 }
 
 export function parseNoteId(raw: string): NoteId {
@@ -62,8 +66,10 @@ export type NoteDomainErrorKind =
   | 'invalid_body'
   | 'empty_update'
   | 'invalid_version'
+  | 'invalid_import_batch'
   | 'conflict'
-  | 'aborted';
+  | 'aborted'
+  | 'upstream_error';
 
 export abstract class NoteDomainError extends Error {
   abstract readonly kind: NoteDomainErrorKind;

@@ -3,7 +3,12 @@ import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { isProduction, loadConfig, parseListenTarget, resolveListenAddr } from './config/config';
+import {
+  GoEngineNoteExporter,
+  GoEngineWakeNotifier,
+} from './modules/note/infrastructure/go-engine-note-exporter';
 import { PrismaNoteRepository } from './modules/note/infrastructure/prisma-note.repository';
+import { PrismaNoteImportRepository } from './modules/note/infrastructure/prisma-note-import.repository';
 import { runMigrations } from './platform/database/migrator';
 import { PrismaService } from './platform/database/prisma.service';
 import { assertHttpServer, bootstrapHttpApp } from './platform/httpserver/http-setup';
@@ -39,9 +44,22 @@ async function main(): Promise<void> {
       });
     }
 
-    // 3. Wire concrete persistence adapters behind consumer-owned seams.
+    // 3. Wire concrete persistence & hybrid Go-engine adapters behind consumer-owned seams.
     const idempotencyStore = new PrismaIdempotencyStore(prismaService);
     const noteRepository = new PrismaNoteRepository(prismaService);
+    const noteImportRepository = new PrismaNoteImportRepository(prismaService);
+
+    const goEngineConfigured = cfg.goEngineUrl !== '';
+    const goEngineOpts = {
+      baseUrl: cfg.goEngineUrl,
+      internalSecret: cfg.goEngineInternalSecret,
+      timeoutMs: cfg.goEngineTimeoutMs,
+      log: log.child({ module: 'go-engine' }),
+    };
+    const noteExporter = goEngineConfigured ? new GoEngineNoteExporter(goEngineOpts) : undefined;
+    const noteImportWakeNotifier = goEngineConfigured
+      ? new GoEngineWakeNotifier(goEngineOpts)
+      : undefined;
 
     // 4. Build NestJS application with bodyParser disabled so http-setup owns BodyLimit + rawBody.
     const app = await NestFactory.create(
@@ -49,6 +67,9 @@ async function main(): Promise<void> {
         cfg,
         log,
         noteRepository,
+        noteExporter,
+        noteImportRepository,
+        noteImportWakeNotifier,
         idempotencyStore,
         prismaService,
       }),
@@ -79,6 +100,7 @@ async function main(): Promise<void> {
         docs: '/docs',
         openapi: '/openapi.json',
         auth_provider: cfg.authProvider,
+        go_engine_enabled: goEngineConfigured,
       },
       'http server listening',
     );

@@ -16,6 +16,13 @@ export const DEFAULT_JWT_SECRET = 'dev-only-change-me-in-production-32bytes';
  */
 export const MIN_PRODUCTION_JWT_SECRET_BYTES = 32;
 
+/**
+ * Local-development fallback secret for internal NestJS -> Go engine calls.
+ * Production startup rejects this value whenever GO_ENGINE_URL is configured.
+ */
+export const DEFAULT_GO_ENGINE_INTERNAL_SECRET = 'dev-only-internal-secret-change-me';
+export const MIN_PRODUCTION_GO_ENGINE_SECRET_BYTES = 16;
+
 const DURATION_TOKEN_RE = /(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)/g;
 
 const DURATION_MULTIPLIERS_MS: Record<string, number> = {
@@ -195,6 +202,10 @@ const rawEnvSchema = z.object({
   DB_MAX_CONN_LIFETIME: durationEnv('1h'),
   DB_MAX_CONN_IDLE_TIME: durationEnv('30m'),
   DB_CONNECT_TIMEOUT: durationEnv('10s'),
+
+  GO_ENGINE_URL: z.string().optional().default(''),
+  GO_ENGINE_INTERNAL_SECRET: z.string().optional().default(DEFAULT_GO_ENGINE_INTERNAL_SECRET),
+  GO_ENGINE_TIMEOUT: durationEnv('30s'),
 });
 
 export interface AppConfig {
@@ -236,6 +247,10 @@ export interface AppConfig {
   readonly dbMaxConnLifetimeMs: number;
   readonly dbMaxConnIdleTimeMs: number;
   readonly dbConnectTimeoutMs: number;
+
+  readonly goEngineUrl: string;
+  readonly goEngineInternalSecret: string;
+  readonly goEngineTimeoutMs: number;
 }
 
 export function isProduction(cfg: Pick<AppConfig, 'appEnv'>): boolean {
@@ -307,6 +322,33 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     );
   }
 
+  const goEngineUrl = parsed.GO_ENGINE_URL.trim().replace(/\/+$/, '');
+  if (goEngineUrl !== '') {
+    let parsedGoUrl: URL;
+    try {
+      parsedGoUrl = new URL(goEngineUrl);
+    } catch {
+      throw new Error(`GO_ENGINE_URL must be a valid http(s) URL (got "${goEngineUrl}")`);
+    }
+    if (parsedGoUrl.protocol !== 'http:' && parsedGoUrl.protocol !== 'https:') {
+      throw new Error(
+        `GO_ENGINE_URL must use http or https protocol (got "${parsedGoUrl.protocol}")`,
+      );
+    }
+    if (parsed.APP_ENV === 'production') {
+      const secretBytes = Buffer.byteLength(parsed.GO_ENGINE_INTERNAL_SECRET, 'utf8');
+      if (
+        parsed.GO_ENGINE_INTERNAL_SECRET === '' ||
+        parsed.GO_ENGINE_INTERNAL_SECRET === DEFAULT_GO_ENGINE_INTERNAL_SECRET ||
+        secretBytes < MIN_PRODUCTION_GO_ENGINE_SECRET_BYTES
+      ) {
+        throw new Error(
+          `GO_ENGINE_INTERNAL_SECRET must be set to a strong secret of at least ${MIN_PRODUCTION_GO_ENGINE_SECRET_BYTES} bytes in production when GO_ENGINE_URL is configured`,
+        );
+      }
+    }
+  }
+
   return {
     appEnv: parsed.APP_ENV,
     addr: parsed.ADDR,
@@ -346,6 +388,10 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     dbMaxConnLifetimeMs: parsed.DB_MAX_CONN_LIFETIME,
     dbMaxConnIdleTimeMs: parsed.DB_MAX_CONN_IDLE_TIME,
     dbConnectTimeoutMs: parsed.DB_CONNECT_TIMEOUT,
+
+    goEngineUrl,
+    goEngineInternalSecret: parsed.GO_ENGINE_INTERNAL_SECRET,
+    goEngineTimeoutMs: parsed.GO_ENGINE_TIMEOUT,
   };
 }
 

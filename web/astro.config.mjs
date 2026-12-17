@@ -88,6 +88,7 @@ export default defineConfig({
           label: 'Engineering Guides',
           items: [
             { label: 'Managed Auth with Clerk', slug: 'guides/clerk-auth' },
+            { label: 'Hybrid NestJS + Go Engine', slug: 'guides/hybrid-go-engine' },
             { label: 'Adding a New API / Service', slug: 'guides/adding-a-new-service' },
             { label: 'API Reliability & Edge Cases', slug: 'guides/api-reliability-patterns' },
             { label: 'API Response & Pagination', slug: 'guides/api-response-standards' },

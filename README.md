@@ -37,8 +37,22 @@ flowchart LR
     Service --> Repo["NoteRepository Interface<br/>(Consumer-Owned Seam)"]
     Repo --> PrismaRepo["PrismaNoteRepository<br/>Prisma 7 + @prisma/adapter-pg"]
     Repo -.-> MemRepo["MemoryNoteRepository<br/>(Unit Tests)"]
-    PrismaRepo --> PG[("PostgreSQL 16+<br/>Advisory-Locked Prisma Migrations")]
+    Controller -->|"Sync Stream (GET /export.csv)<br/>X-Internal-Secret + X-Request-Id"| GoEngine["go-engine (Optional Go Sidecar)<br/>pgx Cursor CSV · SKIP LOCKED Worker<br/>pgx.CopyFrom Bulk Importer"]
+    PrismaRepo --> PG[("PostgreSQL 16+<br/>Advisory-Locked Prisma Migrations<br/>+ note_import_jobs Outbox")]
+    GoEngine --> PG
 ```
+
+---
+
+## Hybrid NestJS (TypeScript) + Go Engine Reference Pattern
+
+C3 NestJS ships a complete, scaffold-ready **TypeScript control plane + Go data plane** blueprint inside [`go-engine/`](go-engine/) so future projects can offload CPU/memory-heavy or high-throughput workloads to Go while keeping all auth, OpenAPI 3.1, rate limiting, and CRUD velocity in NestJS:
+
+| Pattern | Endpoint | How it Works |
+|---|---|---|
+| **Sync Streaming RPC** | `GET /api/v1/notes/export.csv` | NestJS enforces `BearerAuthGuard` & `PrincipalRateLimitGuard`, then streams RFC 4180 CSV directly from `go-engine` (`pgx` cursor → `encoding/csv`, O(1) RAM) with `X-Internal-Secret`, `X-Request-Id` correlation, and end-to-end `AbortSignal` cancellation (`X-Export-Engine: go`). Automatically falls back to `InProcessNoteExporter` (`X-Export-Engine: ts`) when `GO_ENGINE_URL` is unset. |
+| **Async Postgres Outbox Worker** | `POST /api/v1/notes/imports` (`202`) & `GET /api/v1/notes/imports/:id` | NestJS validates and inserts a job into `note_import_jobs` (protected by `Idempotency-Key`, no Redis required) and nudges `POST /internal/imports/wake` (Serverless-friendly wake-up). Go worker goroutines claim jobs with `FOR UPDATE SKIP LOCKED`, bulk-copy rows atomically via `pgx.CopyFrom`, and recover stale jobs on crash. |
+| **Single Migration Owner** | `prisma/migrations/` | Prisma remains the sole owner of DDL (`00006_add_note_import_jobs`); `go-engine` reads/writes the exact schema via `pgx/v5`. |
 
 ---
 
@@ -91,7 +105,16 @@ c3-nest/
 │       ├── 00002_add_notes_version_and_idempotency/migration.sql
 │       ├── 00003_add_notes_owner_and_idempotency_headers/migration.sql
 │       ├── 00004_add_users_oidc_passwordless_refresh/migration.sql
-│       └── 00005_deprecate_self_hosted_auth_tables/migration.sql
+│       ├── 00005_deprecate_self_hosted_auth_tables/migration.sql
+│       └── 00006_add_note_import_jobs/migration.sql
+├── go-engine/                                # Optional Go companion engine (~15MB distroless binary)
+│   ├── Dockerfile                            # Multi-stage Go static build -> distroless/static-debian12
+│   ├── cmd/engine/main.go                    # Composition Root: HTTP internal server + SKIP LOCKED worker pool
+│   └── internal/
+│       ├── config/                           # Typed env config + Railway PORT + prod secret guard
+│       ├── exporter/                         # GET /internal/notes/export.csv (O(1) pgx cursor -> CSV)
+│       ├── importer/                         # FOR UPDATE SKIP LOCKED + pgx.CopyFrom worker + stale reaper
+│       └── server/                           # Constant-time X-Internal-Secret auth + X-Request-Id slog
 ├── scripts/
 │   └── prove-parity.ts                       # Live differential parity test suite: Go C3 vs NestJS+Bun+Prisma C3
 ├── src/
@@ -178,6 +201,15 @@ curl -i -X PATCH "$BASE/api/v1/notes/<NOTE_ID>" \
 # 4. Cursor Pagination (RFC 8288 Link header + opaque next_cursor)
 curl -i "$BASE/api/v1/notes?limit=10" \
   -H "Authorization: Bearer $TOKEN"
+
+# 5. Hybrid Go Engine — Sync CSV Stream & Async Bulk Import (optional)
+# Start Go engine in a second terminal (`make go-run`) and set GO_ENGINE_URL=http://localhost:8081
+curl -i "$BASE/api/v1/notes/export.csv" -H "Authorization: Bearer $TOKEN"
+curl -i -X POST "$BASE/api/v1/notes/imports" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 4c297434-03aa-4479-9e08-35b9d50112e7" \
+  -d '{"items":[{"title":"Imported 1","body":"via pgx.CopyFrom"},{"title":"Imported 2","body":"atomic"}]}'
 ```
 
 ---

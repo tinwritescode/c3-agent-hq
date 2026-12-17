@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import {
   AUTH_PROVIDER_CLERK,
   AUTH_PROVIDER_LOCAL,
+  DEFAULT_GO_ENGINE_INTERNAL_SECRET,
   DEFAULT_JWT_SECRET,
   isProduction,
   loadConfig,
@@ -95,5 +96,34 @@ describe('config', () => {
     expect(resolveListenAddr({ addr: ':8080', port: '3456' })).toBe(':3456');
     expect(resolveListenAddr({ addr: '127.0.0.1:9000', port: '3456' })).toBe('127.0.0.1:9000');
     expect(resolveListenAddr({ addr: '', port: '' })).toBe(':8080');
+  });
+
+  test('validates GO_ENGINE_URL and enforces strong GO_ENGINE_INTERNAL_SECRET in production', () => {
+    expect(() =>
+      loadConfig({
+        GO_ENGINE_URL: 'ftp://internal.local:8081',
+      }),
+    ).toThrow('http or https');
+
+    expect(() =>
+      loadConfig({
+        APP_ENV: 'production',
+        AUTH_PROVIDER: 'clerk',
+        CLERK_SECRET_KEY: 'sk_live_example_key',
+        GO_ENGINE_URL: 'http://c3-go-engine.railway.internal:8081',
+        GO_ENGINE_INTERNAL_SECRET: DEFAULT_GO_ENGINE_INTERNAL_SECRET,
+      }),
+    ).toThrow('GO_ENGINE_INTERNAL_SECRET');
+
+    const cfg = loadConfig({
+      APP_ENV: 'production',
+      AUTH_PROVIDER: 'clerk',
+      CLERK_SECRET_KEY: 'sk_live_example_key',
+      GO_ENGINE_URL: 'http://c3-go-engine.railway.internal:8081///',
+      GO_ENGINE_INTERNAL_SECRET: 'prod-internal-engine-secret-32-bytes',
+      GO_ENGINE_TIMEOUT: '45s',
+    });
+    expect(cfg.goEngineUrl).toBe('http://c3-go-engine.railway.internal:8081');
+    expect(cfg.goEngineTimeoutMs).toBe(45_000);
   });
 });

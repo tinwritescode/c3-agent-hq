@@ -7,6 +7,11 @@ import {
   MAX_NOTE_TITLE_RUNES,
   MAX_NOTE_VERSION,
 } from '../domain/note.model';
+import {
+  isNoteImportJobId,
+  MAX_NOTE_IMPORT_ITEMS,
+  NOTE_IMPORT_JOB_STATUSES,
+} from '../domain/note-import.model';
 
 /**
  * Intentional defense-in-depth boundary schemas:
@@ -138,3 +143,68 @@ export const cursorNotePageResponseSchema = z.object({
 });
 
 export class CursorNotePageResponseDto extends createZodDto(cursorNotePageResponseSchema) {}
+
+export const createNoteImportBodySchema = z.strictObject({
+  items: z
+    .array(createNoteBodySchema)
+    .min(1)
+    .max(MAX_NOTE_IMPORT_ITEMS)
+    .meta({
+      description: `Batch of notes to enqueue for async bulk COPY import by go-engine (1-${MAX_NOTE_IMPORT_ITEMS} items)`,
+    }),
+});
+
+export class CreateNoteImportDto extends createZodDto(createNoteImportBodySchema) {}
+
+export const noteImportJobIdParamSchema = z.object({
+  id: z.string().uuid().refine(isNoteImportJobId, { message: 'Invalid UUID' }).meta({
+    description: 'Note import job UUID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  }),
+});
+
+export class NoteImportJobIdParamDto extends createZodDto(noteImportJobIdParamSchema) {}
+
+export const noteImportJobResponseSchema = z.object({
+  id: z.string().uuid().meta({
+    description: 'Unique import job UUID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  }),
+  owner_id: z.string().meta({
+    description: 'Authenticated owner subject identifier',
+    example: 'demo',
+  }),
+  status: z.enum(NOTE_IMPORT_JOB_STATUSES).meta({
+    description: 'Outbox job lifecycle state updated by the Go worker pool',
+    example: 'pending',
+  }),
+  total_items: z.number().int().meta({
+    description: 'Total number of notes queued in this import batch',
+    example: 100,
+  }),
+  imported_count: z.number().int().meta({
+    description: 'Number of notes atomically copied into PostgreSQL via pgx.CopyFrom',
+    example: 100,
+  }),
+  error_message: z.string().optional().meta({
+    description: 'Validation or execution error detail when status is failed',
+  }),
+  created_at: z.string().meta({
+    description: 'UTC timestamp when the import job was enqueued',
+    example: '2026-12-17T14:00:00Z',
+  }),
+  started_at: z.string().nullable().meta({
+    description: 'UTC timestamp when a Go worker claimed the job (null while pending)',
+    example: null,
+  }),
+  completed_at: z.string().nullable().meta({
+    description: 'UTC timestamp when the job completed or failed (null until terminal)',
+    example: null,
+  }),
+  updated_at: z.string().meta({
+    description: 'UTC timestamp of the last job status update',
+    example: '2026-12-17T14:00:00Z',
+  }),
+});
+
+export class NoteImportJobResponseDto extends createZodDto(noteImportJobResponseSchema) {}

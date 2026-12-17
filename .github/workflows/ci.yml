@@ -72,6 +72,16 @@ jobs:
         with:
           bun-version: "1.4.4"
 
+      - name: Set up Go (for live NestJS <-> go-engine E2E test)
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: go-engine/go.sum
+
+      - name: Download Go engine modules
+        working-directory: go-engine
+        run: go mod download
+
       - name: Install dependencies & generate Prisma client
         run: |
           bun install --frozen-lockfile
@@ -87,6 +97,47 @@ jobs:
 
       - name: Verify production bundle builds cleanly
         run: bun run build
+
+  go-engine:
+    name: Go Engine (Vet, Race Tests & Postgres 16 Integration)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-engine
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: c3_test
+        ports:
+          - 5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d c3_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: go-engine/go.sum
+
+      - name: Vet Go engine
+        run: go vet ./...
+
+      - name: Run Go race tests & PostgreSQL 16 integration
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/c3_test?sslmode=disable
+        run: go test -race -v ./...
+
+      - name: Verify static binary compiles cleanly
+        run: CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /tmp/c3-go-engine ./cmd/engine
 
   docs:
     name: Build Interactive Docs App (Astro Starlight)

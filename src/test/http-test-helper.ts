@@ -3,7 +3,12 @@ import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { z } from 'zod';
 import { AppModule, type AppModuleOptions } from '../app.module';
-import { type AppConfig, AUTH_PROVIDER_LOCAL, DEFAULT_JWT_SECRET } from '../config/config';
+import {
+  type AppConfig,
+  AUTH_PROVIDER_LOCAL,
+  DEFAULT_GO_ENGINE_INTERNAL_SECRET,
+  DEFAULT_JWT_SECRET,
+} from '../config/config';
 import { MemoryNoteRepository } from '../modules/note/domain/note.repository';
 import { assertHttpServer, bootstrapHttpApp } from '../platform/httpserver/http-setup';
 import { MemoryIdempotencyStore } from '../platform/idempotency/idempotency.types';
@@ -49,6 +54,10 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     dbMaxConnLifetimeMs: 5 * 60 * 1000,
     dbMaxConnIdleTimeMs: 60 * 1000,
     dbConnectTimeoutMs: 5_000,
+
+    goEngineUrl: '',
+    goEngineInternalSecret: DEFAULT_GO_ENGINE_INTERNAL_SECRET,
+    goEngineTimeoutMs: 5_000,
     ...overrides,
   };
 }
@@ -98,6 +107,9 @@ export async function startTestServer(
       cfg,
       log,
       noteRepository: options.noteRepository ?? new MemoryNoteRepository(),
+      noteExporter: options.noteExporter,
+      noteImportRepository: options.noteImportRepository,
+      noteImportWakeNotifier: options.noteImportWakeNotifier,
       idempotencyStore: options.idempotencyStore ?? new MemoryIdempotencyStore(),
       verifier: options.verifier,
       tokenManager: options.tokenManager,
