@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "bunVersion": "1.x",
+  "regions": ["sin1"],
+  "installCommand": "bun install --frozen-lockfile && bun run prisma:generate",
+  "buildCommand": "mkdir -p public && printf 'User-agent: *\\nDisallow:\\n' > public/robots.txt",
+  "outputDirectory": "public",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ]
+}
