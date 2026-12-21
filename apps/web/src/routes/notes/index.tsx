@@ -12,8 +12,10 @@ import {
 } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
+import { UploadIcon } from '@c3/web-ui/icon';
 import { createFileRoute, Link, stripSearchParams } from '@tanstack/react-router';
 
+import { Page } from '../../layout/page';
 import { pageHead } from '../../seo/page-head';
 
 export const Route = createFileRoute('/notes/')({
@@ -39,47 +41,56 @@ function NotesPage() {
   const navigate = Route.useNavigate();
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{m.notes_page_heading()}</h1>
+    <Page className="flex flex-col gap-6 sm:gap-8">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-3xl font-semibold tracking-tight max-sm:basis-full">
+          {m.notes_page_heading()}
+        </h1>
         <FeatureFlag flag="note-import">
-          <Button asChild variant="outline" size="sm">
-            <Link to="/notes/import">{m.notes_page_import_link()}</Link>
+          <Button asChild variant="ghost" size="sm" className="max-sm:-ml-2.5">
+            <Link to="/notes/import">
+              <UploadIcon />
+              {m.notes_page_import_link()}
+            </Link>
           </Button>
         </FeatureFlag>
+        <NoteExport />
       </div>
-      <NoteExport />
-      <CreateNoteForm
-        renderAttachments={({ saveNoteFirst, isSavingNote }) => (
-          <NewNoteAttachmentPicker
-            saveNoteFirst={saveNoteFirst}
-            isSavingNote={isSavingNote}
-            onAttached={(noteId) => {
-              void navigate({ to: '/notes/$noteId', params: { noteId } });
-            }}
+      <div className="grid items-start gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <div className="lg:sticky lg:top-24">
+          <CreateNoteForm
+            renderAttachments={({ saveNoteFirst, isSavingNote }) => (
+              <NewNoteAttachmentPicker
+                saveNoteFirst={saveNoteFirst}
+                isSavingNote={isSavingNote}
+                onAttached={(noteId) => {
+                  void navigate({ to: '/notes/$noteId', params: { noteId } });
+                }}
+              />
+            )}
           />
-        )}
-      />
-      <NoteList
-        search={search}
-        onSearchChange={(next) => {
-          void navigate({ search: toNotesSearchParams(next), replace: true });
-        }}
-        renderNoteLink={(note, children) => (
-          <Link
-            to="/notes/$noteId"
-            params={{ noteId: note.id }}
-            className="hover:bg-accent/50 -m-4 flex flex-1 rounded-md p-4 transition-colors outline-none"
-          >
-            {children}
-          </Link>
-        )}
-      />
+        </div>
+        <NoteList
+          search={search}
+          onSearchChange={(next) => {
+            void navigate({ search: toNotesSearchParams(next), replace: true });
+          }}
+          renderNoteLink={(note, children) => (
+            <Link
+              to="/notes/$noteId"
+              params={{ noteId: note.id }}
+              className="focus-ring flex min-w-0 flex-1 rounded-[inherit]"
+            >
+              {children}
+            </Link>
+          )}
+        />
+      </div>
       <OfflineSyncConflictHost
         onOpenNote={async (noteId) => {
           await navigate({ to: '/notes/$noteId', params: { noteId } });
         }}
       />
-    </main>
+    </Page>
   );
 }

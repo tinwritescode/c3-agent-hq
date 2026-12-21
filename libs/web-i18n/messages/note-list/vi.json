@@ -15,5 +15,6 @@
   "note_list_load_more": "Tải thêm ghi chú",
   "note_list_end_of_list": "Bạn đã xem hết ghi chú của mình.",
   "note_list_unsynced_label": "Ghi chú chưa đồng bộ",
-  "note_list_pending_sync_label": "Đang chờ đồng bộ"
+  "note_list_pending_sync_label": "Đang chờ đồng bộ",
+  "note_list_version": "Phiên bản {version}"
 }

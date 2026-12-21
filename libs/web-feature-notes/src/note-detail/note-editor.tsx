@@ -15,17 +15,14 @@ import {
 import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
-import { Input } from '@c3/web-ui/input';
-import { Label } from '@c3/web-ui/label';
-import { Textarea } from '@c3/web-ui/textarea';
 import { revalidateLogic, useForm } from '@tanstack/react-form';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 
-import { codePointLength } from '../create-note/note-draft';
 import { useCreateNote } from '../create-note/use-create-note';
 import { type NoteListCache, removeNoteFromList } from '../note-cache';
+import { NOTE_SHEET, NoteBodyField, NoteTitleField } from '../note-fields';
 
 import { DeletedNoteDialog } from './deleted-note-dialog';
 import { EditConflictDialog } from './edit-conflict-dialog';
@@ -38,8 +35,6 @@ import {
 import { useUpdateNote } from './use-update-note';
 
 const NOTE_FIELDS = ['title', 'body'] as const;
-const TITLE_MAX_CODE_POINTS = 120;
-const BODY_MAX_CODE_POINTS = 5000;
 
 type EditNoteValues = z.input<typeof zUpdateNoteBody>;
 
@@ -446,22 +441,30 @@ export default function NoteEditor({
 
   return (
     <>
-      <div className={preservedDraft !== null ? 'grid gap-6 md:grid-cols-2' : 'flex flex-col'}>
-        <section aria-labelledby={editHeadingId} className="rounded-lg border p-4">
-          <h2 id={editHeadingId} className="mb-4 text-base font-medium">
+      <div
+        className={
+          preservedDraft !== null ? 'grid items-start gap-6 md:grid-cols-2' : 'flex flex-col'
+        }
+      >
+        <section aria-labelledby={editHeadingId} className={`shadow-raised ${NOTE_SHEET}`}>
+          <h2 id={editHeadingId} className="sr-only">
             {m.note_detail_edit_heading()}
           </h2>
 
           <form
             noValidate
-            className="flex flex-col gap-4"
+            className="flex flex-col"
             onSubmit={(event) => {
               event.preventDefault();
               event.stopPropagation();
               void form.handleSubmit();
             }}
           >
-            {submissionError !== undefined ? <SaveFailureAlert error={submissionError} /> : null}
+            {submissionError !== undefined ? (
+              <div className="px-3 pt-3">
+                <SaveFailureAlert error={submissionError} />
+              </div>
+            ) : null}
 
             <form.Field
               name="title"
@@ -477,43 +480,20 @@ export default function NoteEditor({
               }}
             >
               {(field) => {
-                const errors = formatFieldErrors(field.state.meta.errors);
-                const hasError = errors.length > 0;
-                const value = field.state.value ?? '';
-                const count = codePointLength(value);
                 return (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <Label htmlFor={titleId}>{m.note_detail_title_label()}</Label>
-                      <span
-                        className={
-                          count > TITLE_MAX_CODE_POINTS
-                            ? 'text-destructive text-xs tabular-nums'
-                            : 'text-muted-foreground text-xs tabular-nums'
-                        }
-                      >
-                        {m.note_detail_char_count({
-                          count: formatNumber(count),
-                          max: formatNumber(TITLE_MAX_CODE_POINTS),
-                        })}
-                      </span>
-                    </div>
-                    <Input
-                      id={titleId}
-                      name={field.name}
-                      value={value}
-                      placeholder={m.note_detail_title_placeholder()}
-                      aria-invalid={hasError}
-                      aria-describedby={hasError ? titleErrorId : undefined}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.target.value)}
-                    />
-                    {hasError ? (
-                      <p id={titleErrorId} role="alert" className="text-destructive text-sm">
-                        {errors.join(' ')}
-                      </p>
-                    ) : null}
-                  </div>
+                  <NoteTitleField
+                    id={titleId}
+                    errorId={titleErrorId}
+                    name={field.name}
+                    label={m.note_detail_title_label()}
+                    placeholder={m.note_detail_title_placeholder()}
+                    value={field.state.value ?? ''}
+                    errors={formatFieldErrors(field.state.meta.errors)}
+                    countLabel={m.note_detail_char_count}
+                    className="pt-6 pb-2 text-2xl md:text-3xl"
+                    onBlur={field.handleBlur}
+                    onChange={field.handleChange}
+                  />
                 );
               }}
             </form.Field>
@@ -532,43 +512,20 @@ export default function NoteEditor({
               }}
             >
               {(field) => {
-                const errors = formatFieldErrors(field.state.meta.errors);
-                const hasError = errors.length > 0;
-                const value = field.state.value ?? '';
-                const count = codePointLength(value);
                 return (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <Label htmlFor={bodyId}>{m.note_detail_body_label()}</Label>
-                      <span
-                        className={
-                          count > BODY_MAX_CODE_POINTS
-                            ? 'text-destructive text-xs tabular-nums'
-                            : 'text-muted-foreground text-xs tabular-nums'
-                        }
-                      >
-                        {m.note_detail_char_count({
-                          count: formatNumber(count),
-                          max: formatNumber(BODY_MAX_CODE_POINTS),
-                        })}
-                      </span>
-                    </div>
-                    <Textarea
-                      id={bodyId}
-                      name={field.name}
-                      value={value}
-                      placeholder={m.note_detail_body_placeholder()}
-                      aria-invalid={hasError}
-                      aria-describedby={hasError ? bodyErrorId : undefined}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => field.handleChange(event.target.value)}
-                    />
-                    {hasError ? (
-                      <p id={bodyErrorId} role="alert" className="text-destructive text-sm">
-                        {errors.join(' ')}
-                      </p>
-                    ) : null}
-                  </div>
+                  <NoteBodyField
+                    id={bodyId}
+                    errorId={bodyErrorId}
+                    name={field.name}
+                    label={m.note_detail_body_label()}
+                    placeholder={m.note_detail_body_placeholder()}
+                    value={field.state.value ?? ''}
+                    errors={formatFieldErrors(field.state.meta.errors)}
+                    countLabel={m.note_detail_char_count}
+                    className="min-h-80 pt-2 pb-8 text-base/7"
+                    onBlur={field.handleBlur}
+                    onChange={field.handleChange}
+                  />
                 );
               }}
             </form.Field>
@@ -580,7 +537,7 @@ export default function NoteEditor({
                   (values.body ?? '') !== note.body ||
                   baseVersion !== note.version;
                 return (
-                  <div className="flex items-center justify-end gap-2">
+                  <div className="bg-surface flex flex-wrap items-center justify-end gap-2 border-t px-3 py-3">
                     <Button
                       type="button"
                       variant="ghost"
@@ -604,16 +561,17 @@ export default function NoteEditor({
         {preservedDraft !== null ? (
           <aside
             aria-labelledby={draftAsideHeadingId}
-            className="bg-muted/40 flex flex-col gap-4 rounded-lg border p-4"
+            className="bg-surface border-border-strong flex flex-col gap-4 rounded-2xl border border-dashed p-5"
           >
             <div className="flex items-start justify-between gap-2">
-              <h2 id={draftAsideHeadingId} className="text-base font-medium">
+              <h2 id={draftAsideHeadingId} className="text-base font-semibold">
                 {m.note_detail_draft_aside_heading({ version: preservedDraft.fromVersion })}
               </h2>
               <Button
                 type="button"
                 variant="ghost"
-                size="xs"
+                size="sm"
+                className="-mt-1 -mr-2"
                 onClick={() => {
                   setPreservedDraft(null);
                 }}
@@ -628,7 +586,7 @@ export default function NoteEditor({
               <span className="text-muted-foreground text-xs font-medium">
                 {m.note_detail_draft_aside_title_label()}
               </span>
-              <p className="bg-background rounded-md border px-3 py-2 text-sm font-medium">
+              <p className="bg-card rounded-lg border px-3 py-2 text-sm font-medium">
                 {preservedDraft.title}
               </p>
             </div>
@@ -637,7 +595,7 @@ export default function NoteEditor({
                 {m.note_detail_draft_aside_body_label()}
               </span>
               {preservedDraft.body ? (
-                <div className="bg-background rounded-md border px-3 py-2 text-sm/relaxed whitespace-pre-wrap">
+                <div className="bg-card rounded-lg border px-3 py-2 text-sm/relaxed whitespace-pre-wrap">
                   {preservedDraft.body}
                 </div>
               ) : (
@@ -709,7 +667,9 @@ function SaveFailureAlert({ error }: { readonly error: SubmissionError }) {
       <AlertTitle>{m.note_detail_error_title()}</AlertTitle>
       <AlertDescription>
         <p>{description}</p>
-        {requestId ? <p className="text-xs">{m.note_detail_request_id({ requestId })}</p> : null}
+        {requestId ? (
+          <p className="font-mono text-xs">{m.note_detail_request_id({ requestId })}</p>
+        ) : null}
       </AlertDescription>
     </Alert>
   );

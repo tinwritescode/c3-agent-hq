@@ -22,6 +22,7 @@ import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Badge } from '@c3/web-ui/badge';
 import { Button } from '@c3/web-ui/button';
+import { PencilIcon, TrashIcon } from '@c3/web-ui/icon';
 import { Skeleton } from '@c3/web-ui/skeleton';
 import { onlineManager, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -211,19 +212,29 @@ export function NoteDetail({
     deleteFailure === undefined ? undefined : deleteFailureMessage(deleteFailure);
 
   return (
-    <article className="flex flex-col gap-6">
-      <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{note.title}</h1>
+    <article className="flex min-w-0 flex-col gap-6">
+      <header className="flex flex-col gap-4 border-b pb-6">
+        <h1
+          className={
+            isEditing
+              ? 'text-muted-foreground text-sm font-medium wrap-anywhere'
+              : 'text-3xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-4xl'
+          }
+        >
+          {note.title}
+        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs">
+            <Badge variant="outline">{m.note_detail_version({ version: note.version })}</Badge>
             {isUnsynced ? (
-              <Badge variant="secondary">{m.note_detail_unsynced_label()}</Badge>
+              <Badge variant="warning" dot className="font-sans">
+                {m.note_detail_unsynced_label()}
+              </Badge>
             ) : hasPendingUpdate ? (
-              <Badge variant="outline">{m.note_detail_pending_sync_label()}</Badge>
+              <Badge variant="warning" dot className="font-sans">
+                {m.note_detail_pending_sync_label()}
+              </Badge>
             ) : null}
-          </div>
-          <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <span>{m.note_detail_version({ version: note.version })}</span>
             {updatedText ? (
               <time dateTime={note.updated_at} suppressHydrationWarning>
                 {m.note_detail_updated({ date: updatedText })}
@@ -235,35 +246,37 @@ export function NoteDetail({
               </time>
             ) : null}
           </div>
-        </div>
-        {!deletedRemotely || isEditing ? (
-          <div className="flex shrink-0 items-center gap-2">
-            {!isEditing ? (
+          {!deletedRemotely || isEditing ? (
+            <div className="flex shrink-0 items-center gap-2">
+              {!isEditing ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEditModeOverride(true);
+                  }}
+                >
+                  <PencilIcon />
+                  {m.note_detail_edit_button()}
+                </Button>
+              ) : null}
               <Button
                 type="button"
-                variant="outline"
+                variant="destructive-quiet"
                 size="sm"
+                disabled={isDeleting}
                 onClick={() => {
-                  setEditModeOverride(true);
+                  setDeleteFailure(undefined);
+                  setDeleteDialogOpen(true);
                 }}
               >
-                {m.note_detail_edit_button()}
+                <TrashIcon />
+                {m.note_detail_delete_button()}
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={isDeleting}
-              onClick={() => {
-                setDeleteFailure(undefined);
-                setDeleteDialogOpen(true);
-              }}
-            >
-              {m.note_detail_delete_button()}
-            </Button>
-          </div>
-        ) : null}
+            </div>
+          ) : null}
+        </div>
       </header>
 
       {deletedRemotely && !isEditing ? (
@@ -296,9 +309,11 @@ export function NoteDetail({
           />
         </Suspense>
       ) : note.body ? (
-        <div className="text-sm/relaxed whitespace-pre-wrap">{note.body}</div>
+        <div className="max-w-[68ch] text-base/7 wrap-anywhere whitespace-pre-wrap">
+          {note.body}
+        </div>
       ) : (
-        <p className="text-muted-foreground text-sm italic">{m.note_detail_empty_body()}</p>
+        <p className="text-muted-foreground text-base">{m.note_detail_empty_body()}</p>
       )}
 
       {deleteDialogOpen ? (
@@ -325,10 +340,10 @@ export function NoteDetail({
 
 function NoteEditorPending() {
   return (
-    <div className="flex flex-col gap-4 rounded-lg border p-4">
-      <Skeleton className="h-5 w-32" />
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-24 w-full" />
+    <div className="bg-card flex min-h-112 flex-col gap-5 rounded-2xl border p-5">
+      <Skeleton className="h-8 w-2/3" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-4/5" />
     </div>
   );
 }

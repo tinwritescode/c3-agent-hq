@@ -15,5 +15,6 @@
   "note_list_load_more": "Load more Notes",
   "note_list_end_of_list": "You have reached the end of your Notes.",
   "note_list_unsynced_label": "Unsynced Note",
-  "note_list_pending_sync_label": "Pending sync"
+  "note_list_pending_sync_label": "Pending sync",
+  "note_list_version": "Version {version}"
 }

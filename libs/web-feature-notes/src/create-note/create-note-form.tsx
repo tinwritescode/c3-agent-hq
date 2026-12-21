@@ -6,26 +6,17 @@ import { CREATE_NOTE_MUTATION_KEY, createTemporaryNoteId } from '@c3/web-data-ac
 import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
-import { Input } from '@c3/web-ui/input';
-import { Label } from '@c3/web-ui/label';
-import { Textarea } from '@c3/web-ui/textarea';
 import { revalidateLogic, useForm } from '@tanstack/react-form';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 
-import {
-  clearNoteDraft,
-  codePointLength,
-  loadNoteDraft,
-  NEW_NOTE_DRAFT_KEY,
-  saveNoteDraft,
-} from './note-draft';
+import { NOTE_SHEET, NoteBodyField, NoteTitleField } from '../note-fields';
+
+import { clearNoteDraft, loadNoteDraft, NEW_NOTE_DRAFT_KEY, saveNoteDraft } from './note-draft';
 import { useCreateNote } from './use-create-note';
 
 const NOTE_FIELDS = ['title', 'body'] as const;
-const TITLE_MAX_CODE_POINTS = 120;
-const BODY_MAX_CODE_POINTS = 5000;
 
 type CreateNoteValues = z.input<typeof zCreateNoteBody>;
 
@@ -213,21 +204,45 @@ export function CreateNoteForm({
   };
 
   return (
-    <section aria-labelledby={headingId} className="rounded-lg border p-4">
-      <h2 id={headingId} className="mb-4 text-base font-medium">
-        {m.create_note_heading()}
-      </h2>
-
+    <section aria-labelledby={headingId} className={`shadow-raised ${NOTE_SHEET}`}>
       <form
         noValidate
-        className="flex flex-col gap-4"
+        className="flex flex-col"
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
           void form.handleSubmit();
         }}
       >
-        {submissionError !== undefined ? <FailureAlert error={submissionError} /> : null}
+        <div className="flex min-h-12 items-center justify-between gap-2 pt-2 pr-3 pl-5">
+          <h2 id={headingId} className="text-muted-foreground text-sm font-medium">
+            {m.create_note_heading()}
+          </h2>
+          <form.Subscribe
+            selector={({ values }) => values.title !== '' || (values.body ?? '') !== ''}
+          >
+            {(hasDraft) =>
+              hasDraft ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground"
+                  disabled={isSaving}
+                  onClick={handleDiscard}
+                >
+                  {m.create_note_discard_draft()}
+                </Button>
+              ) : null
+            }
+          </form.Subscribe>
+        </div>
+
+        {submissionError !== undefined ? (
+          <div className="px-3 pt-1 pb-3">
+            <FailureAlert error={submissionError} />
+          </div>
+        ) : null}
 
         <form.Field
           name="title"
@@ -243,42 +258,20 @@ export function CreateNoteForm({
           }}
         >
           {(field) => {
-            const errors = formatFieldErrors(field.state.meta.errors);
-            const hasError = errors.length > 0;
-            const count = codePointLength(field.state.value);
             return (
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <Label htmlFor={titleId}>{m.create_note_title_label()}</Label>
-                  <span
-                    className={
-                      count > TITLE_MAX_CODE_POINTS
-                        ? 'text-destructive text-xs tabular-nums'
-                        : 'text-muted-foreground text-xs tabular-nums'
-                    }
-                  >
-                    {m.create_note_char_count({
-                      count: formatNumber(count),
-                      max: formatNumber(TITLE_MAX_CODE_POINTS),
-                    })}
-                  </span>
-                </div>
-                <Input
-                  id={titleId}
-                  name={field.name}
-                  value={field.state.value}
-                  placeholder={m.create_note_title_placeholder()}
-                  aria-invalid={hasError}
-                  aria-describedby={hasError ? titleErrorId : undefined}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                />
-                {hasError ? (
-                  <p id={titleErrorId} role="alert" className="text-destructive text-sm">
-                    {errors.join(' ')}
-                  </p>
-                ) : null}
-              </div>
+              <NoteTitleField
+                id={titleId}
+                errorId={titleErrorId}
+                name={field.name}
+                label={m.create_note_title_label()}
+                placeholder={m.create_note_title_placeholder()}
+                value={field.state.value}
+                errors={formatFieldErrors(field.state.meta.errors)}
+                countLabel={m.create_note_char_count}
+                className="pt-1 pb-2 text-lg"
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+              />
             );
           }}
         </form.Field>
@@ -297,68 +290,30 @@ export function CreateNoteForm({
           }}
         >
           {(field) => {
-            const errors = formatFieldErrors(field.state.meta.errors);
-            const hasError = errors.length > 0;
-            const value = field.state.value ?? '';
-            const count = codePointLength(value);
             return (
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-2">
-                  <Label htmlFor={bodyId}>{m.create_note_body_label()}</Label>
-                  <span
-                    className={
-                      count > BODY_MAX_CODE_POINTS
-                        ? 'text-destructive text-xs tabular-nums'
-                        : 'text-muted-foreground text-xs tabular-nums'
-                    }
-                  >
-                    {m.create_note_char_count({
-                      count: formatNumber(count),
-                      max: formatNumber(BODY_MAX_CODE_POINTS),
-                    })}
-                  </span>
-                </div>
-                <Textarea
-                  id={bodyId}
-                  name={field.name}
-                  value={value}
-                  placeholder={m.create_note_body_placeholder()}
-                  aria-invalid={hasError}
-                  aria-describedby={hasError ? bodyErrorId : undefined}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                />
-                {hasError ? (
-                  <p id={bodyErrorId} role="alert" className="text-destructive text-sm">
-                    {errors.join(' ')}
-                  </p>
-                ) : null}
-              </div>
+              <NoteBodyField
+                id={bodyId}
+                errorId={bodyErrorId}
+                name={field.name}
+                label={m.create_note_body_label()}
+                placeholder={m.create_note_body_placeholder()}
+                value={field.state.value ?? ''}
+                errors={formatFieldErrors(field.state.meta.errors)}
+                countLabel={m.create_note_char_count}
+                className="min-h-32 pt-1 pb-5 text-sm lg:max-h-[45vh]"
+                onBlur={field.handleBlur}
+                onChange={field.handleChange}
+              />
             );
           }}
         </form.Field>
 
-        {renderAttachments !== undefined
-          ? renderAttachments({ saveNoteFirst, isSavingNote: isSaving })
-          : null}
-
-        <form.Subscribe selector={(state) => state.values}>
-          {(values) => {
-            const hasDraft = values.title !== '' || (values.body ?? '') !== '';
-            return (
-              <div className="flex items-center justify-end gap-2">
-                {hasDraft ? (
-                  <Button type="button" variant="ghost" disabled={isSaving} onClick={handleDiscard}>
-                    {m.create_note_discard_draft()}
-                  </Button>
-                ) : null}
-                <Button type="submit" disabled={isSaving}>
-                  {isSaving ? m.create_note_saving() : m.create_note_submit()}
-                </Button>
-              </div>
-            );
-          }}
-        </form.Subscribe>
+        <div className="bg-surface flex flex-wrap items-center gap-x-2 gap-y-3 border-t px-3 py-3">
+          {renderAttachments?.({ saveNoteFirst, isSavingNote: isSaving })}
+          <Button type="submit" disabled={isSaving} className="ml-auto">
+            {isSaving ? m.create_note_saving() : m.create_note_submit()}
+          </Button>
+        </div>
       </form>
     </section>
   );
@@ -385,7 +340,9 @@ function FailureAlert({ error }: { readonly error: SubmissionError }) {
       <AlertTitle>{m.create_note_error_title()}</AlertTitle>
       <AlertDescription>
         <p>{description}</p>
-        {requestId ? <p className="text-xs">{m.create_note_request_id({ requestId })}</p> : null}
+        {requestId ? (
+          <p className="font-mono text-xs">{m.create_note_request_id({ requestId })}</p>
+        ) : null}
       </AlertDescription>
     </Alert>
   );

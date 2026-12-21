@@ -8,9 +8,10 @@ import {
 import { NoteAttachments } from '@c3/web-feature-attachments';
 import { NoteDetail, NoteDetailPending } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
-import { Button } from '@c3/web-ui/button';
-import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router';
+import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 
+import { BackLink } from '../../layout/back-link';
+import { Page } from '../../layout/page';
 import { notePreview, pageHead } from '../../seo/page-head';
 
 export const Route = createFileRoute('/notes/$noteId')({
@@ -55,54 +56,53 @@ export const Route = createFileRoute('/notes/$noteId')({
   component: NotePage,
 });
 
+/** The Note, with its Attachments beside it where there is room. */
+const COLUMNS = 'grid w-full items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14';
+
 function NotePage() {
   const { noteId } = Route.useParams();
   const navigate = Route.useNavigate();
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
-      <div>
-        <Button asChild variant="link" className="h-auto px-0">
-          <Link to="/notes">{m.note_page_back()}</Link>
-        </Button>
+    <Page className="flex flex-col items-start gap-5">
+      <BackLink>{m.note_page_back()}</BackLink>
+      <div className={COLUMNS}>
+        <NoteDetail
+          key={noteId}
+          noteId={noteId}
+          onDeleted={async () => {
+            await navigate({ to: '/notes', replace: true });
+          }}
+          onSavedAsNewNote={async (created) => {
+            await navigate({
+              to: '/notes/$noteId',
+              params: { noteId: created.id },
+              replace: true,
+            });
+          }}
+          onSyncedNoteId={async (realId) => {
+            await navigate({
+              to: '/notes/$noteId',
+              params: { noteId: realId },
+              replace: true,
+            });
+          }}
+        />
+        {!isTemporaryNoteId(noteId) ? (
+          <NoteAttachments key={`attachments-${noteId}`} noteId={noteId} />
+        ) : null}
       </div>
-      <NoteDetail
-        key={noteId}
-        noteId={noteId}
-        onDeleted={async () => {
-          await navigate({ to: '/notes', replace: true });
-        }}
-        onSavedAsNewNote={async (created) => {
-          await navigate({
-            to: '/notes/$noteId',
-            params: { noteId: created.id },
-            replace: true,
-          });
-        }}
-        onSyncedNoteId={async (realId) => {
-          await navigate({
-            to: '/notes/$noteId',
-            params: { noteId: realId },
-            replace: true,
-          });
-        }}
-      />
-      {!isTemporaryNoteId(noteId) ? (
-        <NoteAttachments key={`attachments-${noteId}`} noteId={noteId} />
-      ) : null}
-    </main>
+    </Page>
   );
 }
 
 function NotePagePending() {
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
-      <div>
-        <Button asChild variant="link" className="h-auto px-0">
-          <Link to="/notes">{m.note_page_back()}</Link>
-        </Button>
+    <Page className="flex flex-col items-start gap-5">
+      <BackLink>{m.note_page_back()}</BackLink>
+      <div className={COLUMNS}>
+        <NoteDetailPending />
       </div>
-      <NoteDetailPending />
-    </main>
+    </Page>
   );
 }

@@ -6,8 +6,10 @@ import type { Budgets } from '@c3/web-util/bundle-budget';
  */
 export default {
   // Every route, a new one too. The largest was 174 kB on 2026-12-21; the rest is room for the
-  // app's own code, and too little for a package like Lodash.
-  base: 190,
+  // app's own code, and too little for a package like Lodash. The web redesign then took about
+  // 4 kB on every route, with no new package: 2 kB of styles (a light and a dark palette, six font
+  // faces, more component states) and 2 kB for the header, the icons and the banners.
+  base: 195,
 
   // Dependencies that are planned, so this file need not change when they arrive. A route may be
   // larger by what the package weighs, up to this. Measured on 2026-12-21, plus about 15%.
@@ -29,17 +31,19 @@ export default {
     // NoteExport, CreateNoteForm (@tanstack/react-form plus its helper packages outside
     // @tanstack/form-core, offline create queueing), NewNoteAttachmentPicker, the lazy offline
     // Edit Conflict host, and live Note Events (hey-api's SSE client in @c3/api-contract)
-    // alongside the shared design system and theme switcher.
-    '/notes/': 207,
+    // alongside the shared design system and theme switcher. The Note composer and the search
+    // bar have their own icons, frames and field counts.
+    '/notes/': 213,
     // Composes NoteDetail (with edit/delete dialogs, remote-deletion alert, Unsynced Note
     // temporary-id sync, and offline Edit Conflict recovery), NoteAttachments (presigned upload
     // UI and private expiring view links), and live Note Events (hey-api's SSE client in
     // @c3/api-contract) on top of the shared design system, theme switcher, and offline
     // shell/IndexedDB persistence.
-    '/notes/$noteId': 200,
+    '/notes/$noteId': 205,
     // Bundles the CSV/JSON import parser, polling UI, and live Note Events (including
     // import.finished and Attachment event schemas in @c3/api-contract/zod) on top of the
-    // shared design system, theme switcher, and offline shell/IndexedDB persistence hooks.
-    '/notes/import': 196,
+    // shared design system, theme switcher, and offline shell/IndexedDB persistence hooks. The file drop zone, the
+    // progress bar and the status badges come from the design system.
+    '/notes/import': 203,
   },
 } satisfies Budgets;

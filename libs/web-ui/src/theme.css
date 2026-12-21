@@ -1,4 +1,4 @@
-/* The theme of every web surface: shadcn's neutral palette with an amber accent. */
+/* The theme of every web surface: matte greys with a trace of green, hairline borders, one emerald accent. */
 /*
  * Nothing is scanned for class names but the folders named with @source. Tailwind would otherwise
  * read build output too, and give the server's build another file name than the browser's.
@@ -10,82 +10,229 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Be Vietnam Pro was drawn for Vietnamese, so stacked diacritics keep their shape in both languages.
+ * Served from the app itself: the Content Security Policy allows no font host. See fonts/OFL.txt.
+ */
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/be-vietnam-pro-latin-400.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/be-vietnam-pro-vietnamese-400.woff2') format('woff2');
+  unicode-range:
+    U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+    U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/be-vietnam-pro-latin-500.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/be-vietnam-pro-vietnamese-500.woff2') format('woff2');
+  unicode-range:
+    U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+    U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/be-vietnam-pro-latin-600.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./fonts/be-vietnam-pro-vietnamese-600.woff2') format('woff2');
+  unicode-range:
+    U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301,
+    U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+/* Arial with the metrics of Be Vietnam Pro, so nothing moves when the font arrives. */
+@font-face {
+  font-family: 'Be Vietnam Pro Fallback';
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 109%;
+  ascent-override: 91.7%;
+  descent-override: 24.3%;
+  line-gap-override: 0%;
+}
+
+/*
+ * Layers, from the page up: background, surface (wells and strips), card, popover.
+ * Emerald means "act here" or "this is fine". Amber (`warning`) means something still waits.
+ * Tints come in pairs: a `-foreground` is readable on its own tint and on the page.
+ */
 :root {
   color-scheme: light;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.21 0.008 165);
+  --surface: oklch(0.98 0.003 165);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.769 0.188 70.08);
-  --primary-foreground: oklch(0.279 0.077 45.635);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.666 0.179 58.318);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.5 0.115 162);
+  --primary-hover: oklch(0.44 0.102 162);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.21 0.008 165);
+  --secondary-hover: oklch(0.31 0.01 165);
+  --secondary-foreground: oklch(0.985 0.002 165);
+  --muted: oklch(0.96 0.004 165);
+  --muted-foreground: oklch(0.49 0.012 165);
+  --accent: oklch(0.95 0.006 165);
+  --accent-foreground: var(--foreground);
+  --success: oklch(0.955 0.035 162);
+  --success-foreground: oklch(0.41 0.09 162);
+  --warning: oklch(0.962 0.048 88);
+  --warning-foreground: oklch(0.43 0.09 62);
+  --danger: oklch(0.968 0.018 20);
+  --danger-foreground: oklch(0.48 0.19 27);
+  --destructive: oklch(0.52 0.2 27);
+  --destructive-hover: oklch(0.47 0.19 27);
+  --border: oklch(0.91 0.005 165);
+  --border-strong: oklch(0.82 0.008 165);
+  /* At least 3:1 on the page, because it is all that shows where a field is. */
+  --input: oklch(0.65 0.01 165);
+  --ring: oklch(0.56 0.125 162);
   --radius: 0.625rem;
+  --elevation-raised:
+    0 1px 2px oklch(0.25 0.02 165 / 5%), 0 6px 16px -8px oklch(0.25 0.02 165 / 12%);
+  --elevation-overlay:
+    0 2px 6px oklch(0.25 0.02 165 / 7%), 0 24px 48px -12px oklch(0.25 0.02 165 / 24%);
 }
 
 .dark {
   color-scheme: dark;
   --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.769 0.188 70.08);
-  --primary-foreground: oklch(0.279 0.077 45.635);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
+  --foreground: oklch(0.95 0.004 165);
+  --surface: oklch(0.172 0.003 165);
+  --card: oklch(0.192 0.004 165);
+  --popover: oklch(0.215 0.005 165);
+  --primary: oklch(0.74 0.155 160);
+  --primary-hover: oklch(0.79 0.15 160);
+  --primary-foreground: oklch(0.2 0.04 165);
+  --secondary: oklch(0.94 0.006 165);
+  --secondary-hover: oklch(1 0 0);
+  --secondary-foreground: oklch(0.2 0.008 165);
+  --muted: oklch(0.25 0.006 165);
+  --muted-foreground: oklch(0.72 0.01 165);
+  --accent: oklch(0.275 0.008 165);
+  --success: oklch(0.27 0.045 162);
+  --success-foreground: oklch(0.83 0.13 160);
+  --warning: oklch(0.29 0.045 72);
+  --warning-foreground: oklch(0.87 0.105 84);
+  --danger: oklch(0.265 0.062 22);
+  --danger-foreground: oklch(0.79 0.125 20);
+  --destructive: oklch(0.54 0.2 27);
+  --destructive-hover: oklch(0.58 0.2 27);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.769 0.188 70.08);
+  --border-strong: oklch(1 0 0 / 20%);
+  --input: oklch(1 0 0 / 38%);
+  --ring: oklch(0.74 0.155 160);
+  --elevation-raised: 0 1px 2px oklch(0 0 0 / 40%), 0 8px 20px -8px oklch(0 0 0 / 55%);
+  --elevation-overlay: 0 2px 6px oklch(0 0 0 / 40%), 0 24px 56px -12px oklch(0 0 0 / 80%);
 }
 
 @theme inline {
+  --font-sans: 'Be Vietnam Pro', 'Be Vietnam Pro Fallback', ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+  html {
+    scrollbar-color: var(--border-strong) transparent;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
+    accent-color: var(--primary);
+    caret-color: var(--ring);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  time,
+  output {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+
+/* The one focus ring. A control inside a frame of its own hands the ring to the frame. */
+@utility focus-ring {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  &:focus-visible {
+    outline-color: var(--ring);
   }
 }
 

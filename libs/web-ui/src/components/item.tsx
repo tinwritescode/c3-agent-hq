@@ -28,17 +28,19 @@ function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Sepa
 }
 
 const itemVariants = cva(
-  'group/item focus-visible:border-ring focus-visible:ring-ring/50 [a]:hover:bg-accent/50 flex flex-wrap items-center rounded-md border border-transparent text-sm transition-colors duration-100 outline-none focus-visible:ring-[3px] [a]:transition-colors',
+  'group/item focus-ring flex flex-wrap items-center rounded-2xl border border-transparent text-sm transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none',
   {
     variants: {
       variant: {
         default: 'bg-transparent',
-        outline: 'border-border',
-        muted: 'bg-muted/50',
+        outline: 'border-border bg-card',
+        muted: 'bg-surface border-border',
       },
       size: {
         default: 'gap-4 p-4',
-        sm: 'gap-2.5 px-4 py-3',
+        sm: 'gap-3 px-3 py-2.5',
+        // For an Item that is one link: the link brings the padding, so all of it can be clicked.
+        flush: 'gap-0',
       },
     },
     defaultVariants: {
@@ -73,7 +75,7 @@ const itemMediaVariants = cva(
     variants: {
       variant: {
         default: 'bg-transparent',
-        icon: "bg-muted size-8 rounded-sm border [&_svg:not([class*='size-'])]:size-4",
+        icon: "bg-muted text-muted-foreground size-9 rounded-lg [&_svg:not([class*='size-'])]:size-4",
         image: 'size-10 overflow-hidden rounded-sm [&_img]:size-full [&_img]:object-cover',
       },
     },
@@ -123,8 +125,8 @@ function ItemDescription({ className, ...props }: React.ComponentProps<'p'>) {
     <p
       data-slot="item-description"
       className={cn(
-        'text-muted-foreground line-clamp-2 text-sm leading-normal font-normal text-balance',
-        '[&>a:hover]:text-primary [&>a]:underline [&>a]:underline-offset-4',
+        'text-muted-foreground line-clamp-2 text-sm leading-relaxed font-normal wrap-anywhere',
+        '[&>a]:underline [&>a]:underline-offset-4',
         className,
       )}
       {...props}

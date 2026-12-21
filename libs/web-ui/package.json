@@ -2,7 +2,7 @@
   "name": "@c3/web-ui",
   "version": "1.0.0",
   "private": true,
-  "description": "shadcn/ui components and the theme: neutral with an amber accent.",
+  "description": "shadcn/ui components and the theme: matte neutrals with an emerald accent.",
   "type": "module",
   "imports": {
     "#components/*": "./src/components/*.tsx",
@@ -12,6 +12,7 @@
   "exports": {
     "./theme.css": "./src/theme.css",
     "./theme": "./src/theme/index.ts",
+    "./fonts/*": "./src/fonts/*",
     "./*": "./src/components/*.tsx"
   },
   "scripts": {

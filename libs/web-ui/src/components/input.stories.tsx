@@ -32,7 +32,7 @@ export const Invalid: Story = {
         aria-describedby="story-note-title-error"
         defaultValue=""
       />
-      <p id="story-note-title-error" className="text-destructive text-sm">
+      <p id="story-note-title-error" className="text-danger-foreground text-sm">
         Title is required.
       </p>
     </div>

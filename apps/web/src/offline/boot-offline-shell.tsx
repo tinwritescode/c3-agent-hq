@@ -1,4 +1,5 @@
 import { getLocale, m } from '@c3/web-i18n';
+import { BrandMark } from '@c3/web-ui/brand-mark';
 import { RouterProvider } from '@tanstack/react-router';
 import { Fragment, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -49,9 +50,12 @@ export async function bootOfflineShell(): Promise<void> {
   if (config === undefined) {
     createRoot(rootElement).render(
       <StrictMode>
-        <main className="mx-auto flex max-w-md flex-col gap-4 px-6 py-16 text-center">
-          <h1 className="text-xl font-semibold">{m.offline_banner_title()}</h1>
-          <p className="text-muted-foreground text-sm">{m.offline_banner_unavailable()}</p>
+        <main className="mx-auto flex min-h-[70vh] max-w-md flex-col items-start justify-center gap-3 px-4 sm:px-6">
+          <BrandMark className="mb-4 size-10" />
+          <h1 className="text-3xl font-semibold tracking-tight">{m.offline_banner_title()}</h1>
+          <p className="text-muted-foreground text-base/relaxed">
+            {m.offline_banner_unavailable()}
+          </p>
         </main>
       </StrictMode>,
     );

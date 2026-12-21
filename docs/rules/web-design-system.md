@@ -3,7 +3,7 @@ title: Web design system
 description: Shared UI components, dark mode without flash, Storybook documentation, and WCAG 2.2 AA checks.
 ---
 
-`libs/web-ui` holds the shared shadcn/ui components, the neutral-and-amber theme tokens, and the theme switcher. Storybook 11 documents every component and runs its stories as Vitest browser tests in both light and dark modes.
+`libs/web-ui` holds the shared shadcn/ui components, the neutral-and-emerald theme tokens, and the theme switcher. Storybook 11 documents every component and runs its stories as Vitest browser tests in both light and dark modes.
 
 ## theme-without-flash
 

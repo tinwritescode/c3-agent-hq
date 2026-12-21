@@ -4,7 +4,8 @@ import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
 import { m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
-import { Label } from '@c3/web-ui/label';
+import { FilePicker } from '@c3/web-ui/file-picker';
+import { Progress } from '@c3/web-ui/progress';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, useId, useRef, useState } from 'react';
 
@@ -46,7 +47,7 @@ export function NewNoteAttachmentPicker({
 }: NewNoteAttachmentPickerProps) {
   const client = useApiClient();
   const queryClient = useQueryClient();
-  const inputId = useId();
+  const hintId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [status, setStatus] = useState<PickerStatus | undefined>(undefined);
@@ -116,48 +117,47 @@ export function NewNoteAttachmentPicker({
   };
 
   return (
-    <div className="flex flex-col gap-2 border-t pt-3">
-      {error !== undefined ? <PickerErrorAlert error={error} /> : null}
-      <Label htmlFor={inputId}>{m.new_note_attachments_label()}</Label>
-      <input
+    <>
+      <FilePicker
         ref={inputRef}
-        id={inputId}
-        type="file"
         multiple
         accept={ATTACHMENT_FILE_ACCEPT}
         disabled={busy}
-        className="file:bg-secondary file:text-secondary-foreground hover:file:bg-secondary/80 text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-medium disabled:opacity-50"
+        label={m.new_note_attachments_label()}
+        aria-describedby={hintId}
         onChange={(event) => {
           void handleFileChange(event);
         }}
       />
-      <p className="text-muted-foreground text-xs">{m.new_note_attachments_hint()}</p>
-
-      {status !== undefined ? (
-        <output aria-live="polite" className="flex flex-col gap-1.5 rounded-md border p-3">
-          {status.kind === 'saving-note' ? (
-            <span className="text-sm">{m.new_note_attachments_saving_note()}</span>
-          ) : (
-            <>
-              <span className="text-sm font-medium">
+      {/* Below the row of buttons this picker sits in. */}
+      <div className="order-last flex basis-full flex-col gap-3 px-3">
+        {error !== undefined ? <PickerErrorAlert error={error} /> : null}
+        {status !== undefined ? (
+          <output aria-live="polite" className="flex flex-col gap-2 text-sm wrap-anywhere">
+            {status.kind === 'saving-note' ? (
+              m.new_note_attachments_saving_note()
+            ) : (
+              <>
                 {status.phase === 'uploading'
                   ? m.new_note_attachments_uploading({
                       filename: status.filename,
                       percent: status.percent,
                     })
                   : m.new_note_attachments_confirming({ filename: status.filename })}
-              </span>
-              <progress
-                value={status.percent}
-                max={100}
-                aria-label={m.new_note_attachments_progress_label({ filename: status.filename })}
-                className="h-2 w-full"
-              />
-            </>
-          )}
-        </output>
-      ) : null}
-    </div>
+                <Progress
+                  value={status.percent}
+                  max={100}
+                  aria-label={m.new_note_attachments_progress_label({ filename: status.filename })}
+                />
+              </>
+            )}
+          </output>
+        ) : null}
+        <p id={hintId} className="text-muted-foreground text-xs/relaxed text-pretty">
+          {m.new_note_attachments_hint()}
+        </p>
+      </div>
+    </>
   );
 }
 
@@ -191,7 +191,7 @@ function PickerErrorAlert({ error }: { readonly error: PickerError }) {
       <AlertDescription>
         <p>{description}</p>
         {requestId ? (
-          <p className="text-xs">{m.new_note_attachments_request_id({ requestId })}</p>
+          <p className="font-mono text-xs">{m.new_note_attachments_request_id({ requestId })}</p>
         ) : null}
       </AlertDescription>
     </Alert>

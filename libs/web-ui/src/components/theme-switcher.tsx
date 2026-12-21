@@ -1,7 +1,8 @@
 import { m } from '@c3/web-i18n';
 import { cn } from 'cn';
 
-import { Button } from '#components/button';
+import { MonitorIcon, MoonIcon, SunIcon } from '#components/icon';
+import { SegmentedItem, segmentedTrack } from '#components/segmented';
 
 import { THEME_PREFERENCES, type ThemePreference, useTheme } from '../theme';
 
@@ -13,6 +14,8 @@ export interface ThemeSwitcherProps {
   readonly className?: string;
 }
 
+const ICONS = { system: MonitorIcon, light: SunIcon, dark: MoonIcon } as const;
+
 /** Lets the Owner follow the system theme or override it to light or dark. */
 export function ThemeSwitcher({ preference, onPreferenceChange, className }: ThemeSwitcherProps) {
   const theme = useTheme();
@@ -20,26 +23,27 @@ export function ThemeSwitcher({ preference, onPreferenceChange, className }: The
   const select = onPreferenceChange ?? theme.setPreference;
 
   return (
-    <fieldset
-      data-slot="theme-switcher"
-      className={cn('inline-flex items-center gap-1 border-0 p-0', className)}
-    >
+    <fieldset data-slot="theme-switcher" className={cn(segmentedTrack, className)}>
       <legend className="sr-only">{m.theme_switcher_label()}</legend>
-      {THEME_PREFERENCES.map((option) => (
-        <Button
-          key={option}
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-pressed={active === option}
-          className="text-muted-foreground aria-[pressed=true]:bg-accent aria-[pressed=true]:text-accent-foreground"
-          onClick={() => {
-            select(option);
-          }}
-        >
-          {labelFor(option)}
-        </Button>
-      ))}
+      {THEME_PREFERENCES.map((option) => {
+        const Icon = ICONS[option];
+        const label = labelFor(option);
+        return (
+          <SegmentedItem
+            key={option}
+            type="button"
+            title={label}
+            aria-pressed={active === option}
+            className="px-1.5"
+            onClick={() => {
+              select(option);
+            }}
+          >
+            <Icon />
+            <span className="sr-only">{label}</span>
+          </SegmentedItem>
+        );
+      })}
     </fieldset>
   );
 }

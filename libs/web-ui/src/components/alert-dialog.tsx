@@ -100,11 +100,11 @@ function AlertDialogModal({
         }
       }}
       className={cn(
-        'bg-background text-foreground fixed inset-0 m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg border p-6 shadow-lg backdrop:bg-black/50',
+        'bg-popover text-popover-foreground shadow-overlay fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border transition-[translate] duration-200 ease-out backdrop:bg-black/50 backdrop:transition-opacity backdrop:duration-200 motion-reduce:transition-none dark:backdrop:bg-black/65 starting:translate-y-3 starting:backdrop:opacity-0',
         className,
       )}
     >
-      <div className="flex flex-col gap-4">{children}</div>
+      <div className="flex flex-col gap-5 pt-6 *:mx-6">{children}</div>
     </dialog>
   );
 }
@@ -125,7 +125,7 @@ function AlertDialogTitle({ className, id, children, ...props }: React.Component
     <h2
       data-slot="alert-dialog-title"
       id={id ?? ctx?.titleId}
-      className={cn('text-lg font-semibold tracking-tight', className)}
+      className={cn('text-lg leading-snug font-semibold tracking-tight wrap-anywhere', className)}
       {...props}
     >
       {children}
@@ -139,7 +139,7 @@ function AlertDialogDescription({ className, id, ...props }: React.ComponentProp
     <p
       data-slot="alert-dialog-description"
       id={id ?? ctx?.descriptionId}
-      className={cn('text-muted-foreground text-sm/relaxed', className)}
+      className={cn('text-muted-foreground text-sm/relaxed text-pretty wrap-anywhere', className)}
       {...props}
     />
   );
@@ -149,7 +149,10 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<'div'>)
   return (
     <div
       data-slot="alert-dialog-footer"
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn(
+        'bg-surface mx-0! mt-1 flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:flex-wrap sm:justify-end',
+        className,
+      )}
       {...props}
     />
   );

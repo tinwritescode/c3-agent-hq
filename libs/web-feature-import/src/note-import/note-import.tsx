@@ -8,8 +8,13 @@ import {
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
 import { m } from '@c3/web-i18n';
+import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
+import { Badge } from '@c3/web-ui/badge';
 import { Button } from '@c3/web-ui/button';
-import { Separator } from '@c3/web-ui/separator';
+import { FilePicker } from '@c3/web-ui/file-picker';
+import { Label } from '@c3/web-ui/label';
+import { Progress } from '@c3/web-ui/progress';
+import { Textarea } from '@c3/web-ui/textarea';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type ChangeEvent,
@@ -28,6 +33,8 @@ import {
 } from './import-polling';
 import { clearStoredImportJobId, saveStoredImportJobId, useStoredImportJobId } from './job-storage';
 import { type ImportParseResult, parseImportInput } from './parse-import-input';
+
+const CARD = 'bg-card shadow-raised flex flex-col gap-5 rounded-2xl border p-5 sm:p-6';
 
 export interface NoteImportProps {
   /** Job id from the URL, taking precedence over the last job saved in this browser. */
@@ -58,7 +65,6 @@ export function NoteImport({
 }: NoteImportProps) {
   const client = useApiClient();
   const queryClient = useQueryClient();
-  const fileInputId = useId();
   const textInputId = useId();
   const hintId = useId();
   const errorId = useId();
@@ -166,14 +172,11 @@ export function NoteImport({
   const statusError = jobQuery.isError ? requestErrorFor(apiFailure(jobQuery.error)) : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       {activeJobId !== null ? (
-        <section
-          aria-labelledby="note-import-status-heading"
-          className="border-border bg-card flex flex-col gap-4 rounded-lg border p-5"
-        >
+        <section aria-labelledby="note-import-status-heading" className={CARD}>
           <div className="flex items-center justify-between gap-4">
-            <h2 id="note-import-status-heading" className="text-base font-medium">
+            <h2 id="note-import-status-heading" className="text-base font-semibold">
               {m.note_import_status_heading()}
             </h2>
             <Button type="button" variant="ghost" size="sm" onClick={handleDismissJob}>
@@ -181,16 +184,20 @@ export function NoteImport({
             </Button>
           </div>
 
-          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-[1fr_auto]">
             <div>
-              <dt className="text-muted-foreground">{m.note_import_job_id_label()}</dt>
-              <dd className="mt-0.5 font-mono text-xs break-all">{activeJobId}</dd>
+              <dt className="text-muted-foreground text-xs">{m.note_import_job_id_label()}</dt>
+              <dd className="mt-1 font-mono text-xs/6 break-all">{activeJobId}</dd>
             </div>
             {job !== undefined ? (
               <div>
-                <dt className="text-muted-foreground">{m.note_import_status_label()}</dt>
-                <dd className="mt-0.5 font-medium">
-                  <output aria-live="polite">{statusLabelFor(job.status)}</output>
+                <dt className="text-muted-foreground text-xs">{m.note_import_status_label()}</dt>
+                <dd className="mt-1">
+                  <output aria-live="polite">
+                    <Badge variant={statusBadgeFor(job.status)} dot>
+                      {statusLabelFor(job.status)}
+                    </Badge>
+                  </output>
                 </dd>
               </div>
             ) : null}
@@ -203,12 +210,11 @@ export function NoteImport({
           ) : null}
 
           {job !== undefined ? (
-            <div className="flex flex-col gap-2">
-              <progress
+            <div className="flex flex-col gap-3">
+              <Progress
                 value={job.imported_count}
                 max={Math.max(job.total_items, 1)}
                 aria-label={m.note_import_progress_label()}
-                className="accent-primary h-2 w-full overflow-hidden rounded-full"
               />
               <p className="text-muted-foreground text-sm">
                 {m.note_import_progress_summary({
@@ -225,93 +231,71 @@ export function NoteImport({
               ) : null}
 
               {job.status === 'failed' ? (
-                <div
-                  role="alert"
-                  className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
-                >
-                  <p className="font-medium">{m.note_import_failed_reason_label()}</p>
-                  <p className="mt-1">
+                <Alert variant="destructive">
+                  <AlertTitle>{m.note_import_failed_reason_label()}</AlertTitle>
+                  <AlertDescription>
                     {job.error_message && job.error_message.trim() !== ''
                       ? job.error_message
                       : m.note_import_failed_unknown()}
-                  </p>
-                </div>
+                  </AlertDescription>
+                </Alert>
               ) : null}
             </div>
           ) : null}
 
           {statusError !== null ? (
-            <div
-              role="alert"
-              className="border-destructive/40 bg-destructive/10 text-destructive flex flex-col gap-2 rounded-md border p-3 text-sm"
-            >
-              <p>{statusError.text}</p>
-              {statusError.requestId !== undefined ? (
-                <p className="font-mono text-xs">
-                  {m.note_import_error_request_id({ requestId: statusError.requestId })}
-                </p>
-              ) : null}
-              <div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    void jobQuery.refetch();
-                  }}
-                >
-                  {m.note_import_retry()}
-                </Button>
-              </div>
-            </div>
+            <RequestErrorAlert notice={statusError}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void jobQuery.refetch();
+                }}
+              >
+                {m.note_import_retry()}
+              </Button>
+            </RequestErrorAlert>
           ) : null}
         </section>
       ) : null}
 
-      {activeJobId !== null ? <Separator /> : null}
-
       <form
         aria-labelledby="note-import-form-heading"
-        className="flex flex-col gap-4"
+        className={CARD}
         noValidate
         onSubmit={handleSubmit}
       >
-        <h2 id="note-import-form-heading" className="text-base font-medium">
+        <h2 id="note-import-form-heading" className="text-base font-semibold">
           {m.note_import_form_heading()}
         </h2>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={fileInputId} className="text-sm font-medium">
-            {m.note_import_file_label()}
-          </label>
-          <input
-            id={fileInputId}
-            type="file"
+          <FilePicker
+            variant="dropzone"
             accept=".csv,.json,text/csv,application/json"
-            className="border-input bg-background file:bg-secondary file:text-secondary-foreground rounded-md border px-3 py-2 text-sm file:mr-3 file:rounded-sm file:border-0 file:px-2.5 file:py-1 file:text-xs file:font-medium"
+            label={m.note_import_file_label()}
             onChange={(event) => {
               void handleFileChange(event);
             }}
           />
           {fileReadFailed ? (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-danger-foreground text-sm">
               {m.note_import_file_read_error()}
             </p>
           ) : null}
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor={textInputId} className="text-sm font-medium">
-            {m.note_import_input_label()}
-          </label>
-          <textarea
+          <Label htmlFor={textInputId}>{m.note_import_input_label()}</Label>
+          <Textarea
             id={textInputId}
             rows={8}
             value={rawInput}
             placeholder={m.note_import_input_placeholder()}
             aria-describedby={validationMessage !== null ? `${hintId} ${errorId}` : hintId}
             aria-invalid={validationMessage !== null ? 'true' : undefined}
-            className="border-input bg-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border px-3 py-2 font-mono text-sm outline-none focus-visible:ring-[3px]"
+            className="max-h-96 min-h-44 font-mono"
             onChange={handleInputChange}
           />
           <p id={hintId} className="text-muted-foreground text-xs">
@@ -326,24 +310,12 @@ export function NoteImport({
         ) : null}
 
         {validationMessage !== null ? (
-          <p id={errorId} role="alert" className="text-destructive text-sm">
+          <p id={errorId} role="alert" className="text-danger-foreground text-sm">
             {validationMessage}
           </p>
         ) : null}
 
-        {submitError !== null ? (
-          <div
-            role="alert"
-            className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
-          >
-            <p>{submitError.text}</p>
-            {submitError.requestId !== undefined ? (
-              <p className="mt-1 font-mono text-xs">
-                {m.note_import_error_request_id({ requestId: submitError.requestId })}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
+        {submitError !== null ? <RequestErrorAlert notice={submitError} /> : null}
 
         <div>
           <Button type="submit" disabled={enqueueMutation.isPending}>
@@ -353,6 +325,46 @@ export function NoteImport({
       </form>
     </div>
   );
+}
+
+function RequestErrorAlert({
+  notice,
+  children,
+}: {
+  readonly notice: RequestErrorNotice;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        <p>{notice.text}</p>
+        {notice.requestId !== undefined ? (
+          <p className="font-mono text-xs">
+            {m.note_import_error_request_id({ requestId: notice.requestId })}
+          </p>
+        ) : null}
+        {children}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function statusBadgeFor(
+  status: NoteImportJobResponseDto['status'],
+): 'warning' | 'success' | 'destructive' {
+  switch (status) {
+    case 'pending':
+    case 'processing':
+      return 'warning';
+    case 'completed':
+      return 'success';
+    case 'failed':
+      return 'destructive';
+    default: {
+      const _exhaustive: never = status;
+      return _exhaustive;
+    }
+  }
 }
 
 function statusLabelFor(status: NoteImportJobResponseDto['status']): string {

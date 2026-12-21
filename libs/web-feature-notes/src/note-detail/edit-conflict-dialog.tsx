@@ -98,7 +98,7 @@ export function EditConflictDialog({
             </Button>
             <Button
               type="button"
-              variant="destructive"
+              variant="destructive-quiet"
               disabled={busy}
               onClick={() => {
                 setConfirmingOverwrite(true);

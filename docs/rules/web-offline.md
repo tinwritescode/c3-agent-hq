@@ -80,7 +80,7 @@ Link `/manifest.webmanifest` from `apps/web/src/routes/__root.tsx` with `name`, 
   "short_name": "C3 Notes",
   "start_url": "/notes",
   "display": "standalone",
-  "theme_color": "#f59e0b",
+  "theme_color": "#00774e",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 
-Every screen in the web app is built from `@c3/web-ui`: shadcn/ui primitives styled with Tailwind CSS 4, a neutral surface palette with an amber accent, and dark mode that follows the Owner's system without flashing the wrong theme on load.
+Every screen in the web app is built from `@c3/web-ui`: shadcn/ui primitives styled with Tailwind CSS 4, matte neutral surfaces with hairline borders and one emerald accent, and dark mode that follows the Owner's system without flashing the wrong theme on load.
 
 ## Where everything lives
 
@@ -17,6 +17,8 @@ Every screen in the web app is built from `@c3/web-ui`: shadcn/ui primitives sty
   - .storybook/ Storybook 11 config, theme toolbar, and WCAG 2.2 AA a11y defaults
   - src/
     - theme.css Tailwind 4 `@theme` tokens for light (`:root`) and dark (`.dark`)
+    - fonts/ Be Vietnam Pro, served by the app itself because the CSP allows no font host
+    - lib/field.ts what `Input` and `Textarea` share
     - theme/
       - theme.ts `THEME_INIT_SCRIPT`, storage helpers, and transition-free class toggle
       - theme-provider.tsx `ThemeProvider` and `useTheme()` via `useSyncExternalStore`
@@ -24,12 +26,19 @@ Every screen in the web app is built from `@c3/web-ui`: shadcn/ui primitives sty
       - button.tsx + button.stories.tsx
       - alert.tsx + alert.stories.tsx
       - badge.tsx + badge.stories.tsx
+      - banner.tsx + banner.stories.tsx
+      - brand-mark.tsx + brand-mark.stories.tsx
       - card.tsx + card.stories.tsx
       - empty.tsx + empty.stories.tsx
       - error-page.tsx + error-page.stories.tsx
+      - file-picker.tsx + file-picker.stories.tsx
+      - icon.tsx + icon.stories.tsx
       - input.tsx + input.stories.tsx
       - item.tsx + item.stories.tsx
       - label.tsx + label.stories.tsx
+      - progress.tsx + progress.stories.tsx
+      - segmented.tsx + segmented.stories.tsx
+      - select.tsx + select.stories.tsx
       - separator.tsx + separator.stories.tsx
       - skeleton.tsx + skeleton.stories.tsx
       - textarea.tsx + textarea.stories.tsx

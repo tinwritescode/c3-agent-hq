@@ -4,6 +4,8 @@ import { Button } from '@c3/web-ui/button';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { z } from 'zod';
 
+import { BackLink } from '../../layout/back-link';
+import { Page } from '../../layout/page';
 import { pageHead } from '../../seo/page-head';
 
 const importSearchSchema = z.object({
@@ -30,15 +32,13 @@ function ImportNotesPage() {
   const navigate = Route.useNavigate();
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-2xl font-semibold tracking-tight">{m.import_page_heading()}</h1>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/notes">{m.import_page_back_to_notes()}</Link>
-          </Button>
-        </div>
-        <p className="text-muted-foreground text-sm">{m.import_page_description()}</p>
+    <Page narrow className="flex flex-col items-start gap-5">
+      <BackLink>{m.import_page_back_to_notes()}</BackLink>
+      <div className="mb-3 flex flex-col gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight">{m.import_page_heading()}</h1>
+        <p className="text-muted-foreground max-w-prose text-sm/relaxed text-pretty">
+          {m.import_page_description()}
+        </p>
       </div>
 
       <NoteImport
@@ -55,6 +55,6 @@ function ImportNotesPage() {
           });
         }}
       />
-    </main>
+    </Page>
   );
 }

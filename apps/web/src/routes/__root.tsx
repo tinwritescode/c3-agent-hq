@@ -1,6 +1,7 @@
 import { getLocale, m } from '@c3/web-i18n';
+import regularFont from '@c3/web-ui/fonts/be-vietnam-pro-latin-400.woff2?url';
+import semiboldFont from '@c3/web-ui/fonts/be-vietnam-pro-latin-600.woff2?url';
 import { THEME_INIT_SCRIPT, ThemeProvider } from '@c3/web-ui/theme';
-import { ThemeSwitcher } from '@c3/web-ui/theme-switcher';
 import {
   createRootRouteWithContext,
   HeadContent,
@@ -11,10 +12,9 @@ import {
 import type { ReactNode } from 'react';
 
 import type { RouterContext } from '../app-router';
-import { AuthControls } from '../auth/auth-controls';
 import { AuthProvider } from '../auth/auth-provider';
 import { RateLimitBanner } from '../errors/rate-limit-banner';
-import { LanguageSwitcher } from '../i18n/language-switcher';
+import { SiteHeader } from '../layout/site-header';
 import { OfflineBanner } from '../offline/offline-banner';
 import { pageHead } from '../seo/page-head';
 
@@ -28,13 +28,21 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { name: 'theme-color', content: '#f59e0b' },
+      { name: 'theme-color', content: '#00774e' },
       ...pageHead({
         title: m.layout_title(),
         description: m.layout_description(),
       }).meta,
     ],
     links: [
+      // The weights every page starts with, so its text is not drawn twice.
+      ...[regularFont, semiboldFont].map((href) => ({
+        rel: 'preload',
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous' as const,
+        href,
+      })),
       { rel: 'stylesheet', href: appCss },
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
@@ -51,12 +59,8 @@ function Layout() {
     <ThemeProvider>
       <AuthProvider auth={auth}>
         <OfflineBanner />
-        <header className="flex items-center justify-end gap-2 px-6 py-3">
-          <AuthControls />
-          <ThemeSwitcher />
-          <LanguageSwitcher />
-        </header>
         <RateLimitBanner />
+        <SiteHeader />
         <Outlet />
       </AuthProvider>
     </ThemeProvider>

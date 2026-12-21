@@ -70,7 +70,7 @@ When the browser reloads `/notes` or `/notes/$noteId` while offline, `client.tsx
 
 ## Installable web app manifest
 
-`apps/web/public/manifest.webmanifest` declares `display: "standalone"`, `start_url: "/notes"`, `theme_color: "#f59e0b"`, and raster `192x192`, `512x512`, and maskable `512x512` PNG icons. `apps/web/src/routes/__root.tsx` links the manifest, `apple-touch-icon`, and `theme-color` meta tag, while Nitro serves `/sw.js` with `Cache-Control: no-cache` and `SECURITY_HEADERS` on every static asset.
+`apps/web/public/manifest.webmanifest` declares `display: "standalone"`, `start_url: "/notes"`, `theme_color: "#00774e"`, and raster `192x192`, `512x512`, and maskable `512x512` PNG icons. `apps/web/src/routes/__root.tsx` links the manifest, `apple-touch-icon`, and `theme-color` meta tag, while Nitro serves `/sw.js` with `Cache-Control: no-cache` and `SECURITY_HEADERS` on every static asset.
 
 <Aside title="Rules">
   Enforced conventions for this slice live in [web offline and installability](/rules/web-offline/):

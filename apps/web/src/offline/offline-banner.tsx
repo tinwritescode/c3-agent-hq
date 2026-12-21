@@ -1,4 +1,6 @@
 import { m } from '@c3/web-i18n';
+import { Banner } from '@c3/web-ui/banner';
+import { CloudOffIcon } from '@c3/web-ui/icon';
 import { useSyncExternalStore } from 'react';
 
 function subscribeOnlineStatus(callback: () => void): () => void {
@@ -31,11 +33,9 @@ export function OfflineBanner() {
   }
 
   return (
-    <output
-      aria-live="polite"
-      className="bg-muted text-foreground block border-b px-6 py-2 text-center text-sm"
-    >
+    <Banner>
+      <CloudOffIcon />
       {m.offline_banner_status()}
-    </output>
+    </Banner>
   );
 }

@@ -1,15 +1,19 @@
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
 import { getLocale, m } from '@c3/web-i18n';
+import { Alert, AlertDescription } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
+import { DownloadIcon } from '@c3/web-ui/icon';
+import { Progress } from '@c3/web-ui/progress';
 import { useEffect, useRef, useState } from 'react';
 
-import { triggerFileDownload } from './export-file-sink';
 import { formatBytes } from './format-bytes';
-import { streamNoteExport } from './stream-note-export';
 
 const DEFAULT_COUNTDOWN_TICK_MS = 250;
 const DEFAULT_CLEANUP_DELAY_MS = 60_000;
+
+const STATUS_STRIP =
+  'bg-surface mt-2 block basis-full rounded-2xl border px-5 py-3 text-sm font-medium';
 
 export interface NoteExportProps {
   /** How often the 429 countdown refreshes in milliseconds. */
@@ -119,6 +123,11 @@ export function NoteExport({
     setState({ status: 'exporting', bytesReceived: 0, totalBytes: null, rowsReceived: 0 });
 
     try {
+      // Loaded with the first Note Export, keeping `/notes/` lean.
+      const [{ streamNoteExport }, { triggerFileDownload }] = await Promise.all([
+        import('./stream-note-export'),
+        import('./export-file-sink'),
+      ]);
       const result = await streamNoteExport({
         client,
         signal: controller.signal,
@@ -189,53 +198,42 @@ export function NoteExport({
   const isCoolingDown = state.status === 'rate-limited' && state.remainingSeconds > 0;
 
   return (
-    <section aria-label={m.note_export_region_label()} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={isExporting || isCoolingDown}
-          onClick={() => {
-            void handleStartExport();
-          }}
-        >
-          {isExporting ? m.note_export_exporting_button() : m.note_export_button()}
-        </Button>
+    // Its buttons join the row of actions it is placed in; what became of the Note Export goes below.
+    <section aria-label={m.note_export_region_label()} className="contents">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={isExporting || isCoolingDown}
+        onClick={() => {
+          void handleStartExport();
+        }}
+      >
+        <DownloadIcon />
+        {isExporting ? m.note_export_exporting_button() : m.note_export_button()}
+      </Button>
 
-        {isExporting ? (
-          <Button type="button" variant="ghost" size="sm" onClick={handleCancel}>
-            {m.note_export_cancel()}
-          </Button>
-        ) : null}
-      </div>
+      {isExporting ? (
+        <Button type="button" variant="ghost" size="sm" onClick={handleCancel}>
+          {m.note_export_cancel()}
+        </Button>
+      ) : null}
 
       {state.status === 'exporting' ? (
-        <div className="border-border bg-card flex flex-col gap-2 rounded-lg border p-4">
-          <output aria-live="polite" className="text-sm font-medium">
-            {progressTextFor(state, locale)}
-          </output>
-          {state.totalBytes !== null ? (
-            <progress
-              value={state.bytesReceived}
-              max={state.totalBytes}
-              aria-label={m.note_export_progress_label()}
-              className="accent-primary h-2 w-full overflow-hidden rounded-full"
-            />
-          ) : (
-            <progress
-              aria-label={m.note_export_progress_label()}
-              className="accent-primary h-2 w-full overflow-hidden rounded-full"
-            />
-          )}
+        <div className={STATUS_STRIP}>
+          <output aria-live="polite">{progressTextFor(state, locale)}</output>
+          <Progress
+            aria-label={m.note_export_progress_label()}
+            className="mt-2"
+            {...(state.totalBytes === null
+              ? {}
+              : { value: state.bytesReceived, max: state.totalBytes })}
+          />
         </div>
       ) : null}
 
       {state.status === 'completed' ? (
-        <output
-          aria-live="polite"
-          className="border-border bg-card text-muted-foreground block rounded-lg border px-4 py-3 text-sm"
-        >
+        <output aria-live="polite" className={STATUS_STRIP}>
           {m.note_export_completed({
             count: state.rowsReceived,
             size: formatBytes(state.bytesReceived, locale),
@@ -244,37 +242,32 @@ export function NoteExport({
       ) : null}
 
       {state.status === 'cancelled' ? (
-        <output
-          aria-live="polite"
-          className="border-border bg-card text-muted-foreground block rounded-lg border px-4 py-3 text-sm"
-        >
+        <output aria-live="polite" className={STATUS_STRIP}>
           {m.note_export_cancelled()}
         </output>
       ) : null}
 
       {state.status === 'rate-limited' ? (
-        <div
-          role="alert"
-          className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
-        >
-          {state.remainingSeconds > 0
-            ? m.note_export_rate_limited({ seconds: state.remainingSeconds })
-            : m.note_export_rate_limit_ready()}
-        </div>
+        <Alert variant="destructive" className="mt-2 basis-full">
+          <AlertDescription>
+            {state.remainingSeconds > 0
+              ? m.note_export_rate_limited({ seconds: state.remainingSeconds })
+              : m.note_export_rate_limit_ready()}
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {state.status === 'error' ? (
-        <div
-          role="alert"
-          className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm"
-        >
-          <p>{state.notice.text}</p>
-          {state.notice.requestId !== undefined ? (
-            <p className="mt-1 font-mono text-xs">
-              {m.note_export_error_request_id({ requestId: state.notice.requestId })}
-            </p>
-          ) : null}
-        </div>
+        <Alert variant="destructive" className="mt-2 basis-full">
+          <AlertDescription>
+            <p>{state.notice.text}</p>
+            {state.notice.requestId !== undefined ? (
+              <p className="font-mono text-xs">
+                {m.note_export_error_request_id({ requestId: state.notice.requestId })}
+              </p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
       ) : null}
     </section>
   );

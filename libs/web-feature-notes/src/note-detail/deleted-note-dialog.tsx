@@ -53,14 +53,19 @@ export function DeletedNoteDialog({
           <AlertDescription>
             <p>{errorMessage}</p>
             {requestId ? (
-              <p className="text-xs">{m.deleted_note_dialog_request_id({ requestId })}</p>
+              <p className="font-mono text-xs">{m.deleted_note_dialog_request_id({ requestId })}</p>
             ) : null}
           </AlertDescription>
         </Alert>
       ) : null}
 
       <AlertDialogFooter>
-        <Button type="button" variant="destructive" disabled={isSavingAsNew} onClick={onDiscard}>
+        <Button
+          type="button"
+          variant="destructive-quiet"
+          disabled={isSavingAsNew}
+          onClick={onDiscard}
+        >
           {m.deleted_note_dialog_discard()}
         </Button>
         <Button type="button" disabled={isSavingAsNew} onClick={onSaveAsNew}>

@@ -97,7 +97,7 @@ test('the app serves a valid installable web manifest and registers the service 
     'href',
     '/manifest.webmanifest',
   );
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f59e0b');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#00774e');
 
   const manifestResponse = await page.request.get('/manifest.webmanifest');
   expect(manifestResponse.status()).toBe(200);

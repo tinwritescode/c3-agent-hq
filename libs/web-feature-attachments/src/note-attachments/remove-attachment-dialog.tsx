@@ -52,7 +52,9 @@ export default function RemoveAttachmentDialog({
           <AlertDescription>
             <p>{errorMessage}</p>
             {requestId ? (
-              <p className="text-xs">{m.remove_attachment_dialog_request_id({ requestId })}</p>
+              <p className="font-mono text-xs">
+                {m.remove_attachment_dialog_request_id({ requestId })}
+              </p>
             ) : null}
           </AlertDescription>
         </Alert>

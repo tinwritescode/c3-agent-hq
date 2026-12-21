@@ -1,5 +1,6 @@
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
+import { SignOutIcon } from '@c3/web-ui/icon';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouteContext, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -41,12 +42,16 @@ export function AuthControls() {
       type="button"
       size="sm"
       variant="ghost"
+      className="max-md:w-8 max-md:px-0"
       disabled={isSigningOut}
       onClick={() => {
         void handleSignOut();
       }}
     >
-      {isSigningOut ? m.auth_controls_signing_out() : m.auth_controls_sign_out()}
+      <SignOutIcon className="md:hidden" />
+      <span className="max-md:sr-only">
+        {isSigningOut ? m.auth_controls_signing_out() : m.auth_controls_sign_out()}
+      </span>
     </Button>
   );
 }

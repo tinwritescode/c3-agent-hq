@@ -1,8 +1,11 @@
 import { localizeHref, m } from '@c3/web-i18n';
+import { BrandMark } from '@c3/web-ui/brand-mark';
 import { Button } from '@c3/web-ui/button';
+import { Input } from '@c3/web-ui/input';
+import { Label } from '@c3/web-ui/label';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouteContext, useRouter } from '@tanstack/react-router';
-import { type SyntheticEvent, useId, useState } from 'react';
+import { type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 
 import { safeReturnPath } from './return-path';
 
@@ -22,12 +25,11 @@ export function SignInPage({ redirectTo, defaultDevOwnerId = 'dev-owner' }: Sign
   if (auth.getMode() === 'clerk') {
     const ClerkSignIn = auth.ClerkSignIn;
     return (
-      <main className="mx-auto flex max-w-md flex-col items-center gap-6 px-6 py-12">
-        <h1 className="text-2xl font-semibold tracking-tight">{m.sign_in_heading()}</h1>
+      <SignInLayout>
         {ClerkSignIn === undefined ? null : (
           <ClerkSignIn path={localizeHref('/sign-in')} redirectUrl={localizedReturn} />
         )}
-      </main>
+      </SignInLayout>
     );
   }
 
@@ -69,22 +71,16 @@ function DevSignInForm({ defaultOwnerId, onSubmit }: DevSignInFormProps) {
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-6 px-6 py-12">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{m.sign_in_heading()}</h1>
-        <p className="text-muted-foreground text-sm">{m.sign_in_dev_description()}</p>
-      </div>
+    <SignInLayout description={m.sign_in_dev_description()}>
       <form
-        className="flex flex-col gap-4"
+        className="bg-card shadow-raised flex w-full flex-col gap-5 rounded-2xl border p-6"
         onSubmit={(event) => {
           void handleSubmit(event);
         }}
       >
         <div className="flex flex-col gap-2">
-          <label htmlFor={inputId} className="text-sm font-medium">
-            {m.sign_in_dev_owner_label()}
-          </label>
-          <input
+          <Label htmlFor={inputId}>{m.sign_in_dev_owner_label()}</Label>
+          <Input
             id={inputId}
             name="ownerId"
             type="text"
@@ -93,18 +89,39 @@ function DevSignInForm({ defaultOwnerId, onSubmit }: DevSignInFormProps) {
             onChange={(event) => {
               setOwnerId(event.target.value);
             }}
-            className="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none"
           />
         </div>
         {hasFailed ? (
-          <p role="alert" className="text-destructive text-sm">
+          <p role="alert" className="text-danger-foreground text-sm">
             {m.sign_in_dev_failed()}
           </p>
         ) : null}
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" size="lg" disabled={isSubmitting}>
           {isSubmitting ? m.sign_in_dev_signing_in() : m.sign_in_dev_submit()}
         </Button>
       </form>
+    </SignInLayout>
+  );
+}
+
+interface SignInLayoutProps {
+  readonly description?: string;
+  readonly children: ReactNode;
+}
+
+function SignInLayout({ description, children }: SignInLayoutProps) {
+  return (
+    <main className="mx-auto flex min-h-[75vh] w-full max-w-md flex-col items-center justify-center gap-8 px-4 py-12">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <BrandMark className="mb-2 size-11" />
+        <h1 className="text-3xl font-semibold tracking-tight">{m.sign_in_heading()}</h1>
+        {description === undefined ? null : (
+          <p className="text-muted-foreground max-w-xs text-sm/relaxed text-pretty">
+            {description}
+          </p>
+        )}
+      </div>
+      {children}
     </main>
   );
 }

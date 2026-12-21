@@ -93,7 +93,7 @@ export function renderOfflineShellHtml({ entryScript, stylesheets }: OfflineShel
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f59e0b" />
+    <meta name="theme-color" content="#00774e" />
     <title>C3 Notes</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

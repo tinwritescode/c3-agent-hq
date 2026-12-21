@@ -52,7 +52,7 @@ export default function DeleteNoteDialog({
           <AlertDescription>
             <p>{errorMessage}</p>
             {requestId ? (
-              <p className="text-xs">{m.delete_note_dialog_request_id({ requestId })}</p>
+              <p className="font-mono text-xs">{m.delete_note_dialog_request_id({ requestId })}</p>
             ) : null}
           </AlertDescription>
         </Alert>

@@ -5,9 +5,18 @@ import { isTemporaryNoteId, usePendingOfflineUpdateIds } from '@c3/web-data-acce
 import { getLocale, m } from '@c3/web-i18n';
 import { Badge } from '@c3/web-ui/badge';
 import { Button } from '@c3/web-ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@c3/web-ui/empty';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@c3/web-ui/empty';
+import { NoteIcon, SearchIcon } from '@c3/web-ui/icon';
 import { Input } from '@c3/web-ui/input';
 import { Item, ItemContent, ItemDescription, ItemGroup } from '@c3/web-ui/item';
+import { Select } from '@c3/web-ui/select';
 import { Skeleton } from '@c3/web-ui/skeleton';
 import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
@@ -100,6 +109,9 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
     return (
       <Empty className="border">
         <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <NoteIcon />
+          </EmptyMedia>
           <EmptyTitle>{m.note_list_empty_title()}</EmptyTitle>
           <EmptyDescription>{m.note_list_empty_description()}</EmptyDescription>
         </EmptyHeader>
@@ -107,21 +119,21 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
     );
   }
 
-  const dateFormatter = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const dayFormatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  const timeFormatter = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor={searchId} className="sr-only">
             {m.note_list_search_label()}
           </label>
+          <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2" />
           <Input
             id={searchId}
             type="search"
+            className="rounded-full pl-10"
             value={queryValue}
             placeholder={m.note_list_search_placeholder()}
             onChange={(event) => {
@@ -134,30 +146,32 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
             }}
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="shrink-0">
           <label htmlFor={sortId} className="sr-only">
             {m.note_list_sort_label()}
           </label>
-          <select
+          <Select
             id={sortId}
             value={activeSearch.sort}
             onChange={(event) => {
               updateSearch({ sort: notesSearchSchema.parse({ sort: event.target.value }).sort });
             }}
-            className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 h-9 rounded-md border px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
           >
             {NOTE_SORTS.map((sortOption) => (
               <option key={sortOption} value={sortOption}>
                 {SORT_LABELS[sortOption]()}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </div>
 
       {visibleNotes.length === 0 && !hasNextPage ? (
         <Empty className="border">
           <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <SearchIcon />
+            </EmptyMedia>
             <EmptyTitle>{m.note_list_no_matches_title()}</EmptyTitle>
             <EmptyDescription>
               {m.note_list_no_matches_description({ query: activeSearch.q })}
@@ -181,36 +195,50 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
       ) : (
         <ItemGroup className="gap-3">
           {visibleNotes.map((note) => {
-            const formattedDate = formatTimestamp(note.created_at, dateFormatter);
+            const created = parseTimestamp(note.created_at);
             const isUnsynced = isTemporaryNoteId(note.id);
             const hasPendingUpdate = !isUnsynced && pendingUpdateIds.has(note.id);
             const content = (
-              <ItemContent>
-                <div className="flex items-baseline justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-medium">{note.title}</h2>
+              <ItemContent className="min-w-0 gap-x-6 gap-y-3 p-4 sm:grid sm:grid-cols-[7rem_minmax(0,1fr)] sm:p-5">
+                <div className="flex min-w-0 flex-col gap-1.5 sm:col-start-2 sm:row-start-1">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                    <h2 className="text-base leading-snug font-semibold wrap-anywhere">
+                      {note.title}
+                    </h2>
                     {isUnsynced ? (
-                      <Badge variant="secondary">{m.note_list_unsynced_label()}</Badge>
+                      <Badge variant="warning" dot>
+                        {m.note_list_unsynced_label()}
+                      </Badge>
                     ) : hasPendingUpdate ? (
-                      <Badge variant="outline">{m.note_list_pending_sync_label()}</Badge>
+                      <Badge variant="warning" dot>
+                        {m.note_list_pending_sync_label()}
+                      </Badge>
                     ) : null}
                   </div>
-                  {formattedDate ? (
-                    <time
-                      dateTime={note.created_at}
-                      suppressHydrationWarning
-                      className="text-muted-foreground shrink-0 text-xs"
-                    >
-                      {formattedDate}
+                  {note.body ? <ItemDescription>{note.body}</ItemDescription> : null}
+                </div>
+                <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs/5 sm:col-start-1 sm:row-start-1 sm:flex-col sm:pt-0.5">
+                  {created ? (
+                    <time dateTime={note.created_at} className="flex gap-x-2 sm:flex-col">
+                      <span suppressHydrationWarning>{dayFormatter.format(created)}</span>
+                      <span suppressHydrationWarning>{timeFormatter.format(created)}</span>
                     </time>
                   ) : null}
+                  {note.version > 1 ? (
+                    <span>{m.note_list_version({ version: note.version })}</span>
+                  ) : null}
                 </div>
-                {note.body ? <ItemDescription>{note.body}</ItemDescription> : null}
               </ItemContent>
             );
 
             return (
-              <Item key={note.id} variant="outline" asChild>
+              <Item
+                key={note.id}
+                variant="outline"
+                size="flush"
+                className="has-[a:hover]:border-border-strong has-[a:hover]:shadow-raised"
+                asChild
+              >
                 <li>{renderNoteLink ? renderNoteLink(note, content) : content}</li>
               </Item>
             );
@@ -250,19 +278,19 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
 export function NoteListPending() {
   return (
     <output aria-live="polite" aria-label={m.note_list_loading()} className="flex flex-col gap-3">
-      <span className="text-muted-foreground text-sm">{m.note_list_loading()}</span>
-      <div className="flex gap-3">
-        <Skeleton className="h-9 flex-1" />
-        <Skeleton className="h-9 w-36" />
+      <span className="sr-only">{m.note_list_loading()}</span>
+      <div className="mb-1 flex gap-2">
+        <Skeleton className="h-10 flex-1 rounded-full" />
+        <Skeleton className="h-10 w-36 rounded-full" />
       </div>
-      <Skeleton className="h-20 w-full" />
-      <Skeleton className="h-20 w-full" />
-      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-28 w-full rounded-2xl" />
+      <Skeleton className="h-28 w-full rounded-2xl" />
+      <Skeleton className="h-28 w-full rounded-2xl" />
     </output>
   );
 }
 
-function formatTimestamp(iso: string, formatter: Intl.DateTimeFormat): string {
+function parseTimestamp(iso: string): Date | undefined {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? '' : formatter.format(date);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import { Button } from './button';
+import { TrashIcon } from './icon';
 
 const meta: Meta<typeof Button> = {
   title: 'UI/Button',
@@ -33,6 +34,10 @@ export const Variants: Story = {
         Ghost
       </Button>
       <Button type="button" variant="destructive">
+        Delete Note
+      </Button>
+      <Button type="button" variant="destructive-quiet">
+        <TrashIcon />
         Delete
       </Button>
       <Button type="button" variant="link">

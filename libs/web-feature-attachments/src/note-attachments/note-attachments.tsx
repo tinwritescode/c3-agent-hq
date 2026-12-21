@@ -15,7 +15,9 @@ import { useNoteEventListener } from '@c3/web-data-access/note-events';
 import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
-import { Label } from '@c3/web-ui/label';
+import { FilePicker } from '@c3/web-ui/file-picker';
+import { FileIcon, ImageIcon, TrashIcon } from '@c3/web-ui/icon';
+import { Progress } from '@c3/web-ui/progress';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { type ChangeEvent, lazy, Suspense, useId, useRef, useState } from 'react';
 
@@ -54,7 +56,6 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const headingId = useId();
-  const inputId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const { data } = useSuspenseQuery(listNoteAttachmentsOptions({ client, path: { noteId } }));
@@ -213,12 +214,15 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
     removeFailure === undefined ? undefined : apiFailureMessage(removeFailure);
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4 border-t pt-6">
+    <section
+      aria-labelledby={headingId}
+      className="bg-card flex min-w-0 flex-col gap-4 rounded-2xl border p-4 lg:sticky lg:top-24"
+    >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id={headingId} className="text-lg font-semibold tracking-tight">
+        <h2 id={headingId} className="text-base font-semibold">
           {m.note_attachments_heading()}
         </h2>
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-muted-foreground font-mono text-xs">
           {m.note_attachments_count({
             count: attachments.length,
             max: MAX_ATTACHMENTS_PER_NOTE,
@@ -228,135 +232,137 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
 
       {error !== undefined ? <AttachmentErrorAlert error={error} /> : null}
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={inputId}>{m.note_attachments_input_label()}</Label>
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="file"
-          multiple
-          accept={ATTACHMENT_FILE_ACCEPT}
-          disabled={atLimit || isUploading}
-          className="file:bg-secondary file:text-secondary-foreground hover:file:bg-secondary/80 text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-medium disabled:opacity-50"
-          onChange={(event) => {
-            void handleFileChange(event);
-          }}
-        />
-        <p className="text-muted-foreground text-xs">
-          {atLimit
-            ? m.note_attachments_limit_reached({ max: MAX_ATTACHMENTS_PER_NOTE })
-            : m.note_attachments_input_hint({ max: MAX_ATTACHMENTS_PER_NOTE })}
-        </p>
-      </div>
-
-      {activeUpload !== undefined ? (
-        <output aria-live="polite" className="flex flex-col gap-1.5 rounded-md border p-3">
-          <span className="text-sm font-medium">
-            {activeUpload.phase === 'uploading'
-              ? m.note_attachments_uploading({
-                  filename: activeUpload.filename,
-                  percent: activeUpload.percent,
-                })
-              : m.note_attachments_confirming({ filename: activeUpload.filename })}
-          </span>
-          <progress
-            value={activeUpload.percent}
-            max={100}
-            aria-label={m.note_attachments_progress_label({ filename: activeUpload.filename })}
-            className="h-2 w-full"
-          />
-        </output>
-      ) : null}
-
       {attachments.length === 0 ? (
         <p className="text-muted-foreground text-sm">{m.note_attachments_empty()}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col divide-y">
           {attachments.map((attachment) => {
             const link = activeLinks[attachment.id];
             const isLoading = loadingLinkId === attachment.id;
+            const isImage = attachment.content_type.startsWith('image/');
+            const TypeIcon = isImage ? ImageIcon : FileIcon;
             return (
-              <li key={attachment.id} className="flex flex-col gap-3 rounded-lg border p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <li key={attachment.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="flex items-start gap-3">
+                  <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+                    <TypeIcon />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{attachment.filename}</p>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="truncate text-sm font-medium" title={attachment.filename}>
+                      {attachment.filename}
+                    </p>
+                    <p className="text-muted-foreground truncate font-mono text-xs/5">
                       {formatFileSize(attachment.size_bytes)} · {attachment.content_type}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isLoading || deleteAttachment.isPending}
-                      onClick={() => {
-                        void handleRequestDownloadLink(attachment);
-                      }}
-                    >
-                      {isLoading
-                        ? m.note_attachments_loading_link()
-                        : link !== undefined
-                          ? m.note_attachments_refresh_link()
-                          : m.note_attachments_view()}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      aria-label={m.note_attachments_remove_label({
-                        filename: attachment.filename,
-                      })}
-                      disabled={deleteAttachment.isPending}
-                      onClick={() => {
-                        setRemoveFailure(undefined);
-                        setRemovingTarget(attachment);
-                      }}
-                    >
-                      {m.note_attachments_remove()}
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="destructive-quiet"
+                    size="icon-sm"
+                    title={m.note_attachments_remove()}
+                    aria-label={m.note_attachments_remove_label({
+                      filename: attachment.filename,
+                    })}
+                    disabled={deleteAttachment.isPending}
+                    onClick={() => {
+                      setRemoveFailure(undefined);
+                      setRemovingTarget(attachment);
+                    }}
+                  >
+                    <TrashIcon />
+                  </Button>
                 </div>
 
                 {link !== undefined ? (
-                  <div className="bg-muted/40 flex flex-col gap-3 rounded-md border p-3">
-                    {attachment.content_type.startsWith('image/') ? (
+                  <div className="bg-surface flex flex-col gap-3 overflow-hidden rounded-xl border p-3">
+                    {isImage ? (
                       <img
                         src={link.data.url}
                         alt={attachment.filename}
-                        className="max-h-72 max-w-full rounded object-contain"
+                        className="max-h-72 max-w-full self-center rounded-md object-contain"
                       />
                     ) : null}
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <a
-                        href={link.data.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary font-medium underline underline-offset-4"
-                      >
-                        {m.note_attachments_open_link({ filename: attachment.filename })}
-                      </a>
-                      <div className="flex items-center gap-3">
-                        <span className="text-muted-foreground">
-                          {m.note_attachments_expires_note()}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleClosePreview(attachment.id)}
-                        >
-                          {m.note_attachments_close_preview()}
-                        </Button>
-                      </div>
-                    </div>
+                    <a
+                      href={link.data.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="focus-ring decoration-primary rounded-sm text-sm font-medium wrap-anywhere underline decoration-2 underline-offset-4"
+                    >
+                      {m.note_attachments_open_link({ filename: attachment.filename })}
+                    </a>
+                    <p className="text-muted-foreground text-xs">
+                      {m.note_attachments_expires_note()}
+                    </p>
                   </div>
                 ) : null}
+
+                <div
+                  className={`flex flex-wrap items-center gap-2 ${link === undefined ? 'pl-12' : ''}`}
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isLoading || deleteAttachment.isPending}
+                    onClick={() => {
+                      void handleRequestDownloadLink(attachment);
+                    }}
+                  >
+                    {isLoading
+                      ? m.note_attachments_loading_link()
+                      : link !== undefined
+                        ? m.note_attachments_refresh_link()
+                        : m.note_attachments_view()}
+                  </Button>
+                  {link !== undefined ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleClosePreview(attachment.id)}
+                    >
+                      {m.note_attachments_close_preview()}
+                    </Button>
+                  ) : null}
+                </div>
               </li>
             );
           })}
         </ul>
       )}
+
+      {activeUpload !== undefined ? (
+        <output aria-live="polite" className="flex flex-col gap-2 text-sm wrap-anywhere">
+          {activeUpload.phase === 'uploading'
+            ? m.note_attachments_uploading({
+                filename: activeUpload.filename,
+                percent: activeUpload.percent,
+              })
+            : m.note_attachments_confirming({ filename: activeUpload.filename })}
+          <Progress
+            value={activeUpload.percent}
+            max={100}
+            aria-label={m.note_attachments_progress_label({ filename: activeUpload.filename })}
+          />
+        </output>
+      ) : null}
+
+      <FilePicker
+        ref={inputRef}
+        variant="dropzone"
+        multiple
+        accept={ATTACHMENT_FILE_ACCEPT}
+        disabled={atLimit || isUploading}
+        label={m.note_attachments_input_label()}
+        hint={
+          atLimit
+            ? m.note_attachments_limit_reached({ max: MAX_ATTACHMENTS_PER_NOTE })
+            : m.note_attachments_input_hint({ max: MAX_ATTACHMENTS_PER_NOTE })
+        }
+        onChange={(event) => {
+          void handleFileChange(event);
+        }}
+      />
 
       {removingTarget !== undefined ? (
         <Suspense fallback={null}>
@@ -410,7 +416,7 @@ function AttachmentErrorAlert({ error }: { readonly error: AttachmentError }) {
       <AlertDescription>
         <p>{description}</p>
         {requestId ? (
-          <p className="text-xs">{m.note_attachments_request_id({ requestId })}</p>
+          <p className="font-mono text-xs">{m.note_attachments_request_id({ requestId })}</p>
         ) : null}
       </AlertDescription>
     </Alert>

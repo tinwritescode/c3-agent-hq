@@ -4,14 +4,16 @@ import { Slot } from 'radix-ui';
 import * as React from 'react';
 
 const badgeVariants = cva(
-  'focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] [&>svg]:pointer-events-none [&>svg]:size-3',
+  'focus-ring inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent px-2.5 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums transition-colors [&>svg]:pointer-events-none [&>svg]:size-3.5',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground [a&]:hover:bg-primary/90',
-        secondary: 'bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90',
-        destructive:
-          'bg-destructive focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90 text-white',
+        default: 'bg-primary text-primary-foreground [a&]:hover:bg-primary-hover',
+        secondary: 'bg-muted text-foreground [a&]:hover:bg-accent',
+        destructive: 'bg-danger text-danger-foreground [a&]:hover:border-danger-foreground/25',
+        // What still waits for the Owner or the network: an Unsynced Note, a running job.
+        warning: 'bg-warning text-warning-foreground [a&]:hover:border-warning-foreground/25',
+        success: 'bg-success text-success-foreground [a&]:hover:border-success-foreground/25',
         outline:
           'border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
       },
@@ -26,8 +28,15 @@ function Badge({
   className,
   variant = 'default',
   asChild = false,
+  dot = false,
+  children,
   ...props
-}: React.ComponentProps<'span'> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+}: React.ComponentProps<'span'> &
+  VariantProps<typeof badgeVariants> & {
+    asChild?: boolean;
+    /** Marks a state rather than a label, such as "Pending sync". Not together with `asChild`. */
+    dot?: boolean;
+  }) {
   const Comp = asChild ? Slot.Root : 'span';
 
   return (
@@ -36,7 +45,16 @@ function Badge({
       data-variant={variant}
       className={cn(badgeVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {dot ? <span aria-hidden="true" className="size-1.5 rounded-full bg-current" /> : null}
+          {children}
+        </>
+      )}
+    </Comp>
   );
 }
 
