@@ -67,3 +67,41 @@ _Avoid_: Base API, v1
 **C3 TS Extension**:
 An API capability that only C3 TS offers, outside the C3 Core API.
 _Avoid_: Plugin, Add-on
+
+## Agent HQ
+
+**Agent**:
+An Owner-scoped AI specialist persona with a unique `@handle`, role, system instructions, pixel avatar, equipped Skills, and allowed Connectors.
+_Avoid_: Bot, Assistant, Persona
+
+**Sub-Agent**:
+An ephemeral worker spawned by an Agent during an Agent Run with an isolated context window that returns a structured result to its parent Agent.
+_Avoid_: Child bot, Helper thread, Background task
+
+**Skill**:
+A `SKILL.md`-style reusable bundle of Markdown instructions and allowed tool/connector bindings that can be equipped onto an Agent or invoked on demand with `/skill-handle`.
+_Avoid_: Prompt template, Macro, Snippet
+
+**Connector**:
+An Owner-scoped tool integration — built-in C3 Workspace (Notes and Attachments), Streamable HTTP MCP Server, or SSRF-safe HTTP Webhook — governed by an execution approval policy.
+_Avoid_: Integration, Plugin, Extension
+
+**Agent Thread**:
+A persistent multi-agent conversation owned by one Owner.
+_Avoid_: Chat room, Session, Channel
+
+**Agent Run**:
+One orchestrated execution triggered inside an Agent Thread, bounded by depth, step, and cycle guardrails and streamed in real time over SSE.
+_Avoid_: Turn, Execution, Job
+
+**Agent Handoff**:
+Routing a turn from an Owner or an Agent to another Agent via `@handle` mention or a structured handoff tool call.
+_Avoid_: Transfer, Escalation, Ping
+
+**Tool Approval**:
+A Human-in-the-Loop gate that pauses a mutating or external Connector tool call during an Agent Run until the Owner approves or rejects it with an `Idempotency-Key`.
+_Avoid_: Confirmation, Sign-off, Gate
+
+**Agent HQ**:
+The interactive top-down 2D pixel office simulating Agents, Sub-Agents, Skills, and Connector Stations in real time alongside Mission Chat and the Live Trace Inspector.
+_Avoid_: Map, Game board, Canvas view
