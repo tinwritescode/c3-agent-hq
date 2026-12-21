@@ -38,7 +38,7 @@ Project skills live in `.agents/skills/` (`.claude/skills` links to it). Follow 
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `tinwritescode/c3-nest`, managed with `gh`; blocking edges use GitHub's native issue dependencies. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `tinwritescode/c3-ts`, managed with `gh`; blocking edges use GitHub's native issue dependencies. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

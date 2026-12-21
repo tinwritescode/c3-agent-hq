@@ -592,7 +592,7 @@ describe('httpserver', () => {
     }
   });
 
-  test('TRUST_PROXY_HEADERS resists leftmost XFF spoofing from Railway CGNAT & emits production HSTS', async () => {
+  test('TRUST_PROXY_HEADERS resists leftmost XFF spoofing from RFC 6598 CGNAT proxy & emits production HSTS', async () => {
     // Unit-verify CGNAT rightmost untrusted IP resolution directly using narrow ProxyAwareRequest.
     const fakeReq1 = {
       socket: { remoteAddress: '100.64.0.10' },

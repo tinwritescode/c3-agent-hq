@@ -22,7 +22,7 @@ docker build apps/web
 **Good**
 
 ```json
-{ "docker-build": { "command": "docker build -f apps/web/Dockerfile -t c3-nest-web ." } }
+{ "docker-build": { "command": "docker build -f apps/web/Dockerfile -t c3-ts-web ." } }
 ```
 
 ## compose-is-local
@@ -59,7 +59,7 @@ In `docker-compose.yml`, take every port from a variable that `.env.example` lis
 
 ```yaml
 postgres:
-  container_name: c3-nest-postgres
+  container_name: c3-ts-postgres
 ```
 
 **Good**

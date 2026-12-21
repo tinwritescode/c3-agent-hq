@@ -9,14 +9,14 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 
 Most product code moves fastest in **TypeScript + NestJS** (auth, RBAC, CRUD, Zod/OpenAPI 3.1, Prisma). Yet certain workloads — large streaming exports, bulk ingestion, image/PDF rendering, or high-concurrency background workers — benefit dramatically from **Go**'s low memory footprint, goroutine concurrency, and native `pgx.CopyFrom` throughput.
 
-**C3 NestJS** includes a complete, production-ready **`apps/go-engine/`** companion service demonstrating both primary offload patterns behind clean, consumer-owned TypeScript seams.
+**C3 TS** includes a complete, production-ready **`apps/go-engine/`** companion service demonstrating both primary offload patterns behind clean, consumer-owned TypeScript seams.
 
 ---
 
 ## Architecture Overview
 
 ```text
-Client ──HTTPS──▶ NestJS (c3-nest-api: Control Plane)
+Client ──HTTPS──▶ NestJS (c3-ts-api: Control Plane)
                   • Clerk/JWT Auth · 3-Tier Rate Limit · Idempotency-Key · OpenAPI 3.1
                   │
                   ├── Sync Stream (GET /api/v1/notes/export.csv)
@@ -53,7 +53,7 @@ For heavy batch writes, you do **not** need Redis or Kafka to decouple NestJS fr
 <Steps>
 
 1. **NestJS enqueues durably (`202 Accepted`):** `POST /api/v1/notes/imports` validates the batch with Zod, deduplicates retries via `IdempotencyInterceptor` (`Idempotency-Key`), inserts a `pending` row into `note_import_jobs`, and returns `202 Accepted` + `Location: /api/v1/notes/imports/{id}`.
-2. **Serverless-friendly wake nudge:** When `GO_ENGINE_URL` is set, NestJS fires a best-effort `POST /internal/imports/wake` so sleeping Railway Serverless containers wake immediately and pick up jobs in under 5ms (while periodic DB polling guarantees delivery even if the nudge fails).
+2. **Scale-to-zero wake nudge:** When `GO_ENGINE_URL` is set, NestJS fires a best-effort `POST /internal/imports/wake` so sleeping containers wake immediately and pick up jobs in under 5ms (while periodic DB polling guarantees delivery even if the nudge fails).
 3. **Go claims & bulk-copies atomically:** `apps/go-engine/internal/importer/worker.go` runs `WORKER_CONCURRENCY` goroutines that claim rows using `FOR UPDATE SKIP LOCKED`, bulk-insert into `notes` with PostgreSQL COPY protocol (`pgx.CopyFrom`), and mark the job `completed` inside the **same transaction**.
 4. **Crash recovery:** A background reaper rescues any job left in `processing` past `STALE_JOB_TIMEOUT` back to `pending`.
 
@@ -64,8 +64,8 @@ For heavy batch writes, you do **not** need Redis or Kafka to decouple NestJS fr
 ## Guardrails for Polyglot TS + Go Projects
 
 <Aside type="caution" title="Keep One Migration Owner">
-  Only **one** place should own schema migrations. In C3 NestJS, `apps/api/prisma/migrations/` is
-  the single source of truth (guarded by `migration-guard.ts`). `go-engine` reads and writes those
+  Only **one** place should own schema migrations. In C3 TS, `apps/api/prisma/migrations/` is the
+  single source of truth (guarded by `migration-guard.ts`). `go-engine` reads and writes those
   tables via `pgx/v5` without maintaining duplicate DDL.
 </Aside>
 
@@ -74,7 +74,7 @@ For heavy batch writes, you do **not** need Redis or Kafka to decouple NestJS fr
 
 ---
 
-## Running Locally & on Railway Serverless
+## Running Locally & in Container Hosting
 
 ### Local Hybrid Mode
 
@@ -97,13 +97,20 @@ make hybrid-up
 GO_ENGINE_URL="http://localhost:8082" make run
 ```
 
-### Railway Serverless Deployment
+### Docker & Container Hosting
 
-Add a companion service `c3-nest-go-engine` from the same GitHub repository with:
+Build the standalone image (~15MB distroless binary) from `apps/go-engine`:
 
-- **Root Directory:** `apps/go-engine` (`Dockerfile` builds a ~15MB distroless binary)
-- **Healthcheck Path:** `/healthz`
-- **Serverless (`sleepApplication`):** `true` (woken on demand by `GET /internal/notes/export.csv` and `POST /internal/imports/wake`)
+```bash
+bunx nx run go-engine:docker-build
+```
+
+Run `c3-ts-go-engine` as a companion container on any container platform (Docker Compose, Kubernetes, ECS, Fly.io, Cloud Run, etc.) with:
+
+- **Build Context / Dockerfile:** `apps/go-engine` (`apps/go-engine/Dockerfile`)
+- **Healthcheck Path:** `GET /healthz`
+- **Port Binding:** Binds `PORT` when injected by the host (otherwise `ADDR`, defaulting to `:8081`)
+- **Scale-to-Zero Support:** Optional — sleeping containers wake on demand from `GET /internal/notes/export.csv` and `POST /internal/imports/wake`
 - **Shared Env Vars:**
-  - On `c3-nest-go-engine`: `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `GO_ENGINE_INTERNAL_SECRET=<32-byte-secret>`
-  - On `c3-nest-api`: `GO_ENGINE_URL=http://c3-nest-go-engine.railway.internal:8081`, `GO_ENGINE_INTERNAL_SECRET=<same-secret>`
+  - On `c3-ts-go-engine`: `DATABASE_URL=<postgres-url>`, `GO_ENGINE_INTERNAL_SECRET=<32-byte-secret>`
+  - On `c3-ts-api`: `GO_ENGINE_URL=http://go-engine:8081` (or your platform's private service URL), `GO_ENGINE_INTERNAL_SECRET=<same-secret>`

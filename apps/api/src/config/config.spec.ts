@@ -125,7 +125,7 @@ describe('config', () => {
     ).toThrow('32 bytes');
   });
 
-  test('honors Railway PORT when ADDR is default or empty', () => {
+  test('honors PaaS PORT when ADDR is default or empty', () => {
     expect(resolveListenAddr({ addr: ':8080', port: '3456' })).toBe(':3456');
     expect(resolveListenAddr({ addr: '127.0.0.1:9000', port: '3456' })).toBe('127.0.0.1:9000');
     expect(resolveListenAddr({ addr: '', port: '' })).toBe(':8080');
@@ -143,7 +143,7 @@ describe('config', () => {
         APP_ENV: 'production',
         AUTH_PROVIDER: 'clerk',
         CLERK_SECRET_KEY: 'sk_live_example_key',
-        GO_ENGINE_URL: 'http://c3-go-engine.railway.internal:8081',
+        GO_ENGINE_URL: 'http://c3-go-engine.internal:8081',
         GO_ENGINE_INTERNAL_SECRET: DEFAULT_GO_ENGINE_INTERNAL_SECRET,
       }),
     ).toThrow('GO_ENGINE_INTERNAL_SECRET');
@@ -152,11 +152,11 @@ describe('config', () => {
       APP_ENV: 'production',
       AUTH_PROVIDER: 'clerk',
       CLERK_SECRET_KEY: 'sk_live_example_key',
-      GO_ENGINE_URL: 'http://c3-go-engine.railway.internal:8081///',
+      GO_ENGINE_URL: 'http://c3-go-engine.internal:8081///',
       GO_ENGINE_INTERNAL_SECRET: 'prod-internal-engine-secret-32-bytes',
       GO_ENGINE_TIMEOUT: '45s',
     });
-    expect(cfg.goEngineUrl).toBe('http://c3-go-engine.railway.internal:8081');
+    expect(cfg.goEngineUrl).toBe('http://c3-go-engine.internal:8081');
     expect(cfg.goEngineTimeoutMs).toBe(45_000);
   });
 

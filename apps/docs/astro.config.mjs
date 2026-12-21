@@ -27,9 +27,9 @@ export default defineConfig({
   },
   integrations: [
     starlight({
-      title: 'C3 NestJS Docs',
+      title: 'C3 TS Docs',
       description:
-        'Interactive learning guide for C3 NestJS — clean NestJS (Bun + Prisma 7) web architecture with OpenAPI 3.1 (RapiDoc), Clerk & JWT auth, PostgreSQL, and safe auto-migrations.',
+        'Interactive learning guide for C3 TS — Nx monorepo with a NestJS (Bun + Prisma 7) API, TanStack Start web app, Go engine, OpenAPI 3.1 (RapiDoc), Clerk & JWT auth, PostgreSQL, and safe auto-migrations.',
       plugins: [starlightThemeVintage()],
       head: [
         {
@@ -51,7 +51,7 @@ export default defineConfig({
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/tinwritescode/c3-nest',
+          href: 'https://github.com/tinwritescode/c3-ts',
         },
       ],
       customCss: ['./src/styles/custom.css'],

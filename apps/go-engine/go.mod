@@ -1,4 +1,4 @@
-module github.com/tinwritescode/c3-nest/go-engine
+module github.com/tinwritescode/c3-ts/go-engine
 
 go 1.24
 

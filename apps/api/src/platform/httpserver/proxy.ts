@@ -67,7 +67,7 @@ const TRUSTED_V4_RANGES: readonly [number, number][] = [
   [0xac100000, 12], // 172.16.0.0/12 RFC 1918 private
   [0xc0a80000, 16], // 192.168.0.0/16 RFC 1918 private
   [0xa9fe0000, 16], // 169.254.0.0/16 link-local
-  [0x64400000, 10], // 100.64.0.0/10 RFC 6598 CGNAT (Railway edge proxies)
+  [0x64400000, 10], // 100.64.0.0/10 RFC 6598 CGNAT (cloud / PaaS edge proxies)
 ];
 
 function parseIpv6Part(part: string): number[] | null {

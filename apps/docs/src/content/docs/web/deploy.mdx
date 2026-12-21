@@ -77,9 +77,11 @@ The API and the web app are two Vercel projects from the same repository. The AP
 
 Vercel sets a variable that Nitro recognises, so the build needs no other setting. The function runs in `sin1`, next to the API and its database; `apps/web/vite.config.ts` says so.
 
-<Aside type="caution" title="Not in public yet">
-  The only sign-in the web app has today is the dev token, which makes every visitor the same Owner.
-  Until Clerk sign-in is there, keep the project behind Vercel's deployment protection.
+<Aside type="tip" title="Production authentication">
+  Set `AUTH_MODE=clerk` along with `PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` on every
+  production deployment. The server refuses `AUTH_MODE=dev-token` whenever `APP_ENV=production`,
+  `VERCEL_ENV=production`, or `NODE_ENV=production` with `APP_ENV` unset. See [Sign In with
+  Clerk](/web/sign-in/) for the full setup.
 </Aside>
 
 `.vercelignore` in the repo root belongs to the API and leaves other apps out. Vercel reads it for every project without one of its own, so `apps/web` and `apps/docs` each have theirs.
@@ -95,16 +97,23 @@ bunx nx run web-e2e:e2e --grep "output for Vercel"
 
 The server checks these when it starts, and a missing one stops it with a message that names it. `apps/web/.env.example` has a value for each.
 
-| Variable                       | Needed | Meaning                                                                                                |
-| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
-| `PUBLIC_API_URL`               | yes    | The API's address for the browser. It is sent to the browser with each page                            |
-| `PUBLIC_CLERK_PUBLISHABLE_KEY` | no     | Clerk's publishable key. For now it only opens the [Content Security Policy](/web/security/) for Clerk |
-| `API_INTERNAL_URL`             | no     | The API's address for the server, when that is another one. Leave it out on Vercel                     |
-| `AUTH_MODE`                    | yes    | `dev-token`: the app signs its own tokens. For development                                             |
-| `JWT_SECRET`                   | yes    | The API's `JWT_SECRET`, at least 32 characters                                                         |
-| `JWT_ISSUER`                   | no     | The API's `JWT_ISSUER`; `c3-api` when left out                                                         |
-| `DEV_OWNER_ID`                 | no     | Who a visitor without a token is; `dev-owner` when left out                                            |
-| `PORT`                         | no     | Where the Node server listens; 3000 when left out. Vercel does not use it                              |
+| Variable                           | Needed                     | Meaning                                                                                                                                                                                       |
+| ---------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_URL`                   | yes                        | The API's origin for the browser. It is sent to the browser with each page                                                                                                                    |
+| `PUBLIC_STORAGE_URL`               | no                         | Origin of S3-compatible object storage for Attachment uploads and viewing. Leave empty if unused                                                                                              |
+| `PUBLIC_SENTRY_DSN`                | no                         | Sentry DSN for browser errors, traces, and Web Vitals. Leave empty and nothing is sent (the SDK is not loaded)                                                                                |
+| `PUBLIC_SENTRY_ENVIRONMENT`        | no                         | Deployment environment name reported to Sentry; `development` when left out                                                                                                                   |
+| `PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | no                         | Share of page loads to trace, from `0` to `1`; `0.1` when left out                                                                                                                            |
+| `PUBLIC_CLERK_PUBLISHABLE_KEY`     | when `AUTH_MODE=clerk`     | Clerk's publishable key (`pk_test_...` or `pk_live_...`). Used by Clerk in the browser and to open the [Content Security Policy](/web/security/) for it                                       |
+| `PUBLIC_FEATURE_FLAGS`             | no                         | Comma-separated `flag=true\|false` overrides for the environment-backed OpenFeature provider (e.g. `note-import=false`). Leave empty for defaults                                             |
+| `API_INTERNAL_URL`                 | no                         | The API's address for the server, when that is another one (such as inside Docker). Leave it out on Vercel                                                                                    |
+| `APP_ENV`                          | no                         | `development`, `test`, or `production`; `development` when left out. `AUTH_MODE=dev-token` is refused in production                                                                           |
+| `AUTH_MODE`                        | yes                        | `clerk` in production, or `dev-token` locally with no Clerk account. `dev-token` is refused when `APP_ENV=production`, `VERCEL_ENV=production`, or `NODE_ENV=production` with `APP_ENV` unset |
+| `CLERK_SECRET_KEY`                 | when `AUTH_MODE=clerk`     | Clerk's secret key (`sk_test_...` or `sk_live_...`), server-only                                                                                                                              |
+| `JWT_SECRET`                       | when `AUTH_MODE=dev-token` | The API's `JWT_SECRET`, at least 32 characters                                                                                                                                                |
+| `JWT_ISSUER`                       | no                         | The API's `JWT_ISSUER` for `dev-token` mode; `c3-api` when left out                                                                                                                           |
+| `DEV_OWNER_ID`                     | no                         | Whose Notes the dev sign-in form defaults to; `dev-owner` when left out                                                                                                                       |
+| `PORT`                             | no                         | Where the Node server listens; 3000 when left out. Vercel does not use it                                                                                                                     |
 
 ## Test the images
 

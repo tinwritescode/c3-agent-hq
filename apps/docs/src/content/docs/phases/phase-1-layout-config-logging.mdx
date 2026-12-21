@@ -19,7 +19,7 @@ Scattering `process.env.JWT_SECRET` or `console.log(...)` across services create
 
 1. **Zod-Validated Typed Env Config (`src/config/config.ts`)**
 
-   `loadConfig()` parses every env var once using Zod, supports Go-style duration strings (`10s`, `30m`, `24h`) and byte limits (`1M`, `32B`), honors Railway's `PORT` override, and enforces startup invariants:
+   `loadConfig()` parses every env var once using Zod, supports Go-style duration strings (`10s`, `30m`, `24h`) and byte limits (`1M`, `32B`), honors PaaS `PORT` overrides, and enforces startup invariants:
    - `AUTH_PROVIDER=clerk` fails fast if neither `CLERK_SECRET_KEY` nor `CLERK_JWT_KEY` is provided.
    - `AUTH_PROVIDER=local` in `APP_ENV=production` rejects empty, default, or `< 32`-byte `JWT_SECRET` values (RFC 7518 §3.2).
 

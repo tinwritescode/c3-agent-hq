@@ -81,7 +81,7 @@ export class NoteImportService {
       'note import job enqueued',
     );
 
-    // Best-effort wake nudge for Go worker (e.g. waking Railway Serverless container).
+    // Best-effort wake nudge for Go worker (e.g. waking a scale-to-zero container).
     // Never fail the 202 Accepted response because the Postgres Outbox row is durable.
     if (this.wakeNotifier) {
       const requestId = params.requestId ?? '';

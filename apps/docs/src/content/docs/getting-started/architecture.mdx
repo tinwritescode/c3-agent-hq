@@ -28,7 +28,7 @@ The repository is an **Nx monorepo**: the NestJS API, the Go engine and this doc
     - src/
       - main.ts Composition Root ONLY (config, logger, Prisma, migrator, NestJS bootstrap, shutdown)
       - app.module.ts Thin DI root wiring platform & feature slices
-      - config/ Zod-validated env config + Railway PORT + prod guards
+      - config/ Zod-validated env config + PaaS PORT + prod guards
       - platform/
         - auth/ AuthVerifier seam (ClerkVerifier + LocalTokenManager) + @RequireBearerAuth()
         - database/ PrismaService (pg.Pool + PrismaPg) + advisory-locked migrator + Safe-Drop guard

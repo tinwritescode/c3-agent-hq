@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "c3-nest",
+      "name": "c3-ts",
       "devDependencies": {
         "@commitlint/cli": "21.3.0",
         "@commitlint/config-conventional": "21.3.0",

@@ -1,10 +1,10 @@
 <div align="center">
 
-# C3 NestJS — Production-Grade NestJS (Bun + Prisma) Web Architecture
+# C3 TS — NestJS API, TanStack Start Web App, Go Engine & Docs
 
-**1:1 remake of [C3](https://github.com/tinwritescode/C3) in NestJS on Bun with Prisma 7 — built on battle-tested libraries, full IETF HTTP standards compliance, strict vertical-slice layer separation, type-safe PostgreSQL, and zero-downtime migrations.**
+**Nx monorepo pairing a 1:1 remake of [C3](https://github.com/tinwritescode/C3) in NestJS (Bun + Prisma 7) with a TanStack Start web app, an optional Go data-plane engine, an Astro Starlight docs site, and tool-enforced rules for Notes.**
 
-[![CI](https://github.com/tinwritescode/c3-nest/actions/workflows/ci.yml/badge.svg)](https://github.com/tinwritescode/c3-nest/actions/workflows/ci.yml)
+[![CI](https://github.com/tinwritescode/c3-ts/actions/workflows/ci.yml/badge.svg)](https://github.com/tinwritescode/c3-ts/actions/workflows/ci.yml)
 [![Runtime](https://img.shields.io/badge/Bun-1.4+-FBF0DF?logo=bun&logoColor=black)](https://bun.sh/)
 [![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)](https://nestjs.com/)
 [![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io/)
@@ -17,7 +17,7 @@
 
 ## Overview
 
-**C3 NestJS** is a 1:1 architectural and wire-protocol remake of [C3](https://github.com/tinwritescode/C3) written in **NestJS + TypeScript on Bun + Prisma 7**, designed around the same three core principles:
+**C3 TS** is an Nx monorepo whose backend API is a 1:1 architectural and wire-protocol remake of [C3](https://github.com/tinwritescode/C3) written in **NestJS + TypeScript on Bun + Prisma 7**, paired with a **TanStack Start** web app, an optional **Go** engine, and **Astro Starlight** docs, designed around three core principles:
 
 1. **Don't Reinvent the Wheel** — Compose battle-tested libraries (`@nestjs/core`, `@nestjs/swagger`, `nestjs-zod`, `zod`, `rapidoc`, `jose`, `prisma` + `@prisma/adapter-pg`, `pino`, `oxlint`, `oxfmt`) behind narrow, testable seams.
 2. **Strict Separation of Concerns (SoC) & DRY** — Organize features as vertical slices (`apps/api/src/modules/note/`) where domain models and business services (`domain/`) have **zero NestJS, Express, HTTP, JWT, or Prisma imports**, wired once in a thin Composition Root (`apps/api/src/main.ts`).
@@ -46,7 +46,7 @@ flowchart LR
 
 ## Hybrid NestJS (TypeScript) + Go Engine Reference Pattern
 
-C3 NestJS ships a complete, scaffold-ready **TypeScript control plane + Go data plane** blueprint inside [`apps/go-engine/`](apps/go-engine/) so future projects can offload CPU/memory-heavy or high-throughput workloads to Go while keeping all auth, OpenAPI 3.1, rate limiting, and CRUD velocity in NestJS:
+C3 TS ships a complete, scaffold-ready **TypeScript control plane + Go data plane** blueprint inside [`apps/go-engine/`](apps/go-engine/) so future projects can offload CPU/memory-heavy or high-throughput workloads to Go while keeping all auth, OpenAPI 3.1, rate limiting, and CRUD velocity in NestJS:
 
 | Pattern                          | Endpoint                                                               | How it Works                                                                                                                                                                                                                                                                                                                                                                                     |
 | -------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -60,7 +60,7 @@ C3 NestJS ships a complete, scaffold-ready **TypeScript control plane + Go data 
 
 Every API convention maps directly to an official specification rather than ad-hoc custom formats:
 
-| Capability                 | Standard / Specification                                                           | Implementation in C3 NestJS                                                                                                                                                                                                                                                                |
+| Capability                 | Standard / Specification                                                           | Implementation in C3 TS API                                                                                                                                                                                                                                                                |
 | -------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Error Responses**        | **RFC 9457** (`application/problem+json`)                                          | Global `ProblemDetailsFilter` + `sendProblemResponse` (masks internal `500` causes, honors `HEAD`)                                                                                                                                                                                         |
 | **API Schema & Docs**      | **OpenAPI 3.1.0**                                                                  | Zod schemas (`nestjs-zod` DTOs) drive validation, OpenAPI 3.1 (`/openapi.json`, `/openapi.yaml`), & **RapiDoc UI** (`1-click TRY` + `persist-auth`) at `/docs`                                                                                                                             |
@@ -109,7 +109,7 @@ An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Applications live under `
 | `docs`              | `apps/docs`              | `scope:shared`, `type:app`         | `dev`, `build`, `preview`, `docker-build`                                                                                             |
 
 ```text
-c3-nest/
+c3-ts/
 ├── nx.json                                   # Nx: plugins, target defaults, local cache only
 ├── package.json / bun.lock / bunfig.toml     # Bun workspaces (apps/*, libs/*), one lockfile, hoisted node_modules
 ├── go.work                                   # Go workspace (used by @nx-go/nx-go to infer the Go project)
@@ -137,7 +137,7 @@ c3-nest/
     │   └── src/
     │       ├── main.ts                       # Composition Root ONLY (zero business logic or SQL)
     │       ├── serverless.ts                 # Vercel request handler (shares app-bootstrap.ts with main.ts)
-    │       ├── config/                       # Zod-validated typed env config + Railway PORT + prod guards
+    │       ├── config/                       # Zod-validated typed env config + PaaS PORT + prod guards
     │       ├── platform/                     # auth, database, httpserver, idempotency, logger, pagination
     │       └── modules/note/                 # Vertical slice: domain/ (no framework imports), infrastructure/, presentation/
     ├── web/                                  # TanStack Start web app: routes, environment, sign-in, error pages
@@ -159,7 +159,7 @@ c3-nest/
 
 ## Safe Schema Removal (Zero-Downtime Migrations)
 
-C3 NestJS enforces the exact same **two-phase Expand–Contract (Deprecate-before-Drop)** workflow:
+C3 TS enforces the exact same **two-phase Expand–Contract (Deprecate-before-Drop)** workflow:
 
 1. **Release N (Deprecate, don't drop):** Remove TypeScript/Prisma queries referencing the table/column, mark the Prisma model `@@ignore`, annotate it with `COMMENT ON TABLE/COLUMN` in a forward migration, and record it in [`apps/api/prisma/DEPRECATED.md`](apps/api/prisma/DEPRECATED.md).
 2. **Release N+1 (Drop safely):** Once all environments run Release N cleanly, add a cleanup migration referencing the earlier deprecation version:

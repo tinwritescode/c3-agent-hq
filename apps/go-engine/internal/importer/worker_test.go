@@ -18,7 +18,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/tinwritescode/c3-nest/go-engine/internal/exporter"
+	"github.com/tinwritescode/c3-ts/go-engine/internal/exporter"
 )
 
 func TestParseAndValidateItems(t *testing.T) {

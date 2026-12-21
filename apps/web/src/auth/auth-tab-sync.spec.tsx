@@ -24,13 +24,35 @@ afterEach(() => {
 test('signing out in one tab clears the cache and sends another tab to sign in', async ({
   api,
 }) => {
-  api.use(handleListNotes({ body: groceries }));
-  const auth = createTestAuthSession({ signedIn: true });
+  let listRequestsAfterSignOut = 0;
+  let signedOut = false;
+  api.use(
+    handleListNotes(() => {
+      if (signedOut) {
+        listRequestsAfterSignOut += 1;
+        return HttpResponse.json(
+          { title: 'Unauthorized', status: 401, detail: 'signed out' },
+          { status: 401, headers: { 'content-type': 'application/problem+json' } },
+        );
+      }
+      return HttpResponse.json(groceries);
+    }),
+  );
+  const baseAuth = createTestAuthSession({ signedIn: true });
+  const auth = {
+    ...baseAuth,
+    signOut: async () => {
+      signedOut = true;
+      await baseAuth.signOut();
+    },
+  };
   const authSyncChannelName = uniqueChannelName();
+  const querySyncChannelName = uniqueChannelName();
 
   const screen1 = await renderApp('/notes', {
     auth,
     authSyncChannelName,
+    querySyncChannelName,
     onDispose: (dispose) => {
       cleanups.push(dispose);
     },
@@ -38,6 +60,7 @@ test('signing out in one tab clears the cache and sends another tab to sign in',
   const screen2 = await renderApp('/notes', {
     auth,
     authSyncChannelName,
+    querySyncChannelName,
     onDispose: (dispose) => {
       cleanups.push(dispose);
     },
@@ -53,6 +76,7 @@ test('signing out in one tab clears the cache and sends another tab to sign in',
   await expect.element(tab1.getByRole('heading', { name: 'Sign in to C3' })).toBeVisible();
   await expect.element(tab2.getByRole('heading', { name: 'Sign in to C3' })).toBeVisible();
   await expect.element(tab2.getByRole('heading', { name: 'Groceries' })).not.toBeInTheDocument();
+  expect(listRequestsAfterSignOut).toBe(0);
 });
 
 test('signing in on one tab updates another tab on sign-in with its return path', async ({

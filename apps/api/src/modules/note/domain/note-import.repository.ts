@@ -27,7 +27,7 @@ export interface NoteImportRepository {
 export const NOTE_IMPORT_REPOSITORY_TOKEN = Symbol('NOTE_IMPORT_REPOSITORY');
 
 /**
- * Optional best-effort wake-up seam for Railway Serverless / low-latency worker pickup.
+ * Optional best-effort wake-up seam for scale-to-zero containers / low-latency worker pickup.
  * When `GO_ENGINE_URL` is configured, sends a non-blocking `POST /internal/imports/wake`
  * after the job row commits in PostgreSQL.
  */

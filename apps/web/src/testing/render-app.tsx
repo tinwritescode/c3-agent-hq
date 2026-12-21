@@ -75,10 +75,19 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
   // The memory history leaves the test page's own address as it is.
   setTestLocale({ fromPath: path });
   const auth = options.auth ?? createTestAuthSession(options);
+  let querySync: ReturnType<typeof attachQueryCacheTabSync> | undefined;
   const authSyncController =
     options.authSyncChannelName === undefined
       ? undefined
-      : createAuthTabSync({ channelName: options.authSyncChannelName });
+      : createAuthTabSync({
+          channelName: options.authSyncChannelName,
+          onSignOutStart: () => {
+            querySync?.pause();
+          },
+          onSignIn: () => {
+            querySync?.resume();
+          },
+        });
   const authSync = authSyncController ?? NOOP_AUTH_TAB_SYNC;
   let router: AppRouter | undefined;
   const { api, queryClient, flags } = createTestClients({
@@ -101,7 +110,7 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
     ...(options.reportError === undefined ? {} : { reportError: options.reportError }),
   });
   authSyncController?.attach({ router, queryClient, auth });
-  const querySync =
+  querySync =
     options.querySyncChannelName === undefined
       ? undefined
       : attachQueryCacheTabSync({ queryClient, channelName: options.querySyncChannelName });

@@ -1,8 +1,8 @@
 {
-  "name": "c3-nest",
+  "name": "c3-ts",
   "version": "1.0.0",
   "private": true,
-  "description": "Nx monorepo: C3 NestJS API (Bun + Prisma), Go engine and Starlight docs.",
+  "description": "C3 TS: Nx monorepo with a NestJS API, TanStack Start web app, Go engine, docs site, and tool-enforced rules for Notes.",
   "workspaces": [
     "apps/*",
     "libs/*"

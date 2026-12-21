@@ -62,7 +62,7 @@ type ClerkJwtPayload = z.infer<typeof clerkJwtPayloadSchema>;
  * Normalizes `CLERK_JWT_KEY` into a standard SPKI PEM block.
  * Accepts all three formats supported by Go C3 / `clerk-sdk-go/v2`:
  *   1. Multiline SPKI PEM (`-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----`)
- *   2. Single-line `\n`-escaped PEM (Railway/Docker env var format)
+ *   2. Single-line `\n`-escaped PEM (PaaS/Docker env var format)
  *   3. Compact single-line raw base64 SPKI public key (`MIIBIjANBgkq...`) or base64-encoded PEM
  */
 export function normalizeClerkPublicKeyPem(rawKey: string): string {

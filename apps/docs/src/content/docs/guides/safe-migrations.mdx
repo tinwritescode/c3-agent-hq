@@ -10,9 +10,9 @@ The enforced rules are in [API migrations](/rules/api-migrations/). This guide e
 **Golden Rule:** Never `DROP TABLE` or `DROP COLUMN` in the same release that removes application code referencing it.
 
 <Aside type="danger" title="Why Immediate Drops Break Production">
-  During rolling deployments (Kubernetes, Railway, ECS, blue/green), Release N-1 containers continue
-  querying PostgreSQL while Release N boots and runs startup auto-migrations. Dropping a table or
-  column immediately crashes Release N-1 traffic and prevents safe rollback.
+  During rolling deployments (Kubernetes, ECS, PaaS containers, blue/green), Release N-1 containers
+  continue querying PostgreSQL while Release N boots and runs startup auto-migrations. Dropping a
+  table or column immediately crashes Release N-1 traffic and prevents safe rollback.
 </Aside>
 
 ---

@@ -298,7 +298,7 @@ export function isProduction(cfg: Pick<AppConfig, 'appEnv'>): boolean {
 }
 
 /**
- * Returns the TCP address to bind. Platform PaaS hosts like Railway inject PORT;
+ * Returns the TCP address to bind. Container and PaaS hosts commonly inject PORT;
  * when ADDR is not explicitly customized, PORT takes precedence.
  */
 export function resolveListenAddr(cfg: Pick<AppConfig, 'addr' | 'port'>): string {

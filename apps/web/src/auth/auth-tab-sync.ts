@@ -39,6 +39,10 @@ export interface AuthTabSyncController extends AuthTabSync {
 export interface CreateAuthTabSyncOptions {
   readonly channelName?: string;
   readonly channel?: TabBroadcastChannel;
+  /** Called before sign-out begins so cross-tab query sync pauses while caches are cleared. */
+  readonly onSignOutStart?: () => void;
+  /** Called after sign-in completes so cross-tab query sync resumes. */
+  readonly onSignIn?: () => void;
 }
 
 /**
@@ -49,6 +53,8 @@ export interface CreateAuthTabSyncOptions {
 export function createAuthTabSync({
   channelName = AUTH_SYNC_CHANNEL,
   channel,
+  onSignOutStart,
+  onSignIn,
 }: CreateAuthTabSyncOptions = {}): AuthTabSyncController {
   const senderId = crypto.randomUUID();
   const ownsChannel = channel === undefined;
@@ -71,6 +77,7 @@ export function createAuthTabSync({
       return;
     }
     current.queryClient.clear();
+    onSignIn?.();
     const { pathname, searchStr } = current.router.state.location;
     if (isSignInPathname(pathname)) {
       const redirectParam = new URLSearchParams(searchStr).get('redirect') ?? undefined;
@@ -84,6 +91,7 @@ export function createAuthTabSync({
   };
 
   const handleSignedOut = async (current: AuthTabSyncTarget): Promise<void> => {
+    onSignOutStart?.();
     current.auth.clearLocalSession();
     await current.queryClient.cancelQueries();
     try {
@@ -129,9 +137,11 @@ export function createAuthTabSync({
 
   return {
     notifySignedIn: () => {
+      onSignIn?.();
       post('signed-in');
     },
     notifySignedOut: () => {
+      onSignOutStart?.();
       post('signed-out');
     },
     attach: (nextTarget) => {

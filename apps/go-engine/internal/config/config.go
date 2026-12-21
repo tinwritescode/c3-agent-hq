@@ -16,7 +16,7 @@ const (
 )
 
 // Config holds typed runtime settings for the hybrid Go engine.
-// Mirrors C3 NestJS env conventions (Railway PORT precedence, Go duration strings,
+// Mirrors C3 TS API env conventions (PaaS PORT precedence, Go duration strings,
 // serverless-friendly pgxpool defaults with DB_MIN_CONNS=0).
 type Config struct {
 	AppEnv            string

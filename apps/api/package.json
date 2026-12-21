@@ -158,7 +158,7 @@
         }
       },
       "docker-build": {
-        "command": "docker build -f apps/api/Dockerfile -t c3-nest-api .",
+        "command": "docker build -f apps/api/Dockerfile -t c3-ts-api .",
         "options": {
           "cwd": "{workspaceRoot}"
         },

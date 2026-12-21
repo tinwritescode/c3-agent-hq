@@ -124,6 +124,12 @@ export function connectNoteEventsStream({
           input: Parameters<typeof fetch>[0],
           init?: Parameters<typeof fetch>[1],
         ): Promise<Response> => {
+          const requestHeaders =
+            input instanceof Request ? input.headers : new Headers(init?.headers);
+          if (client.getConfig().auth !== undefined && !requestHeaders.has('authorization')) {
+            stopReconnecting = true;
+            return new Response(null, { status: 401 });
+          }
           const response = await baseFetch(input, init);
           const contentType = response.headers.get('content-type') ?? '';
           if (response.ok && contentType.includes('text/event-stream')) {

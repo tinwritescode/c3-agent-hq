@@ -22,7 +22,7 @@ services:
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
-      - c3_nest_pgdata:/var/lib/postgresql/data
+      - c3_ts_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-c3}']
       interval: 5s
@@ -43,7 +43,7 @@ services:
       - '127.0.0.1:${MINIO_PORT:-9000}:9000'
       - '127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001'
     volumes:
-      - c3_nest_miniodata:/data
+      - c3_ts_miniodata:/data
     healthcheck:
       test: ['CMD', 'mc', 'ready', 'local']
       interval: 2s
@@ -168,5 +168,5 @@ services:
       - '127.0.0.1:${ADMINER_PORT:-8081}:8080'
 
 volumes:
-  c3_nest_pgdata:
-  c3_nest_miniodata:
+  c3_ts_pgdata:
+  c3_ts_miniodata:

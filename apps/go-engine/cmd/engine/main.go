@@ -12,18 +12,18 @@ import (
 	"syscall"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/tinwritescode/c3-nest/go-engine/internal/config"
-	"github.com/tinwritescode/c3-nest/go-engine/internal/exporter"
-	"github.com/tinwritescode/c3-nest/go-engine/internal/importer"
-	"github.com/tinwritescode/c3-nest/go-engine/internal/server"
+	"github.com/tinwritescode/c3-ts/go-engine/internal/config"
+	"github.com/tinwritescode/c3-ts/go-engine/internal/exporter"
+	"github.com/tinwritescode/c3-ts/go-engine/internal/importer"
+	"github.com/tinwritescode/c3-ts/go-engine/internal/server"
 )
 
-// Composition Root for the C3 NestJS Hybrid Go Engine.
+// Composition Root for the C3 TS Hybrid Go Engine.
 //
 // Runs two production offload patterns side-by-side in one minimal (~15MB) binary:
 //  1. Sync streaming RPC:   GET /internal/notes/export.csv (O(1) memory pgx -> CSV stream)
 //  2. Async outbox worker:  Postgres FOR UPDATE SKIP LOCKED + pgx.CopyFrom bulk note importer
-//     (with POST /internal/imports/wake for instant Railway Serverless wake-up).
+//     (with POST /internal/imports/wake for instant scale-to-zero container wake-up).
 func main() {
 	cfg, err := config.Load()
 	if err != nil {

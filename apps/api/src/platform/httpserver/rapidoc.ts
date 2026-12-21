@@ -21,7 +21,7 @@ function escapeHtmlAttr(value: string): string {
  *   - 1-click inline `TRY` console (no extra Test -> Send modal hop)
  *   - `persist-auth="true"` so Bearer JWTs survive page reloads via localStorage
  *   - Dynamic `server-url` bound to `window.location.origin` (works identically on
- *     localhost, Railway service domains, and custom domains)
+ *     localhost, PaaS service domains, and custom domains)
  *   - Pinned CDN version with Subresource Integrity (SHA-384).
  */
 export function renderRapiDocHtml(options: RenderRapiDocHtmlOptions): string {

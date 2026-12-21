@@ -25,7 +25,7 @@ type Options struct {
 }
 
 // NewHandler constructs the Go engine HTTP mux with:
-//   - GET /healthz                       (public liveness probe for Railway / Docker)
+//   - GET /healthz                       (public liveness probe for container hosts / Docker)
 //   - GET /internal/notes/export.csv     (sync streaming CSV export, protected by X-Internal-Secret)
 //   - POST /internal/imports/wake        (Serverless-friendly worker nudge, protected by X-Internal-Secret)
 func NewHandler(opts Options) http.Handler {

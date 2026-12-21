@@ -12,7 +12,7 @@ COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/c3-go-engine ./cmd/engine
 
-# Stage 2: Minimal distroless runtime (~15MB total image, non-root, fast Railway Serverless cold-start)
+# Stage 2: Minimal distroless runtime (~15MB total image, non-root, fast cold-start)
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=builder /out/c3-go-engine /app/c3-go-engine

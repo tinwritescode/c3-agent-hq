@@ -39,6 +39,10 @@ export interface AttachQueryCacheTabSyncOptions {
 }
 
 export interface QueryCacheTabSync {
+  /** Stops publishing and applying cross-tab query messages (e.g. while signing out). */
+  readonly pause: () => void;
+  /** Resumes publishing and applying cross-tab query messages after a pause. */
+  readonly resume: () => void;
   /** Stops listening to local cache events and remote messages, and closes owned channels. */
   readonly dispose: () => void;
 }
@@ -104,6 +108,7 @@ export function attachQueryCacheTabSync({
   const activeChannel = channel ?? createBroadcastChannel(channelName);
 
   let disposed = false;
+  let paused = false;
   let applyingRemoteDepth = 0;
 
   const withRemoteGuard = (run: () => void): void => {
@@ -116,7 +121,7 @@ export function attachQueryCacheTabSync({
   };
 
   const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
-    if (disposed || applyingRemoteDepth > 0) {
+    if (disposed || paused || applyingRemoteDepth > 0) {
       return;
     }
 
@@ -160,7 +165,7 @@ export function attachQueryCacheTabSync({
   });
 
   const unsubscribeChannel = activeChannel.subscribe((raw) => {
-    if (disposed) {
+    if (disposed || paused) {
       return;
     }
     const parsed = querySyncMessageSchema.safeParse(raw);
@@ -197,6 +202,12 @@ export function attachQueryCacheTabSync({
   });
 
   return {
+    pause: () => {
+      paused = true;
+    },
+    resume: () => {
+      paused = false;
+    },
     dispose: () => {
       if (disposed) {
         return;

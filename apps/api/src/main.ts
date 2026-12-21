@@ -7,7 +7,7 @@ import { assertHttpServer } from './platform/httpserver/http-setup';
 const FLUSH_TIMEOUT_MS = 2_000;
 
 /**
- * Long-running HTTP entrypoint for C3 NestJS (Docker / local development).
+ * Long-running HTTP entrypoint for the C3 TS API (Docker / local development).
  */
 async function main(): Promise<void> {
   const { app, cfg, log, httpHandle, prismaService, goEngineConfigured, observability } =
@@ -71,6 +71,6 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   const message = err instanceof Error ? err.message : String(err);
-  process.stderr.write(`c3-nest exited with error: ${message}\n`);
+  process.stderr.write(`c3-ts api exited with error: ${message}\n`);
   process.exit(1);
 });

@@ -121,7 +121,7 @@ export class GoEngineNoteExporter implements NoteCsvExporter {
 
 /**
  * Best-effort HTTP wake-up adapter for the Go Postgres Outbox worker (`POST /internal/imports/wake`).
- * Wakes sleeping Railway Serverless containers and drops pickup latency below 5ms.
+ * Wakes sleeping scale-to-zero containers and drops pickup latency below 5ms.
  */
 export class GoEngineWakeNotifier implements NoteImportWakeNotifier {
   private readonly baseUrl: string;

@@ -21,15 +21,23 @@ export const privacyOptions = {
 /** The start of `[aria-label="…"]` in the selector Sentry writes for an element. */
 const SELECTOR_ATTRIBUTE = /\[[\w-]+=".*/su;
 
+/** Strips query parameters and hash fragments from http(s) URLs in span attributes (e.g. LoAF script URLs). */
+const URL_QUERY_OR_HASH = /(https?:\/\/[^\s?#]+)[?#][^\s]*/gu;
+
+function scrubSpanText(value: string): string {
+  return value.replace(SELECTOR_ATTRIBUTE, '').replace(URL_QUERY_OR_HASH, '$1');
+}
+
 /**
- * Cuts selectors before their first attribute. Web Vitals name the element they measured by its
- * label, title or alt text, which can be the title of a Note.
+ * Cuts selectors before their first attribute and strips query/hash strings from URLs in span
+ * attributes. Web Vitals name the element they measured by its label, title or alt text (which can
+ * be a Note title), and Long Animation Frame spans attach script/document URLs with query strings.
  */
 export function withoutElementLabels(span: SentSpan): SentSpan {
-  span.name = span.name.replace(SELECTOR_ATTRIBUTE, '');
+  span.name = scrubSpanText(span.name);
   for (const [key, value] of Object.entries(span.attributes)) {
     if (typeof value === 'string') {
-      span.attributes[key] = value.replace(SELECTOR_ATTRIBUTE, '');
+      span.attributes[key] = scrubSpanText(value);
     }
   }
   return span;

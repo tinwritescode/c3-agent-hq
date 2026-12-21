@@ -32,9 +32,12 @@ export function attachBrowserSync(
     queryClient: target.queryClient,
     persister: createIndexedDbPersister(),
   });
-  const authController = createAuthTabSync();
-  authController.attach(target);
   const querySync = attachQueryCacheTabSync({ queryClient: target.queryClient });
+  const authController = createAuthTabSync({
+    onSignOutStart: querySync.pause,
+    onSignIn: querySync.resume,
+  });
+  authController.attach(target);
 
   if (pending === 'signed-in') {
     authController.notifySignedIn();
