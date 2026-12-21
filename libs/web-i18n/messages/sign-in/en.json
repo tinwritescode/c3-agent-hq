@@ -1,0 +1,10 @@
+{
+  "sign_in_title": "Sign in · C3",
+  "sign_in_description": "Sign in to browse and manage your private Notes.",
+  "sign_in_heading": "Sign in to C3",
+  "sign_in_dev_description": "Local development mode is active. Sign in with a dev token to see your Notes.",
+  "sign_in_dev_owner_label": "Owner ID",
+  "sign_in_dev_submit": "Sign in",
+  "sign_in_dev_signing_in": "Signing in…",
+  "sign_in_dev_failed": "Could not sign in. Please try again."
+}

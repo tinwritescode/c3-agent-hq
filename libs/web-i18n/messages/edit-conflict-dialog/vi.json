@@ -1,0 +1,13 @@
+{
+  "edit_conflict_dialog_title": "Xung đột chỉnh sửa",
+  "edit_conflict_dialog_description": "Ghi chú này đã thay đổi trên thiết bị khác kể từ phiên bản {version}. Bạn có thể tải phiên bản ghi chú mới nhất và giữ bản nháp bên cạnh, hoặc ghi đè phiên bản mới hơn bằng bản nháp của bạn.",
+  "edit_conflict_dialog_load_newest": "Tải phiên bản mới nhất",
+  "edit_conflict_dialog_loading_newest": "Đang tải phiên bản mới nhất...",
+  "edit_conflict_dialog_overwrite": "Ghi đè",
+  "edit_conflict_dialog_cancel": "Hủy",
+  "edit_conflict_dialog_confirm_title": "Xác nhận ghi đè",
+  "edit_conflict_dialog_confirm_description": "Thao tác ghi đè sẽ thay thế phiên bản ghi chú mới nhất bằng bản nháp của bạn. Các thay đổi đã lưu trên thiết bị khác sẽ bị mất vĩnh viễn.",
+  "edit_conflict_dialog_confirm_back": "Quay lại",
+  "edit_conflict_dialog_confirm_submit": "Xác nhận ghi đè",
+  "edit_conflict_dialog_overwriting": "Đang ghi đè..."
+}

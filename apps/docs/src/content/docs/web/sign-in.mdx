@@ -1,0 +1,74 @@
+---
+title: Sign In with Clerk
+description: How the web app authenticates Owners with Clerk or dev tokens, guards routes in beforeLoad, handles expired sessions and 403s, and blocks dev mode in production.
+sidebar:
+  order: 3
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+Every Note belongs to one Owner. The web app signs Owners in with `@clerk/tanstack-react-start` in production and sends the Clerk session JWT directly to the API as a `Bearer` token. Local development and E2E tests work without a Clerk account through `AUTH_MODE=dev-token`, which is refused at startup in production.
+
+## Auth modes
+
+`AUTH_MODE` is required in `apps/web/src/env/schema.ts` — the server never guesses how to authenticate.
+
+| `AUTH_MODE` | Required variables                                 | Allowed in production?  |
+| ----------- | -------------------------------------------------- | ----------------------- |
+| `clerk`     | `PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Yes                     |
+| `dev-token` | `JWT_SECRET` (at least 32 characters)              | No — refused on startup |
+
+Startup validation (`nitro/validate-env.ts` and `src/env/env.server.ts`) treats `APP_ENV=production`, `VERCEL_ENV=production`, or `NODE_ENV=production` with `APP_ENV` unset as production and exits before serving any request if `AUTH_MODE=dev-token`.
+
+## Where the code lives
+
+<FileTree>
+
+- apps/web/src
+  - start.ts registers CSRF, CSP, locale and conditional Clerk middleware
+  - router.tsx wires `accessToken`, `authMode` hydration and 401 redirect handling
+  - auth/
+    - auth-middleware.ts runs `clerkMiddleware` only when `AUTH_MODE=clerk`
+    - route-guard.ts `requireSignedIn`, `redirectIfSignedIn`, `handleUnauthorizedSession`
+    - return-path.ts `safeReturnPath` blocks open redirects and sign-in loops
+    - session.ts & session-types.ts isomorphic auth seam shared by routes and tests
+    - sign-in-page.tsx renders Clerk `<SignIn />` or the localized dev sign-in form
+    - auth-controls.tsx header `<UserButton />` (Clerk) or Sign out button (dev)
+    - clerk/ server `auth()`, browser `getToken()`, `<ClerkProvider nonce>`, CSP sources
+    - dev-token/ verified HS256 cookie reads and CSRF-protected sign-in/sign-out server functions
+  - routes/
+    - notes/route.tsx `beforeLoad` guard protecting `/notes` and every child route
+    - sign-in/route.tsx & $.tsx sign-in page and Clerk callback splat
+  - errors/
+    - forbidden.tsx 403 Forbidden page with request id and back link
+    - route-error.tsx maps 403 to `<Forbidden />` and 401 to sign-in redirect
+
+</FileTree>
+
+## Redirect-and-return and session expiry
+
+<Steps>
+
+1. A signed-out visitor opens `/notes?from=shared-link` (or `/vi/notes?from=shared-link`).
+2. `routes/notes/route.tsx`'s `beforeLoad` runs `requireSignedIn` before any loader executes. On the server it responds with HTTP `307` to `/sign-in?redirect=%2Fnotes%3Ffrom%3Dshared-link` (keeping `/vi` when the link was Vietnamese).
+3. On `/sign-in`, `safeReturnPath` rejects external origins (`https://...`, `//...`), backslashes, control characters, and `/sign-in` loops, falling back to `/notes`.
+4. After signing in (via Clerk's `<SignIn />` or the dev sign-in form), the Owner lands back on the original URL with their locale preserved.
+5. If a session expires mid-use and any API query or mutation returns `401 Unauthorized`, `QueryCache` and `MutationCache` clear cached Notes immediately and redirect to `/sign-in?redirect=<current>`.
+
+</Steps>
+
+## Forbidden pages (403)
+
+When the API answers `403 Forbidden`, `RouteError` renders `<Forbidden />` instead of a generic error or a retry button. It explains that the Owner does not have permission to view the page, shows the `X-Request-Id` without exposing the API's internal `detail`, and offers a link back to `/notes`.
+
+## Security hardening
+
+- **Strict CSP with Clerk:** In `clerk` mode, `ClerkAppProvider` passes the per-request nonce from `router.options.ssr.nonce` to `<ClerkProvider nonce={nonce}>`, and `src/auth/clerk/csp-sources.ts` opens only the Frontend API host decoded from `PUBLIC_CLERK_PUBLISHABLE_KEY`. In `dev-token` mode, `<ClerkProvider>` is not mounted at all.
+- **CSRF on server functions:** `src/start.ts` registers TanStack Start's `createCsrfMiddleware` for every `serverFn` request (`signInWithDevToken`, `signOutWithDevToken`, and any future server functions), rejecting cross-site POST requests with HTTP `403`.
+- **Verified dev cookies on SSR:** `devTokenForRequest()` verifies the HS256 signature, issuer and expiry with `verifyDevToken` before allowing a request past `beforeLoad`, so a tampered or expired cookie triggers an immediate HTTP `307` redirect to `/sign-in`.
+
+<Aside title="Rules and API auth">
+  The conventions enforced by tests: [web authentication](/rules/web-auth/), [web
+  security](/rules/web-security/), and [web environment](/rules/web-env/). For how the NestJS API
+  verifies Clerk RS256 session JWTs, see [Managed Auth with Clerk](/guides/clerk-auth/).
+</Aside>

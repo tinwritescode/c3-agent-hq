@@ -1,0 +1,47 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "schedule:weekly", ":semanticCommits"],
+  "packageRules": [
+    {
+      "groupName": "TanStack",
+      "matchPackageNames": ["@tanstack/**"]
+    },
+    {
+      "groupName": "Nx",
+      "matchPackageNames": ["nx", "@nx/**", "@nx-go/**"]
+    },
+    {
+      "groupName": "React",
+      "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"]
+    },
+    {
+      "groupName": "test tooling",
+      "matchPackageNames": [
+        "vitest",
+        "@vitest/**",
+        "@testing-library/**",
+        "@playwright/**",
+        "playwright",
+        "msw",
+        "jsdom",
+        "happy-dom"
+      ]
+    },
+    {
+      "description": "oxlint, its plugins and eslint-plugin-oxlint are released together and must match",
+      "groupName": "Oxc",
+      "matchPackageNames": [
+        "oxlint",
+        "oxlint-tsgolint",
+        "oxfmt",
+        "@oxlint/**",
+        "eslint-plugin-oxlint"
+      ]
+    },
+    {
+      "description": "ADR 0005: stay on TypeScript 6; tsgo (TypeScript 7) runs as a non-blocking CI job",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    }
+  ]
+}

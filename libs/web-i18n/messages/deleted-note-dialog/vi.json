@@ -1,0 +1,9 @@
+{
+  "deleted_note_dialog_title": "Ghi chú này đã bị xóa",
+  "deleted_note_dialog_description": "Ghi chú này đã bị xóa trên thiết bị khác trong lúc bạn đang chỉnh sửa. Bản nháp của bạn vẫn còn đây — bạn có thể lưu thành ghi chú mới hoặc bỏ đi.",
+  "deleted_note_dialog_save_as_new": "Lưu bản nháp thành ghi chú mới",
+  "deleted_note_dialog_saving_as_new": "Đang lưu ghi chú mới...",
+  "deleted_note_dialog_discard": "Xóa bản nháp",
+  "deleted_note_dialog_error_title": "Không thể lưu bản nháp thành ghi chú mới",
+  "deleted_note_dialog_request_id": "Mã yêu cầu: {requestId}"
+}

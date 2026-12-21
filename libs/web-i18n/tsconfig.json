@@ -1,0 +1,5 @@
+{
+  "extends": "../web-util/tsconfig.web.json",
+  "compilerOptions": { "types": ["vite/client", "node"], "allowImportingTsExtensions": true },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "vitest.config.ts"]
+}

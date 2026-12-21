@@ -1,0 +1,13 @@
+{
+  "edit_conflict_dialog_title": "Edit Conflict",
+  "edit_conflict_dialog_description": "This Note changed on another device since Version {version}. Load the newest Note Version with your Draft kept beside it, or Overwrite the newer Version with your Draft.",
+  "edit_conflict_dialog_load_newest": "Load newest Version",
+  "edit_conflict_dialog_loading_newest": "Loading newest Version...",
+  "edit_conflict_dialog_overwrite": "Overwrite",
+  "edit_conflict_dialog_cancel": "Cancel",
+  "edit_conflict_dialog_confirm_title": "Confirm Overwrite",
+  "edit_conflict_dialog_confirm_description": "Overwriting replaces the newest Note Version with your Draft. Changes saved on the other device will be permanently discarded.",
+  "edit_conflict_dialog_confirm_back": "Back",
+  "edit_conflict_dialog_confirm_submit": "Confirm Overwrite",
+  "edit_conflict_dialog_overwriting": "Overwriting..."
+}

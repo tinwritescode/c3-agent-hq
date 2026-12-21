@@ -1,0 +1,33 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "oxc",
+  "projectType": "library",
+  "sourceRoot": "tools/oxc/src",
+  "tags": ["scope:shared", "type:util"],
+  "targets": {
+    "typecheck": {
+      "command": "tsc --noEmit",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "typecheck:tsgo": {
+      "command": "tsgo --noEmit",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "command": "bun test",
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "inputs": [
+        "default",
+        "lintConfig",
+        "{workspaceRoot}/.oxfmtrc.jsonc",
+        "{workspaceRoot}/docs/rules/workspace.md"
+      ]
+    }
+  }
+}

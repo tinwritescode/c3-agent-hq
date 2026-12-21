@@ -1,0 +1,19 @@
+{
+  "note_list_empty_title": "No Notes yet",
+  "note_list_empty_description": "Notes you create will appear here.",
+  "note_list_search_label": "Search Notes",
+  "note_list_search_placeholder": "Search Notes…",
+  "note_list_clear_search": "Clear search",
+  "note_list_sort_label": "Sort Notes",
+  "note_list_sort_newest": "Newest first",
+  "note_list_sort_oldest": "Oldest first",
+  "note_list_sort_title": "Title (A–Z)",
+  "note_list_no_matches_title": "No matching Notes",
+  "note_list_no_matches_description": "No Notes match “{query}”.",
+  "note_list_loading": "Loading Notes…",
+  "note_list_loading_more": "Loading more Notes…",
+  "note_list_load_more": "Load more Notes",
+  "note_list_end_of_list": "You have reached the end of your Notes.",
+  "note_list_unsynced_label": "Unsynced Note",
+  "note_list_pending_sync_label": "Pending sync"
+}

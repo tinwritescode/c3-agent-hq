@@ -1,0 +1,23 @@
+{
+  "create_note_heading": "Ghi chú mới",
+  "create_note_title_label": "Tiêu đề",
+  "create_note_title_placeholder": "Tiêu đề ghi chú",
+  "create_note_body_label": "Nội dung",
+  "create_note_body_placeholder": "Viết ghi chú của bạn...",
+  "create_note_submit": "Lưu ghi chú",
+  "create_note_saving": "Đang lưu...",
+  "create_note_discard_draft": "Xóa bản nháp",
+  "create_note_char_count": "{count} / {max}",
+  "create_note_title_required": "Vui lòng nhập tiêu đề",
+  "create_note_max_length": "Tối đa {max} ký tự",
+  "create_note_invalid": "Vui lòng kiểm tra lại thông tin và thử lại.",
+  "create_note_error_title": "Không thể lưu ghi chú của bạn",
+  "create_note_error_server": "Đã có lỗi xảy ra ở phía máy chủ. Bản nháp của bạn vẫn còn đây — vui lòng thử lại.",
+  "create_note_error_network": "Không thể kết nối tới máy chủ. Bản nháp của bạn vẫn còn đây — vui lòng kiểm tra kết nối và thử lại.",
+  "create_note_error_conflict": "Ghi chú này đang được lưu. Vui lòng đợi một lát rồi thử lại.",
+  "create_note_error_rate_limited": "Quá nhiều yêu cầu. Bản nháp của bạn vẫn còn đây — vui lòng đợi một lát rồi thử lại.",
+  "create_note_error_unauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để lưu ghi chú của bạn.",
+  "create_note_error_forbidden": "Bạn không có quyền tạo ghi chú.",
+  "create_note_error_unexpected": "Đã xảy ra lỗi. Bản nháp của bạn vẫn còn đây — vui lòng thử lại.",
+  "create_note_request_id": "Mã yêu cầu: {requestId}"
+}

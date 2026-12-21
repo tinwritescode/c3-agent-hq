@@ -1,0 +1,23 @@
+{
+  "create_note_heading": "New Note",
+  "create_note_title_label": "Title",
+  "create_note_title_placeholder": "Note title",
+  "create_note_body_label": "Body",
+  "create_note_body_placeholder": "Write your Note...",
+  "create_note_submit": "Save Note",
+  "create_note_saving": "Saving...",
+  "create_note_discard_draft": "Discard Draft",
+  "create_note_char_count": "{count} / {max}",
+  "create_note_title_required": "Title is required",
+  "create_note_max_length": "Must be at most {max} characters",
+  "create_note_invalid": "Please check the fields and try again.",
+  "create_note_error_title": "Could not save your Note",
+  "create_note_error_server": "Something went wrong on our side. Your Draft is still here — please try again.",
+  "create_note_error_network": "We could not reach the server. Your Draft is still here — please check your connection and try again.",
+  "create_note_error_conflict": "This Note is already being saved. Please wait a moment and try again.",
+  "create_note_error_rate_limited": "Too many requests. Your Draft is still here — please wait a moment and try again.",
+  "create_note_error_unauthorized": "Your session expired. Please sign in again to save your Note.",
+  "create_note_error_forbidden": "You are not allowed to create a Note.",
+  "create_note_error_unexpected": "Something went wrong. Your Draft is still here — please try again.",
+  "create_note_request_id": "Request id: {requestId}"
+}

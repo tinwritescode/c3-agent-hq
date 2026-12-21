@@ -1,0 +1,19 @@
+{
+  "note_export_button": "Xuất CSV",
+  "note_export_exporting_button": "Đang xuất…",
+  "note_export_cancel": "Hủy",
+  "note_export_region_label": "Bản xuất ghi chú",
+  "note_export_progress_label": "Tiến trình bản xuất ghi chú",
+  "note_export_connecting": "Đang bắt đầu bản xuất ghi chú…",
+  "note_export_progress": "Đang xuất {count} ghi chú ({size})…",
+  "note_export_progress_known_total": "Đang xuất {count} ghi chú ({received} / {total})…",
+  "note_export_completed": "Đã tải xuống bản xuất ghi chú ({count} ghi chú, {size}).",
+  "note_export_cancelled": "Đã hủy bản xuất ghi chú.",
+  "note_export_rate_limited": "Quá nhiều yêu cầu xuất. Vui lòng thử lại sau {seconds} giây.",
+  "note_export_rate_limit_ready": "Bạn có thể bắt đầu bản xuất ghi chú lại ngay bây giờ.",
+  "note_export_error_unauthorized": "Vui lòng đăng nhập lại để tải bản xuất ghi chú.",
+  "note_export_error_server": "Có lỗi xảy ra từ phía máy chủ khi truyền bản xuất ghi chú. Vui lòng thử lại.",
+  "note_export_error_network": "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.",
+  "note_export_error_unexpected": "Đã xảy ra lỗi với bản xuất ghi chú. Vui lòng thử lại.",
+  "note_export_error_request_id": "Mã yêu cầu: {requestId}"
+}

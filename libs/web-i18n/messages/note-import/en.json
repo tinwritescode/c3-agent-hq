@@ -1,0 +1,48 @@
+{
+  "note_import_form_heading": "Prepare Notes to import",
+  "note_import_file_label": "Choose a CSV or JSON file",
+  "note_import_file_read_error": "Could not read the selected file. Please try again.",
+  "note_import_input_label": "Notes (CSV or JSON)",
+  "note_import_input_hint": "Paste a CSV with a title column (including a C3 Note Export) or a JSON array of objects with title and optional body.",
+  "note_import_input_placeholder": "title,body\nGroceries,Milk and eggs\nIdeas,Write the spec",
+  "note_import_ready_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ready to import {count} Note.",
+        "countPlural=other": "Ready to import {count} Notes."
+      }
+    }
+  ],
+  "note_import_submit": "Start Import Job",
+  "note_import_submitting": "Starting Import Job…",
+  "note_import_validation_empty": "Please choose a file or paste at least one Note to import.",
+  "note_import_validation_malformed_json": "The JSON could not be parsed. Please check its syntax.",
+  "note_import_validation_missing_title_column": "The CSV must include a header row with a title column.",
+  "note_import_validation_empty_batch": "Include at least one Note to import.",
+  "note_import_validation_too_many": "An Import Job can hold at most {max} Notes.",
+  "note_import_validation_invalid_item": "Note #{index} is invalid. Titles must be 1 to 120 characters and bodies up to 5,000 characters.",
+  "note_import_status_heading": "Import Job status",
+  "note_import_job_id_label": "Job ID",
+  "note_import_status_label": "Status",
+  "note_import_status_pending": "Pending",
+  "note_import_status_processing": "Processing",
+  "note_import_status_completed": "Completed",
+  "note_import_status_failed": "Failed",
+  "note_import_progress_label": "Import Job progress",
+  "note_import_progress_summary": "{imported} of {total} Notes imported",
+  "note_import_loading_status": "Loading Import Job…",
+  "note_import_completed_notice": "Your Notes are ready in the list.",
+  "note_import_failed_reason_label": "Reason from the API",
+  "note_import_failed_unknown": "The Import Job failed without a reason.",
+  "note_import_dismiss": "Clear",
+  "note_import_retry": "Try again",
+  "note_import_error_not_found": "That Import Job could not be found. It may belong to another Owner or no longer exist.",
+  "note_import_error_invalid": "The server rejected one or more Notes in this batch. Please review your input and try again.",
+  "note_import_error_rate_limited": "Too many requests. Please wait {seconds} seconds and try again.",
+  "note_import_error_server": "Something went wrong on our side while handling the Import Job. Please try again.",
+  "note_import_error_network": "We could not reach the server. Check your connection and try again.",
+  "note_import_error_unexpected": "Something went wrong with the Import Job. Please try again.",
+  "note_import_error_request_id": "Request ID: {requestId}"
+}

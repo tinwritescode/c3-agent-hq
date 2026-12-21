@@ -1,0 +1,120 @@
+---
+title: Deploy the Web App and Run the Full Stack
+description: One command for the whole stack in Docker, the web app's image, its Vercel project, and every environment variable.
+sidebar:
+  order: 90
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+The web app is a Nitro server. The same source builds into a Node server for Docker and into a function for Vercel. Configuration is read when the server starts, so one build runs against any API.
+
+## The full stack in Docker
+
+```bash
+make stack   # docker compose --profile stack up -d --build --wait
+```
+
+This builds the images from your checkout and returns once everything answers:
+
+| Service     | Address                 | What it is                                       |
+| ----------- | ----------------------- | ------------------------------------------------ |
+| `web`       | `http://localhost:3000` | The web app, signed in as the Owner `dev-owner`  |
+| `api`       | `http://localhost:8080` | The API; its reference is at `/docs`             |
+| `go-engine` | `http://localhost:8082` | Streams Note Exports, runs Note Import Jobs      |
+| `postgres`  | `localhost:5432`        | Database `c3`; the API migrates it               |
+| `minio`     | `http://localhost:9000` | Storage with the private bucket `c3-attachments` |
+|             | `http://localhost:9001` | MinIO's console                                  |
+
+To run the API and the web app from source instead, `make up` starts only PostgreSQL and MinIO. `make down` stops either and keeps the data.
+
+A port is taken? Set another one in `.env`, such as `WEB_PORT=3100`. `.env.example` lists them all.
+
+<Aside type="caution" title="For your machine only">
+  The stack signs in anyone who opens it, and its passwords are in the repo. That is why it
+  publishes its ports on `127.0.0.1` and says `APP_ENV: development`. Do not put it on a server.
+</Aside>
+
+### Two addresses for one API
+
+The browser reaches the API at `http://localhost:8080`. Inside the web container that address is the container itself, so the server needs `http://api:8080`. Both cannot be the client's base URL: it is part of the query keys, and the browser would not find what the server loaded.
+
+So `PUBLIC_API_URL` stays the address everybody names, and `API_INTERNAL_URL` changes only where the server's requests go:
+
+```yaml
+PUBLIC_API_URL: http://localhost:8080
+API_INTERNAL_URL: http://api:8080
+```
+
+### Storage
+
+A one-time container creates the bucket and makes sure it is private. The browser uploads to MinIO directly, so MinIO accepts requests from the web app's origin and no other. MinIO sets this for the whole server, not per bucket.
+
+## Images
+
+Every app has a `Dockerfile`, built from the repo root. The Go engine's context is its own folder.
+
+```bash
+bunx nx run web:docker-build            # one image
+bunx nx run-many -t docker-build        # all of them
+```
+
+The web image runs as the user `node` on port 3000, or on `PORT`, and holds nothing but Nitro's output.
+
+## Vercel
+
+The API and the web app are two Vercel projects from the same repository. The API's project has the repo root as its root directory. Create the second one like this:
+
+<Steps>
+
+1. Import the repository again and set **Root Directory** to `apps/web`. Leave "Include files outside the root directory in the Build Step" on: the app needs the libraries. `apps/web/vercel.json` holds the other build settings.
+
+2. Set the [environment variables](#environment-variables) of the web app.
+
+3. On the API's project, add the web app's origin to `CORS_ALLOW_ORIGINS`.
+
+</Steps>
+
+Vercel sets a variable that Nitro recognises, so the build needs no other setting. The function runs in `sin1`, next to the API and its database; `apps/web/vite.config.ts` says so.
+
+<Aside type="caution" title="Not in public yet">
+  The only sign-in the web app has today is the dev token, which makes every visitor the same Owner.
+  Until Clerk sign-in is there, keep the project behind Vercel's deployment protection.
+</Aside>
+
+`.vercelignore` in the repo root belongs to the API and leaves other apps out. Vercel reads it for every project without one of its own, so `apps/web` and `apps/docs` each have theirs.
+
+To see what Vercel would run, without an account:
+
+```bash
+bunx nx run web:build:vercel            # writes apps/web/.vercel/output
+bunx nx run web-e2e:e2e --grep "output for Vercel"
+```
+
+## Environment variables
+
+The server checks these when it starts, and a missing one stops it with a message that names it. `apps/web/.env.example` has a value for each.
+
+| Variable                       | Needed | Meaning                                                                                                |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
+| `PUBLIC_API_URL`               | yes    | The API's address for the browser. It is sent to the browser with each page                            |
+| `PUBLIC_CLERK_PUBLISHABLE_KEY` | no     | Clerk's publishable key. For now it only opens the [Content Security Policy](/web/security/) for Clerk |
+| `API_INTERNAL_URL`             | no     | The API's address for the server, when that is another one. Leave it out on Vercel                     |
+| `AUTH_MODE`                    | yes    | `dev-token`: the app signs its own tokens. For development                                             |
+| `JWT_SECRET`                   | yes    | The API's `JWT_SECRET`, at least 32 characters                                                         |
+| `JWT_ISSUER`                   | no     | The API's `JWT_ISSUER`; `c3-api` when left out                                                         |
+| `DEV_OWNER_ID`                 | no     | Who a visitor without a token is; `dev-owner` when left out                                            |
+| `PORT`                         | no     | Where the Node server listens; 3000 when left out. Vercel does not use it                              |
+
+## Test the images
+
+```bash
+bunx nx run web-e2e:e2e:compose         # or: make e2e-compose
+```
+
+This runs the web app's E2E tests against a compose stack of its own, with free ports and a project name nobody else uses, then removes its containers, volumes and images. Your own stack can keep running. CI does the same for each pull request that touches an app, a library it uses or `docker-compose.yml`.
+
+<Aside title="Rules">
+  [Deployment](/rules/deployment/) and [web environment](/rules/web-env/), with what enforces each
+  one.
+</Aside>

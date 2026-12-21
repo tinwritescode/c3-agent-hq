@@ -1,0 +1,68 @@
+{
+  "name": "@c3/web-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright tests of the web app against the real API and a fresh Postgres.",
+  "type": "module",
+  "scripts": {
+    "e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
+    "lint:eslint": "eslint ."
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@c3/api-contract": "workspace:*",
+    "@c3/web-util": "workspace:*",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.20.0"
+  },
+  "nx": {
+    "name": "web-e2e",
+    "tags": [
+      "scope:web",
+      "type:app"
+    ],
+    "implicitDependencies": [
+      "web",
+      "api",
+      "go-engine"
+    ],
+    "targets": {
+      "e2e": {
+        "cache": false,
+        "dependsOn": [
+          "web:build",
+          "web:build:vercel",
+          "api:prisma:generate",
+          "go-engine:build"
+        ]
+      },
+      "e2e:compose": {
+        "command": "playwright test",
+        "options": {
+          "cwd": "{projectRoot}",
+          "env": {
+            "E2E_STACK": "compose"
+          }
+        },
+        "cache": false,
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/docker-compose.yml"
+        ],
+        "dependsOn": [
+          "web:build",
+          "api:prisma:generate"
+        ]
+      }
+    }
+  }
+}

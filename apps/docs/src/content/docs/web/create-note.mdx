@@ -1,0 +1,79 @@
+---
+title: Creating a Note
+description: How the web app validates with generated Zod schemas, maps 422 problem details, sends Idempotency-Key headers, inserts optimistically with rollback, and keeps Drafts across navigations.
+sidebar:
+  order: 4
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+The create-Note form sits above the list on `/notes`. When an Owner saves, the Note appears in the list at once, retries never create duplicates, server validation errors land next to the field that caused them, and an accidental navigation keeps the Draft.
+
+## Where the code lives
+
+<FileTree>
+
+- apps/web/src
+  - routes/notes/index.tsx composes CreateNoteForm and NoteList
+- libs
+  - web-feature-notes/src/create-note/
+    - create-note-form.tsx TanStack Form, 422 field mapping and Draft restore
+    - use-create-note.ts optimistic insert, rollback and cache reconciliation
+    - note-draft.ts Zod-checked Draft storage and Unicode code point counting
+  - web-data-access/src/errors/
+    - field-errors.ts maps `body.<field>` problem details onto form fields
+  - web-i18n/messages/create-note/ English and Vietnamese texts
+  - web-ui/src/components/ Textarea, Label and Alert (alongside Input and Button)
+
+</FileTree>
+
+## Validation with generated schemas
+
+The form passes `zCreateNoteBody` from `@c3/api-contract/zod` straight to TanStack Form with `revalidateLogic()`. Errors do not appear on an empty form before the first submit; after that, each keystroke revalidates so fixing a field clears its error immediately.
+
+Title (120) and body (5,000) limits are counted in **Unicode code points**, matching the API's `maxCodePoints` check and Go C3's rune counting. Inputs never set HTML `maxLength`, because browsers count UTF-16 code units and would reject a 120-emoji title (`240` UTF-16 units) that the API accepts.
+
+## Mapping 422 problem details
+
+When the API answers `422 Unprocessable Entity`, `createApiClient` turns the response into an `ApiFailure` with `kind: 'invalid'` and `fields: [{ location, message }]`. `mapFieldErrors` strips the `body.` prefix and attaches each message to its matching TanStack Form field via `errorMap.onServer`. Editing that field clears its server error. Any 422 entry without a matching field is shown in a form-level alert so nothing is dropped.
+
+## Idempotency and double submit
+
+<Steps>
+
+1. While the Owner types a Draft, the form keeps one UUID `Idempotency-Key` alongside `{ title, body }`.
+2. Submitting disables the save button and guards against concurrent calls, sending `Idempotency-Key` on `POST /api/v1/notes`.
+3. If the save fails (for example, a dropped connection after the API already committed the row), the Owner's Draft and its `Idempotency-Key` stay intact. Clicking save again sends the **same key**, and the API replays the committed Note (`Idempotency-Replayed: true`) instead of creating a duplicate.
+4. Editing the title or body rotates to a fresh `Idempotency-Key` so a changed payload never collides with an earlier request hash (`422`). A successful save clears the Draft and resets the key for the next Note.
+
+</Steps>
+
+## Optimistic insert and rollback
+
+`useCreateNote` cancels and snapshots every cached `listNotesQueryKey({ client })` query in `onMutate`, then prepends a placeholder Note at the top of the list so the Owner sees it immediately.
+
+| Outcome               | What happens                                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Request succeeds      | The placeholder is replaced with the API's Note (deduplicated on replay), the Draft clears, and the list invalidates                      |
+| `422` validation      | Every snapshotted list is restored, Draft stays in the form, and errors map to their fields                                               |
+| `5xx` or network drop | Every snapshotted list is restored, Draft stays in the form, and an alert shows the explanation and request id (never the API's `detail`) |
+
+## Draft persistence
+
+Unsaved changes are written to `localStorage` under `c3:note-draft:new` and parsed back through a Zod schema. The form restores the Draft inside `useEffect` after mount—never during the initial render—so the server-rendered HTML and the browser's hydration pass always agree.
+
+<Aside title="Rules">
+  The conventions behind this slice, with what enforces each one: [web forms](/rules/web-forms/),
+  [API contract](/rules/contract/), [data and errors](/rules/web-data/) and
+  [languages](/rules/web-i18n/).
+</Aside>
+
+## Test it
+
+```bash
+bunx nx run web-feature-notes:test    # optimistic insert, rollback, 422 mapping, code points, Draft
+bunx nx run web-data-access:test      # field error mapping and API failures
+
+# Real web build, NestJS API and throwaway PostgreSQL 16 database
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

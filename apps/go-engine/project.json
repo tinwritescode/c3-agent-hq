@@ -1,0 +1,62 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "go-engine",
+  "projectType": "application",
+  "tags": ["scope:api", "type:app"],
+  "targets": {
+    "build": {
+      "executor": "@nx-go/nx-go:build",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        "{projectRoot}/**/*.go",
+        "!{projectRoot}/**/*_test.go",
+        "{workspaceRoot}/go.work"
+      ],
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
+      "options": {
+        "main": "./cmd/engine",
+        "flags": ["-trimpath", "-ldflags='-s -w'"],
+        "env": {
+          "CGO_ENABLED": "0"
+        }
+      }
+    },
+    "test": {
+      "inputs": [
+        "{projectRoot}/go.mod",
+        "{projectRoot}/go.sum",
+        "{projectRoot}/**/*.go",
+        "{workspaceRoot}/go.work",
+        "{workspaceRoot}/apps/api/prisma/migrations/**/*",
+        {
+          "env": "TEST_DATABASE_URL"
+        }
+      ],
+      "options": {
+        "race": true
+      }
+    },
+    "lint": {
+      "options": {
+        "linter": "go",
+        "args": ["vet"]
+      }
+    },
+    "serve": {
+      "executor": "@nx-go/nx-go:serve",
+      "continuous": true,
+      "options": {
+        "main": "./cmd/engine"
+      }
+    },
+    "docker-build": {
+      "command": "docker build -t c3-nest-go-engine apps/go-engine",
+      "options": {
+        "cwd": "{workspaceRoot}"
+      },
+      "cache": false
+    }
+  }
+}

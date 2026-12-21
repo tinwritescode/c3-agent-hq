@@ -1,0 +1,9 @@
+{
+  "deleted_note_dialog_title": "This Note was deleted",
+  "deleted_note_dialog_description": "This Note was deleted on another device while you were editing it. Your Draft is still here — save it as a new Note or discard it.",
+  "deleted_note_dialog_save_as_new": "Save Draft as new Note",
+  "deleted_note_dialog_saving_as_new": "Saving new Note...",
+  "deleted_note_dialog_discard": "Discard Draft",
+  "deleted_note_dialog_error_title": "Could not save your Draft as a new Note",
+  "deleted_note_dialog_request_id": "Request id: {requestId}"
+}

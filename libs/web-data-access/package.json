@@ -1,0 +1,41 @@
+{
+  "name": "@c3/web-data-access",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The web app's API client, error type and QueryClient.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./*": "./src/*/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
+    "lint:eslint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c3/api-contract": "workspace:*",
+    "@openfeature/core": "^1.12.0",
+    "@openfeature/web-sdk": "^1.10.0",
+    "@tanstack/react-query": "^5.108.9",
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@c3/web-util": "workspace:*",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "msw": "^3.0.13",
+    "react-dom": "^19.3.1",
+    "vitest": "^5.1.2",
+    "vitest-browser-react": "^2.3.0"
+  },
+  "nx": {
+    "name": "web-data-access",
+    "tags": [
+      "scope:web",
+      "type:data-access"
+    ]
+  }
+}

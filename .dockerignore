@@ -1,9 +1,0 @@
-.git
-.github
-node_modules
-dist
-web
-go-engine
-.env
-*.md
-coverage

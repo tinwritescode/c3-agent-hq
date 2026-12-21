@@ -1,0 +1,106 @@
+---
+title: Design System, Dark Mode, and Accessibility
+description: Shared shadcn/ui components in libs/web-ui, dark mode without flash under a strict CSP, Storybook 11 story tests, and WCAG 2.2 AA checks with axe.
+sidebar:
+  order: 6
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+Every screen in the web app is built from `@c3/web-ui`: shadcn/ui primitives styled with Tailwind CSS 4, a neutral surface palette with an amber accent, and dark mode that follows the Owner's system without flashing the wrong theme on load.
+
+## Where everything lives
+
+<FileTree>
+
+- libs/web-ui
+  - .storybook/ Storybook 11 config, theme toolbar, and WCAG 2.2 AA a11y defaults
+  - src/
+    - theme.css Tailwind 4 `@theme` tokens for light (`:root`) and dark (`.dark`)
+    - theme/
+      - theme.ts `THEME_INIT_SCRIPT`, storage helpers, and transition-free class toggle
+      - theme-provider.tsx `ThemeProvider` and `useTheme()` via `useSyncExternalStore`
+    - components/
+      - button.tsx + button.stories.tsx
+      - alert.tsx + alert.stories.tsx
+      - badge.tsx + badge.stories.tsx
+      - card.tsx + card.stories.tsx
+      - empty.tsx + empty.stories.tsx
+      - error-page.tsx + error-page.stories.tsx
+      - input.tsx + input.stories.tsx
+      - item.tsx + item.stories.tsx
+      - label.tsx + label.stories.tsx
+      - separator.tsx + separator.stories.tsx
+      - skeleton.tsx + skeleton.stories.tsx
+      - textarea.tsx + textarea.stories.tsx
+      - theme-switcher.tsx + theme-switcher.stories.tsx
+    - design-system.spec.ts checks that every component has a sibling story
+- libs/web-util/src
+  - a11y.ts shared `WCAG_22_AA_TAGS`, `runA11yCheck`, and `expectNoA11yViolations`
+
+</FileTree>
+
+`libs/web-ui` carries the `scope:web` and `type:ui` Nx tags: it never imports features, data-access clients, or app code.
+
+## Dark mode without flash
+
+Dark mode supports three states: **System** (default), **Light**, and **Dark**. Explicit overrides are stored in `localStorage` under `c3-theme`; returning to **System** clears the override and resumes following `prefers-color-scheme: dark`.
+
+<Steps>
+
+1. During SSR, `apps/web/src/routes/__root.tsx` emits `<ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>` inside `<head>` with `<html suppressHydrationWarning>`.
+2. TanStack Router attaches the per-request Content Security Policy nonce to that `<script>` tag and removes it immediately after execution.
+3. The script runs synchronously before `<body>` paints, adding or removing `.dark` on `<html>`. The first painted frame already uses the dark tokens (`oklch(0.145 0 0)`), so no light flash occurs.
+4. After hydration, `ThemeProvider` listens to both `matchMedia('(prefers-color-scheme: dark)')` and cross-tab `storage` events through `useSyncExternalStore`.
+5. When toggling themes interactively, `applyThemeToDocument` briefly adds `.theme-switching` to suspend CSS transitions while flushing styles so surfaces and buttons switch in the same frame.
+
+</Steps>
+
+## Storybook 11 and Vitest story tests
+
+Storybook 11 documents every component in `libs/web-ui` with autodocs and a Light / Dark toolbar toggle:
+
+```bash
+# Open Storybook locally on http://localhost:6006
+bunx nx run web-ui:storybook
+
+# Run unit tests, browser component tests, and every story in light and dark mode
+bunx nx run web-ui:test
+
+# Build the static Storybook bundle
+bunx nx run web-ui:build
+```
+
+`libs/web-ui/vitest.config.ts` registers `@storybook/addon-vitest` twice — once with `initialGlobals: { theme: 'light' }` (`storybook-light`) and once with `initialGlobals: { theme: 'dark' }` (`storybook-dark`). `@storybook/addon-a11y` runs with `test: 'error'` and `WCAG_22_AA_TAGS`, so every story is automatically audited in both themes during `nx affected -t test`.
+
+## Adding a UI component
+
+<Steps>
+
+1. Add the shadcn/ui primitive inside `libs/web-ui`:
+
+   ```bash
+   cd libs/web-ui && bunx shadcn@latest add dialog --yes
+   ```
+
+2. Replace any hardcoded English UI strings (such as `"Close"`) with `@c3/web-i18n` messages (`c3/no-hardcoded-strings` flags them otherwise).
+3. Add a sibling `*.stories.tsx` file showing the component's variants and states. `design-system.spec.ts` fails if any component lacks one.
+4. Run `bunx nx run web-ui:test` to verify rendering and WCAG 2.2 AA contrast in both light and dark modes.
+
+</Steps>
+
+## Accessibility checks across all layers
+
+| Layer              | Tool                                   | Scope                                                     |
+| ------------------ | -------------------------------------- | --------------------------------------------------------- |
+| Static lint        | `oxlint` (`jsx_a11y/*`, `react/*`)     | Missing `alt`, unlabelled inputs, implicit button types   |
+| UI library stories | Storybook 11 + `@storybook/addon-a11y` | Every UI component story in both light and dark mode      |
+| Component tests    | `@c3/web-util/a11y` (`axe-core`)       | Feature components and rendered routes in Vitest browser  |
+| End-to-end tests   | `@axe-core/playwright` (`harness`)     | Full built SSR pages in light and dark mode, English & VI |
+
+Every axe check uses the same `WCAG_22_AA_TAGS` constant (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`). Any violation fails CI.
+
+<Aside title="Rules">
+  The conventions behind this page, with what enforces each one: [web design
+  system](/rules/web-design-system/) and [web security](/rules/web-security/).
+</Aside>

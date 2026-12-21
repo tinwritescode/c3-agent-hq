@@ -1,0 +1,72 @@
+---
+title: Export Notes as CSV
+description: How an Owner streams a Note Export of all their Notes to disk without buffering the whole file in browser memory, sees live progress, cancels mid-stream, and handles 429 rate limits.
+sidebar:
+  order: 6
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+An Owner can download a **Note Export** of all their Notes as an RFC 4180 CSV file straight from `/notes` (or `/vi/notes`). The API streams rows directly from the Go engine (`X-Export-Engine: go`) or the standalone TypeScript exporter (`X-Export-Engine: ts`), and the browser writes each chunk to disk as it arrives without buffering the full file in JavaScript memory.
+
+## How a streaming Note Export works
+
+<Steps>
+
+1. The Owner clicks **Export CSV** on `/notes`. The feature creates an `AbortController` and calls the generated `exportNotesCsv({ client, parseAs: 'stream', signal, throwOnError: true })` SDK function from `@c3/api-contract`.
+2. Because `parseAs: 'stream'` is set, the client resolves as soon as HTTP headers arrive and returns the live `response.body` `ReadableStream<Uint8Array>` instead of calling `response.text()` or `response.blob()`.
+3. The browser opens a disk-backed Origin Private File System (OPFS) file (`navigator.storage.getDirectory()` -> `FileSystemFileHandle.createWritable()`), falling back to an in-memory `Blob` only in restricted contexts where OPFS writable streams are unavailable.
+4. As each chunk arrives from `response.body.getReader()`, the feature writes the chunk straight to disk, updates live progress (bytes received and an O(1)-memory RFC 4180 quote-aware row counter that excludes the header row and respects embedded newlines), and renders progress with a native `<progress>` element so the strict Content Security Policy stays intact.
+5. On completion, the writable stream closes, `handle.getFile()` returns a disk-backed `File` reference, and a temporary object URL hands it to the browser's native download manager as `notes.csv`. The object URL and temporary OPFS file are cleaned up once the download starts or when the next export begins.
+
+</Steps>
+
+## Cancellation and 429 rate limits
+
+| Event                        | What happens                                                                                    | What the Owner sees                                                         |
+| ---------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Owner clicks **Cancel**      | `AbortController.abort()` aborts the HTTP request, cancels the stream reader, deletes temp OPFS | `"Note Export cancelled."`; no partial file is downloaded                   |
+| API answers `429`            | `apiFailure(error)` reads `Retry-After` (`retryAfterMs`) and runs a live countdown timer        | Live countdown (`"Try again in N seconds."`) with button disabled until `0` |
+| API answers `5xx` or offline | `apiFailure(error)` maps to `server` or `network` and deletes any partial OPFS file             | Translated message with `Request ID`; API `detail` is never shown           |
+
+## Where the code lives
+
+<FileTree>
+
+- apps
+  - web/src
+    - routes/notes/index.tsx composes `NoteExport` alongside `NoteList`
+    - notes/export-route.spec.tsx route composition and Vietnamese locale tests
+  - web-e2e/src
+    - notes/export-notes.spec.ts end-to-end CSV download, cancel, and 429 countdown tests
+- libs
+  - web-feature-export/src/note-export/
+    - csv-row-counter.ts O(1)-memory RFC 4180 quote-aware row counter
+    - export-file-sink.ts disk-backed OPFS file sink with Blob fallback and download trigger
+    - format-bytes.ts locale-aware `Intl.NumberFormat` byte formatter
+    - stream-note-export.ts `parseAs: 'stream'` reader loop, progress callbacks, and abort cleanup
+    - note-export.tsx Export CSV button, `<progress>`, Cancel, and 429 countdown UI
+    - note-export.spec.tsx Chromium component tests with MSW
+  - web-i18n/messages/
+    - note-export/ feature texts in English and Vietnamese
+
+</FileTree>
+
+<Aside title="Rules">
+  Streaming without buffering and aborting cancelled streams are enforced by [web data
+  rules](/rules/web-data/#stream-exports-without-buffering) and
+  [abort-cancelled-streams](/rules/web-data/#abort-cancelled-streams).
+</Aside>
+
+## Test it
+
+```bash
+# Unit and Chromium component tests with MSW (incremental streaming, OPFS, cancel, 429, 5xx, vi)
+bunx nx run web-feature-export:test
+
+# Route tests in Chromium
+bunx nx run web:test
+
+# Full-stack E2E against the built web app, NestJS API, Go engine and Postgres 16
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

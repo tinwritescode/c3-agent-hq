@@ -1,56 +1,172 @@
+# For your own machine only: it signs in anyone who opens the web app, and its passwords are in this
+# file. That is why every port is published on 127.0.0.1.
+#
+#   make up      PostgreSQL and MinIO, for an API and web app you run from source
+#   make stack   the whole stack: also the API, the web app and the Go engine, built from this checkout
+#
+# Set a port or another variable in .env; .env.example lists them. Services have no container_name,
+# so a second stack with another project name (`docker compose -p`) can run beside this one.
+
+x-local:
+  &local # The API and the Go engine accept the development secrets below only with this value.
+  APP_ENV: development
+
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: c3-nest-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-c3}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - c3_nest_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-c3}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-c3}']
       interval: 5s
       timeout: 5s
       retries: 10
 
-  # Optional web UI to inspect tables/data locally:
-  #   docker compose --profile tools up -d
-  adminer:
-    image: adminer:4
-    container_name: c3-nest-adminer
-    profiles: ["tools"]
+  # S3-compatible storage for Attachments. MinIO no longer publishes images; this is a community build.
+  minio:
+    image: &minio pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     restart: unless-stopped
-    depends_on:
-      postgres:
-        condition: service_healthy
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-c3-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-c3-local-secret}
+      # MinIO sets CORS for the server, not per bucket. The browser uploads from the web app's origin.
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:${WEB_PORT:-3000}
     ports:
-      - "${ADMINER_PORT:-8081}:8080"
+      - '127.0.0.1:${MINIO_PORT:-9000}:9000'
+      - '127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - c3_nest_miniodata:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 2s
+      timeout: 5s
+      retries: 15
 
-  # Optional Hybrid Go Engine (sync streaming CSV exporter + async SKIP LOCKED pgx.CopyFrom worker):
-  #   docker compose --profile hybrid up -d --build
-  go-engine:
-    build:
-      context: ./go-engine
-      dockerfile: Dockerfile
-    container_name: c3-nest-go-engine
-    profiles: ["hybrid"]
-    restart: unless-stopped
+  # Creates the bucket and exits. Objects are never public: browsers get presigned URLs.
+  minio-bucket:
+    image: *minio
     depends_on:
-      postgres:
+      minio:
         condition: service_healthy
     environment:
-      APP_ENV: development
-      ADDR: ":8082"
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-c3-local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-c3-local-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-c3-attachments}
+    entrypoint: ['/bin/sh', '-ec']
+    command:
+      - |
+        mc alias set c3 http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing "c3/$$MINIO_BUCKET"
+        mc anonymous set none "c3/$$MINIO_BUCKET"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    profiles: ['stack']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-bucket:
+        condition: service_completed_successfully
+    environment:
+      <<: *local
       DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-c3}?sslmode=disable
-      GO_ENGINE_INTERNAL_SECRET: ${GO_ENGINE_INTERNAL_SECRET:-dev-only-internal-secret-change-me}
+      CORS_ALLOW_ORIGINS: http://localhost:${WEB_PORT:-3000}
+      AUTH_PROVIDER: local
+      JWT_SECRET: &jwt-secret ${JWT_SECRET:-dev-only-change-me-in-production-32bytes}
+      AUTH_DEMO_ENABLED: 'true'
+      RATE_LIMIT_RPS: ${RATE_LIMIT_RPS:-20}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-40}
+      GO_ENGINE_URL: http://go-engine:8082
+      GO_ENGINE_INTERNAL_SECRET: &engine-secret ${GO_ENGINE_INTERNAL_SECRET:-dev-only-internal-secret-change-me}
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:${MINIO_PORT:-9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${MINIO_BUCKET:-c3-attachments}
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-c3-local}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-c3-local-secret}
+      S3_FORCE_PATH_STYLE: 'true'
+    ports:
+      - '127.0.0.1:${API_PORT:-8080}:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/healthz']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    profiles: ['stack']
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *local
+      # The browser's way to the API, and the server's: in here, localhost is this container.
+      PUBLIC_API_URL: http://localhost:${API_PORT:-8080}
+      PUBLIC_STORAGE_URL: http://localhost:${MINIO_PORT:-9000}
+      API_INTERNAL_URL: http://api:8080
+      AUTH_MODE: dev-token
+      JWT_SECRET: *jwt-secret
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/favicon.svg').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  # Optional companion of the API: streams Note Exports and runs Note Import Jobs. For an API you run
+  # from source: `make hybrid-up`, and GO_ENGINE_URL=http://localhost:8082 in .env.
+  go-engine:
+    build:
+      context: ./apps/go-engine
+      dockerfile: Dockerfile
+    profiles: ['stack', 'hybrid']
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # The API creates the tables. Without the `stack` profile it runs outside Docker.
+      api:
+        condition: service_healthy
+        required: false
+    environment:
+      <<: *local
+      ADDR: ':8082'
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-c3}?sslmode=disable
+      GO_ENGINE_INTERNAL_SECRET: *engine-secret
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       WORKER_POLL_INTERVAL: ${WORKER_POLL_INTERVAL:-500ms}
     ports:
-      - "${GO_ENGINE_PORT:-8082}:8082"
+      - '127.0.0.1:${GO_ENGINE_PORT:-8082}:8082'
+
+  # Optional web UI to inspect tables: `make db-tools`.
+  adminer:
+    image: adminer:4
+    profiles: ['tools']
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${ADMINER_PORT:-8081}:8080'
 
 volumes:
   c3_nest_pgdata:
+  c3_nest_miniodata:

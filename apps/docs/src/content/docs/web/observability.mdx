@@ -1,0 +1,107 @@
+---
+title: Errors, Traces and Web Vitals
+description: How one request is followed from the browser to PostgreSQL, how Web Vitals and 428 bugs reach Sentry, and how everything stays private and off without a DSN.
+sidebar:
+  order: 10
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+When a page fails or feels slow, developers need one trail from the browser tab through the API to PostgreSQL. Both apps report to Sentry, the API emits OpenTelemetry spans, and the browser records real-user Web Vitals. Leave the DSN empty and neither app loads the SDK or sends a byte.
+
+## One request, browser to database
+
+<Steps>
+
+1. The browser sends `X-Request-Id` and, when tracing is on, `sentry-trace` and `baggage` to `PUBLIC_API_URL` (the API's CORS list allows those headers).
+2. `apps/api/src/platform/observability/request-tracing.ts` extracts the trace context with `@opentelemetry/api` and opens one `SERVER` span named by the matched route (`GET /api/v1/notes`, `GET /api/v1/notes/:id`), never by a Note id. Health checks (`/healthz`) are skipped.
+3. Prisma 7 emits child database spans (`SELECT notes`, `INSERT ...`) under the same trace id.
+4. If the API throws a 5xx, `ProblemDetailsFilter` logs it with `request_id` and hands it to `ErrorReporter`, which tags the Sentry event with `request_id` (and `db_error_code` for Prisma/PostgreSQL errors) inside the active trace.
+5. On the web side, Query's `QueryCache` and `MutationCache` send reportable failures to `reportError` with `tags.request_id` matching the API's `X-Request-Id` header.
+
+</Steps>
+
+## What gets reported
+
+Not every failed request is a bug. `isReportable()` in `libs/web-data-access/src/errors/is-reportable.ts` separates outages and client bugs from normal 4xx answers:
+
+| Failure                                  | Reported? | Why                                                                        |
+| ---------------------------------------- | --------- | -------------------------------------------------------------------------- |
+| `5xx` (`server`) or `network`            | Yes       | Outage or server bug; carries the API's `request_id`                       |
+| `428` (`precondition-required`)          | Yes       | Client bug from Edit Conflict: the web app sent an edit without `If-Match` |
+| `400`, `413`, `415` (`rejected`)         | Yes       | The web app built a request the API refused to parse                       |
+| Uncaught component, loader, or SSR error | Yes       | Caught by the router, window listeners, or Nitro's `error` hook            |
+| `401`, `403`, `404`, `412`, `422`, `429` | No        | Expected Owner states (expired session, Edit Conflict, validation)         |
+| `AbortError`                             | No        | Cancelled navigation or superseded request                                 |
+
+On the API, only 5xx responses and unhandled process errors go to Sentry; 4xx responses are never reported.
+
+## Browser loading, Web Vitals and CSP
+
+`@sentry/react` is heavier than the rest of the web app's own code, so `apps/web/src/observability/browser.ts` loads `browser-sdk.ts` dynamically after the page finishes loading and the browser is idle (or immediately if an error happens first, buffering early errors in memory so none are lost). First-visit route budgets therefore pay nothing for Sentry.
+
+Once loaded, `tanstackRouterBrowserTracingIntegration` records page-load and navigation spans named by route (`/notes/`) together with Core Web Vitals (`LCP`, `CLS`, `INP`).
+
+When `PUBLIC_SENTRY_DSN` is set, `apps/web/src/security/csp-sources.ts` automatically adds the DSN's origin (without credentials or path) to `connect-src`. When `PUBLIC_SENTRY_DSN` is empty, the origin stays closed.
+
+## Privacy by default
+
+Both apps set `defaultIntegrations: false`, enable only an explicit list of integrations, and turn off every `dataCollection` field (`userInfo`, `cookies`, `httpHeaders`, `httpBodies`, `urlQueryParams`, `databaseQueryData`, `graphQL`, `genAI`, `queues`).
+
+- **API:** Database error messages from Prisma, its driver adapter, and `pg` are replaced before sending because they can quote Note titles or bodies; only the Prisma/PostgreSQL error code (`db_error_code`) is kept.
+- **Browser:** `withoutElementLabels` strips `[aria-label="…"]` and other attributes from Web Vitals element selectors so a Note title in a button label never leaves the browser. DOM click breadcrumbs, console breadcrumbs, and image resource spans are off.
+- **Error messages:** `ApiError.message` is generic (`the request failed: <kind>`) and omits the API's `detail` string.
+
+## Configuration
+
+| Variable                           | App | Default       | Purpose                                                       |
+| ---------------------------------- | --- | ------------- | ------------------------------------------------------------- |
+| `SENTRY_DSN`                       | API | `""` (off)    | Sentry DSN; leave empty to skip loading `@sentry/bun`         |
+| `APP_ENV`                          | API | `development` | Environment label in Sentry (`cfg.appEnv`)                    |
+| `SENTRY_TRACES_SAMPLE_RATE`        | API | `0.1`         | Share of API requests traced (`0` to `1`)                     |
+| `PUBLIC_SENTRY_DSN`                | Web | `""` (off)    | Public browser/SSR DSN; leave empty to disable Sentry & CSP   |
+| `PUBLIC_SENTRY_ENVIRONMENT`        | Web | `development` | Environment label in Sentry                                   |
+| `PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | Web | `0.1`         | Share of page loads traced (`0` to `1`); errors always report |
+
+## Where the code lives
+
+<FileTree>
+
+- apps
+  - api/src/platform/observability
+    - observability.ts lazy `@sentry/bun` + OpenTelemetry + Prisma 7 setup
+    - request-tracing.ts Express OpenTelemetry span middleware
+    - observability.spec.ts real transport tests against PostgreSQL
+  - web
+    - nitro/observability.ts unhandled Nitro errors and graceful flush on close
+    - src/observability
+      - browser.ts idle lazy-loader and pre-load error buffer
+      - browser-sdk.ts `@sentry/react` + TanStack Router tracing + Web Vitals
+      - server.server.ts lazy `@sentry/node` for SSR errors
+      - report-error.ts isomorphic `reportError()` entry point
+      - capture-context.ts `request_id` tagging and `api-failure` fingerprinting
+      - sentry-options.ts shared privacy options and selector scrubbing
+      - browser.spec.tsx component tests with a real recording transport
+    - src/testing/fake-sentry.ts in-memory Sentry envelope transport
+  - web-e2e/src
+    - stack/sentry.ts local HTTP Sentry receiver on port 0
+    - observability/sentry.spec.ts browser-to-database trace and privacy E2E
+- libs/web-data-access/src
+  - errors/is-reportable.ts classifies API failures (including 428)
+  - query-client/create-query-client.ts forwards reportable errors to `reportError`
+
+</FileTree>
+
+## Test without a Sentry account
+
+Every test runs the real Sentry SDK with no mocks and no live DSN:
+
+- **API tests** (`observability.spec.ts`) pass a recording `createTransport()` factory and run against PostgreSQL 16.
+- **Browser tests** (`browser.spec.tsx`) pass `createFakeSentry().transport` into `observeBrowser()` inside headless Chromium.
+- **E2E tests** (`sentry.spec.ts`) start a local HTTP server (`startFakeSentry()`) on port 0, pass its URL as both `PUBLIC_SENTRY_DSN` and `SENTRY_DSN`, and assert that one `trace_id` links the browser request, the API span, and the PostgreSQL query without leaking Note content or tokens.
+
+<Aside title="Rules">
+  The conventions behind this page, with what enforces each one:
+  [observability](/rules/observability/), [web security](/rules/web-security/), [web
+  performance](/rules/web-performance/) and [data and errors](/rules/web-data/).
+</Aside>

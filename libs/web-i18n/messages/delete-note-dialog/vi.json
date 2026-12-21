@@ -1,0 +1,9 @@
+{
+  "delete_note_dialog_title": "Xóa ghi chú này?",
+  "delete_note_dialog_description": "Thao tác xóa \"{title}\" sẽ xóa vĩnh viễn ghi chú này và không thể hoàn tác.",
+  "delete_note_dialog_cancel": "Hủy",
+  "delete_note_dialog_confirm": "Xóa ghi chú",
+  "delete_note_dialog_deleting": "Đang xóa...",
+  "delete_note_dialog_error_title": "Không thể xóa ghi chú này",
+  "delete_note_dialog_request_id": "Mã yêu cầu: {requestId}"
+}

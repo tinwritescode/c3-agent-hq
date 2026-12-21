@@ -1,0 +1,16 @@
+# `bun install` installs these hooks (lefthook's postinstall); CI skips them and runs the same checks.
+# Skip once with `git commit --no-verify`, or set LEFTHOOK=0.
+pre-commit:
+  # In order: checks run on the formatted files.
+  piped: true
+  jobs:
+    - name: format
+      run: bunx oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: lint and typecheck affected projects
+      run: bunx nx affected -t lint lint:eslint typecheck --uncommitted
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: bunx commitlint --edit {1}

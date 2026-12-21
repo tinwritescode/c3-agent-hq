@@ -1,0 +1,9 @@
+{
+  "remove_attachment_dialog_title": "Gỡ tệp đính kèm này?",
+  "remove_attachment_dialog_description": "Thao tác gỡ \"{filename}\" sẽ xóa vĩnh viễn tệp đính kèm này. Phiên bản ghi chú sẽ không thay đổi.",
+  "remove_attachment_dialog_cancel": "Hủy",
+  "remove_attachment_dialog_confirm": "Gỡ tệp đính kèm",
+  "remove_attachment_dialog_removing": "Đang gỡ…",
+  "remove_attachment_dialog_error_title": "Không thể gỡ tệp đính kèm này",
+  "remove_attachment_dialog_request_id": "Mã yêu cầu: {requestId}"
+}

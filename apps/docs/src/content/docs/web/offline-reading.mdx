@@ -1,0 +1,90 @@
+---
+title: Read Notes Offline and Install the App
+description: IndexedDB query cache persistence, static-assets-only service worker with a data-free offline shell, and an installable web app manifest.
+sidebar:
+  order: 27
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+An Owner can read Notes they have already seen while offline and install the web app to their home screen. API data stays exclusively in TanStack Query's IndexedDB cache, while the service worker caches only static assets.
+
+## Where the code lives
+
+<FileTree>
+
+- libs
+  - web-data-access/src
+    - persister/
+      - persister.ts IndexedDB persister, Zod validation, SSR-safe hydration, sign-out wipe
+      - persister.browser.spec.ts Chromium tests against real IndexedDB
+    - offline-query/
+      - index.ts offline-ready route loaders with cached list fallback for Note detail
+  - web-i18n/messages/offline-banner
+    - en.json English offline status messages
+    - vi.json Vietnamese offline status messages
+- apps/web
+  - public
+    - manifest.webmanifest installable Web App Manifest
+    - icons/ 192px, 512px and maskable PNG icons
+  - src
+    - client.tsx registers /sw.js and boots /offline-shell.html when offline
+    - router.tsx lazy-loads IndexedDB persistence and saves public runtime config
+    - offline
+      - sw-policy.ts static-assets-only allowlist and SW / offline shell generators
+      - pwa-vite-plugin.ts emits /sw.js and /offline-shell.html with hashed asset URLs
+      - boot-offline-shell.tsx restores config and IndexedDB before loading routes offline
+      - offline-banner.tsx SSR-safe offline status indicator
+      - register-sw.ts registers /sw.js in production builds
+      - runtime-config.ts persists non-secret PUBLIC_API_URL and authMode
+
+</FileTree>
+
+## Query cache persistence in IndexedDB
+
+`@c3/web-data-access/persister` connects TanStack Query to IndexedDB (`c3-query-cache`) using `dehydrate` and `hydrate`:
+
+<Steps>
+
+1. On an online page load, `router.tsx` lazy-loads `@c3/web-data-access/persister` outside the initial route entry chunk so route bundle budgets stay lean.
+2. Persisted snapshots are validated before hydrating into `QueryClient`. TanStack Query compares `dataUpdatedAt`, so older IndexedDB entries never overwrite fresher SSR data.
+3. Successful queries (and later paused mutations) persist on a short debounce and on `visibilitychange` / `pagehide`. Non-serializable error objects are stripped before writing so IndexedDB structured cloning never throws.
+4. When the Owner signs out or hits `401 Unauthorized`, `queryClient.clear()` empties the cache and the persister immediately deletes the IndexedDB record so private Notes never linger on a shared device.
+
+</Steps>
+
+## Static-assets-only service worker
+
+During `vite build`, `pwaAssets()` reads the client bundle manifest and emits two static files into `.output/public/`:
+
+- `/offline-shell.html` — a minimal static shell containing only the hashed stylesheet and entry script, with zero Owner data, zero inline scripts, and zero inline styles.
+- `/sw.js` — precaches the exact hashed `/assets/*` bundles, `/icons/*`, `/favicon.svg`, `/manifest.webmanifest`, and `/offline-shell.html`.
+
+`sw.js` strictly enforces `sw-policy.ts`:
+
+- **Navigations** use network-first so online visits always receive fresh SSR HTML and a fresh CSP nonce. SSR HTML is **never** written to Cache Storage. Only when the network is unreachable does the service worker fall back to `/offline-shell.html`.
+- **Static assets** on the allowlist use cache-first and reject any `application/json`, `application/problem+json`, or `text/event-stream` response as defense in depth.
+- **API requests, `/_serverFn`, and cross-origin requests** are never intercepted or cached.
+
+When the browser reloads `/notes` or `/notes/$noteId` while offline, `client.tsx` detects `data-offline-shell="true"`, restores the non-secret runtime config (`PUBLIC_API_URL` and `authMode`) so query keys match, awaits IndexedDB cache restoration, and loads the route straight from the cached queries. If the Owner opens a Note from the list that was not individually fetched yet, `loadNoteDetail` seeds it from the cached `listNotes` pages.
+
+## Installable web app manifest
+
+`apps/web/public/manifest.webmanifest` declares `display: "standalone"`, `start_url: "/notes"`, `theme_color: "#f59e0b"`, and raster `192x192`, `512x512`, and maskable `512x512` PNG icons. `apps/web/src/routes/__root.tsx` links the manifest, `apple-touch-icon`, and `theme-color` meta tag, while Nitro serves `/sw.js` with `Cache-Control: no-cache` and `SECURITY_HEADERS` on every static asset.
+
+<Aside title="Rules">
+  Enforced conventions for this slice live in [web offline and installability](/rules/web-offline/):
+  `service-worker-static-only`, `persist-cache-in-indexeddb`, and `installable-manifest`.
+</Aside>
+
+## Test it
+
+```bash
+bunx nx run web-data-access:test        # real Chromium IndexedDB persist, restore, SSR freshness, clear
+bunx nx run web:test                    # SW static-only policy, manifest & PNG validation, offline banner
+bunx nx run rules:check                 # verifies every web-offline rule enforcer exists
+bunx nx run docs:build                  # builds the docs site including this page and web-offline rules
+
+# Real API + PostgreSQL 16 + built app: manifest, SW cache inspection, offline reload & Note reading
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

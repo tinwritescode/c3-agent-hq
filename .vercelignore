@@ -1,5 +1,7 @@
-web
-go-engine
+apps/docs
+apps/go-engine
 dist
+apps/api/dist
+.nx
 .git
 *.spec.ts

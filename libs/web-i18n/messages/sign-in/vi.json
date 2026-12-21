@@ -1,0 +1,10 @@
+{
+  "sign_in_title": "Đăng nhập · C3",
+  "sign_in_description": "Vui lòng đăng nhập để duyệt và quản lý ghi chú riêng tư của bạn.",
+  "sign_in_heading": "Đăng nhập vào C3",
+  "sign_in_dev_description": "Đang chạy ở chế độ phát triển cục bộ. Vui lòng đăng nhập bằng mã phát triển để xem ghi chú của bạn.",
+  "sign_in_dev_owner_label": "Mã chủ sở hữu",
+  "sign_in_dev_submit": "Đăng nhập",
+  "sign_in_dev_signing_in": "Đang đăng nhập…",
+  "sign_in_dev_failed": "Không thể đăng nhập. Vui lòng thử lại."
+}

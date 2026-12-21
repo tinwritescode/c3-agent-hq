@@ -1,0 +1,3 @@
+[install]
+# Hoisted node_modules, as before the monorepo: Astro bundles native optional deps that the isolated linker hides.
+linker = "hoisted"

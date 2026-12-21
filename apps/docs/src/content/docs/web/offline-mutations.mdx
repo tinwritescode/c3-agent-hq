@@ -1,0 +1,83 @@
+---
+title: Create, Edit and Delete Notes Offline
+description: Paused mutation queue in IndexedDB, temporary ids for Unsynced Notes, pre-sync edit merging, in-place URL replacement, and Edit Conflict recovery on reconnect.
+sidebar:
+  order: 28
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+An Owner can keep creating, editing and deleting Notes while offline. Mutations pause in TanStack Query's IndexedDB-persisted `MutationCache`, replay strictly in FIFO order when the connection returns, and surface any `412` Edit Conflicts through the existing Edit Conflict dialog — with zero changes to the C3 Core API.
+
+## Where the code lives
+
+<FileTree>
+
+- libs
+  - web-data-access/src
+    - offline-mutations/
+      - temp-id.ts `temp-<uuid>` temporary ids for Unsynced Notes (ADR 0011)
+      - note-cache.ts shared single-page and infinite list cache helpers
+      - types.ts mutation keys, shared FIFO scope, and serializable variable shapes
+      - sync-store.ts per-QueryClient reactive store for synced ids, conflicts and pending updates
+      - sync-hooks.ts React `useSyncExternalStore` hooks without bundling mutation SDKs
+      - mutation-defaults.ts `setMutationDefaults`, pre-sync edit merging, and 404-safe deletes
+      - offline-mutations.browser.spec.ts real IndexedDB persistence, FIFO replay and merge tests
+    - offline-sync/
+      - index.ts lightweight entry for route loaders and badges without pulling mutation SDKs
+    - persister/
+      - persister.ts resumes hydrated paused mutations automatically when online
+  - web-feature-notes/src
+    - create-note/
+      - create-note-form.tsx queues paused creates offline and resets the form immediately
+      - use-create-note.ts binds to `CREATE_NOTE_MUTATION_KEY`
+    - note-list/
+      - note-list.tsx renders `Unsynced Note` and `Pending sync` badges
+    - note-detail/
+      - note-detail.tsx renders Unsynced Notes from local cache and replaces URL on sync
+      - note-editor.tsx merges pre-sync edits into pending creates and queues offline edits
+      - use-update-note.ts binds to `UPDATE_NOTE_MUTATION_KEY`
+      - use-delete-note.ts binds to `DELETE_NOTE_MUTATION_KEY`
+    - offline-sync/
+      - offline-sync-conflict-host.tsx lazy-loaded Edit Conflict host when away from a Note page
+      - offline-mutations.spec.tsx component tests for creates, merges, conflicts, 404s and Vietnamese
+- apps/web/src
+  - router.tsx syncs `onlineManager` with `navigator.onLine`
+  - offline/browser-sync.ts registers offline Note mutation defaults before IndexedDB hydration
+  - routes/notes/
+    - index.tsx mounts `OfflineSyncConflictHost` on `/notes/`
+    - $noteId.tsx allows `temp-<uuid>` routes and updates the URL in place via `replace: true`
+
+</FileTree>
+
+## How the offline queue works
+
+All three Note mutations (`CREATE_NOTE_MUTATION_KEY`, `UPDATE_NOTE_MUTATION_KEY`, `DELETE_NOTE_MUTATION_KEY`) are registered with `queryClient.setMutationDefaults(...)` under a single serialization scope (`OFFLINE_NOTE_MUTATION_SCOPE`):
+
+<Steps>
+
+1. **Pause offline:** When `onlineManager.isOnline()` is `false`, `onMutate` updates the query cache immediately and TanStack Query pauses the mutation (`isPaused: true`) in `MutationCache`. `attachQueryCachePersistence` dehydrates paused mutations alongside cached queries to IndexedDB so they survive offline reloads.
+2. **Merge before sync:** Editing an Unsynced Note calls `mergeEditIntoPendingCreate`, updating the paused create mutation's variables (preserving its original `Idempotency-Key` and queue position) and the cached Note instead of queuing a `PATCH` against a temporary id. Deleting an Unsynced Note before sync cancels and removes the pending create so no HTTP request is sent. Consecutive offline edits to a synced Note coalesce into one paused update keeping the original `baseVersion` and `If-Match`.
+3. **Resume in FIFO order:** When the browser reconnects (or loads online with persisted paused mutations), TanStack Query's shared mutation scope replays every queued create, update and delete strictly one by one. Creates reuse their stored `Idempotency-Key`; deletes catch `404 Not Found` and resolve cleanly as idempotent success.
+4. **In-place id swap:** When a queued create succeeds, `onSuccess` replaces `temp-<uuid>` with the API's real UUID in `listNotes`, seeds `getNote(realId)`, and records `tempId -> realId`. If the Owner is currently viewing `/notes/temp-<uuid>`, `NoteDetail` migrates any active Draft and navigates with `replace: true` to `/notes/<real-uuid>` without moving them off the page.
+5. **Conflict resolution on reconnect:** Queued offline edits always send `If-Match: "<baseVersion>"` from the Note Version they started from. If another device saved a newer Version while offline (`412` or `409`), the failure pushes an `OfflineNoteResolution` into `sync-store`, opening the existing `EditConflictDialog` (either inline in `NoteDetail` or via `OfflineSyncConflictHost` if the Owner is on `/notes`) so they can load the newest Version beside their Draft or explicitly confirm an Overwrite.
+
+</Steps>
+
+<Aside title="Rules">
+  Enforced conventions for this slice live in [web offline and installability](/rules/web-offline/):
+  `offline-mutations-in-order`, `unsynced-note-temp-id`, and `offline-edit-conflict-resolution`.
+</Aside>
+
+## Test it
+
+```bash
+bunx nx run web-data-access:test        # real IndexedDB pause/resume FIFO order, Idempotency-Key & merge
+bunx nx run web-feature-notes:test      # Unsynced Note labels, pre-sync merge, 412 conflicts, 404 delete & vi
+bunx nx run web:test                    # /notes/temp-<uuid> route loading and in-place URL replacement
+bunx nx run rules:check                 # verifies every web-offline rule enforcer exists
+bunx nx run docs:build                  # builds the docs site including this page
+
+# Real NestJS API + PostgreSQL 16 + built app: Playwright network toggling for every offline case
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

@@ -1,0 +1,137 @@
+---
+title: English and Vietnamese
+description: How the address decides the language, where the texts live, and how to add one.
+sidebar:
+  order: 2
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+The web app speaks English and Vietnamese. The address alone decides which: no cookie, no browser setting. A shared link therefore opens in the language it was shared in.
+
+| Address     | Shows                                                    |
+| ----------- | -------------------------------------------------------- |
+| `/notes`    | English                                                  |
+| `/vi/notes` | Vietnamese                                               |
+| `/en/notes` | Redirects to `/notes`                                    |
+| `/fr/notes` | Redirects to `/notes`, because there is no French so far |
+
+## Add a text
+
+<Steps>
+
+1. Create a folder named after the component, with both languages. The keys start with that name.
+
+   ```json
+   // libs/web-i18n/messages/note-editor/en.json
+   { "note_editor_saved_at": "Saved at {time}" }
+   ```
+
+   ```json
+   // libs/web-i18n/messages/note-editor/vi.json
+   { "note_editor_saved_at": "Đã lưu lúc {time}" }
+   ```
+
+2. Compile it. `web:dev` does this by itself for a file it already knows; restart it after adding a folder.
+
+   ```bash
+   bunx nx run web-i18n:generate:messages
+   ```
+
+3. Show it. The function is typed: a wrong key or a missing value does not compile.
+
+   ```tsx
+   import { m } from '@c3/web-i18n';
+
+   <p>{m.note_editor_saved_at({ time })}</p>;
+   ```
+
+</Steps>
+
+Nothing lists the folders, so two people who add texts for two components never edit the same file.
+
+A text that depends on a number has variants. Vietnamese needs only one:
+
+```json
+{
+  "note_list_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} Note",
+        "countPlural=other": "{count} Notes"
+      }
+    }
+  ]
+}
+```
+
+```json
+{ "note_list_count": "{count} ghi chú" }
+```
+
+Dates and numbers go through `Intl` with `getLocale()`, inside the component.
+
+## Link to a page
+
+Routes know nothing about languages. Write `<Link to="/notes">` and `redirect({ to: '/notes' })`, and the router keeps the reader's language.
+
+The language switcher is the exception. It links to the same page in each language with `localizeHref(path, { locale })` and loads a new document, because the language belongs to the whole page.
+
+## What happens on a request
+
+<FileTree>
+
+- apps/web/src
+  - app-router.tsx gives the router `localeRewrite`
+  - start.ts registers the middleware
+  - i18n/
+    - locale-middleware.ts sets the locale for one request
+    - language-switcher.tsx
+- libs/web-i18n
+  - messages/ the texts, one folder per component
+  - src/locale-rewrite.ts address to route, and back
+  - src/generated/ compiled by Paraglide JS, not committed
+
+</FileTree>
+
+<Steps>
+
+1. The browser asks for `/vi/notes`.
+2. The middleware reads `vi` from the address and keeps it for this request only. Two requests at once each have their own.
+3. The router takes the prefix off and matches the route `/notes`. If its own form of the address differs from the one asked for, as with `/fr/notes`, it redirects.
+4. The server renders the page in Vietnamese, with `<html lang="vi">`.
+5. The browser reads the same address and hydrates with the same texts.
+
+</Steps>
+
+Each text is a function in a module of its own, so the browser downloads only the texts of the pages it opens, in both languages.
+
+## What the checks catch
+
+| Mistake                                             | Caught by                                  |
+| --------------------------------------------------- | ------------------------------------------ |
+| A text written in a component                       | Lint, `c3/no-hardcoded-strings`            |
+| A text read when a module loads, or picked by value | Lint, `c3/locale-at-render`                |
+| A plain `<a href="/notes">` that drops the language | Lint, `c3/no-unlocalized-link`             |
+| A translation that is missing or uses other values  | `bunx nx run web-i18n:test`                |
+| Another Vietnamese word for a term of the glossary  | `bunx nx run web-i18n:test`                |
+| Server and browser that disagree on a text          | `apps/web-e2e/src/i18n`, in a real browser |
+
+<Aside title="Rules">
+  The conventions behind this page, with what enforces each one: [web languages](/rules/web-i18n/).
+</Aside>
+
+## Test in Vietnamese
+
+A component test shows English unless it asks for Vietnamese:
+
+```tsx
+await renderApp('/vi/notes'); // a whole route, in apps/web
+
+setTestLocale('vi'); // a component of a library, from @c3/web-i18n/testing
+await renderWithApi(<NoteList />);
+```
+
+An E2E test opens the address: `await page.goto('/vi/notes')`.

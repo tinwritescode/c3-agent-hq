@@ -1,0 +1,17 @@
+{
+  "route_error_unexpected_title": "Something went wrong",
+  "route_error_unexpected_description": "This page could not be shown. Trying again may help.",
+  "route_error_server_title": "Something went wrong on our side",
+  "route_error_server_description": "The server could not answer. Try again in a moment.",
+  "route_error_network_title": "We could not reach the server",
+  "route_error_network_description": "Check your connection, or try again in a moment.",
+  "route_error_rate_limited_title": "Too many requests",
+  "route_error_rate_limited_description": "You hit the request limit. Trying again in {seconds}s…",
+  "route_error_rate_limited_retrying": "You hit the request limit. Trying again now…",
+  "route_error_retry_in": "Try again in {seconds}s",
+  "route_error_unauthorized_title": "Session expired",
+  "route_error_unauthorized_description": "Please sign in again to continue.",
+  "route_error_sign_in": "Sign in",
+  "route_error_retry": "Try again",
+  "route_error_retrying": "Trying again…"
+}

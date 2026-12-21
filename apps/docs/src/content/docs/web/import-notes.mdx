@@ -1,0 +1,86 @@
+---
+title: Import Notes in the Background
+description: How an Owner starts a Note Import Job, watches its status poll until completion or failure, resumes it across visits, and sees the new Notes.
+sidebar:
+  order: 5
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+An Owner can import up to 5,000 Notes at once from CSV (including a C3 Note Export) or JSON without holding a request open. The API accepts the batch immediately with HTTP `202 Accepted`, the Go engine worker bulk-copies the rows into PostgreSQL in the background, and the web app tracks the Note Import Job until it completes or fails.
+
+## How a Note Import Job runs
+
+<Steps>
+
+1. The Owner opens `/notes/import` (or `/vi/notes/import`) and chooses a `.csv` or `.json` file, or pastes Notes directly.
+2. The browser parses the batch and validates it against the generated `zCreateNoteImportDto` schema from `@c3/api-contract/zod`, enforcing the same 120-character title and 5,000-character body Unicode code point limits as the API.
+3. On submit, the browser calls `POST /api/v1/notes/imports` with a per-batch `Idempotency-Key`. The API writes a `pending` row to `note_import_jobs`, nudges the Go engine (`POST /internal/imports/wake`), and replies `202 Accepted` with the job id.
+4. The feature seeds the query cache with the returned job, saves the job id in `localStorage` (and updates `?job=<id>`), and begins polling `GET /api/v1/notes/imports/{id}` every second.
+5. The Go engine worker claims the job with `FOR UPDATE SKIP LOCKED`, transitions it to `processing`, copies the Notes atomically with `pgx.CopyFrom`, and marks the job `completed` (or `failed` with an `error_message`).
+6. Once the status becomes `completed` or `failed`, polling stops (`refetchInterval` and `refetchOnWindowFocus` both return `false`). On `completed`, the feature invalidates `listNotesQueryKey` so the Note list shows the new Notes without reloading.
+
+</Steps>
+
+## Resuming across visits
+
+Leaving `/notes/import` for `/notes` and coming back—or reloading the tab—resumes tracking the same Note Import Job:
+
+- The active job id is stored in `localStorage` and read through `useSyncExternalStore` with a `null` server snapshot so server rendering and client hydration always agree.
+- Opening a bookmarked `/notes/import?job=<uuid>` URL tracks that job directly; an invalid `job` parameter falls back to `undefined`.
+- Clearing the job card removes the stored id and resets the search parameter.
+
+## Errors vs failed jobs
+
+Two different failures can happen, and the UI keeps them distinct:
+
+| Failure                            | Source                                   | What the Owner sees                                                         |
+| ---------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------- |
+| Job moved to `status: "failed"`    | Domain outcome stored on the job record  | Status `Failed` and the job's `error_message` from the API; polling stops   |
+| HTTP `422` / `429` / `404` / `5xx` | `apiFailure(error)` on submit or polling | Translated message per `ApiFailure['kind']`, with request id on 5xx/network |
+
+Progress is rendered with a native `<progress>` element rather than inline styles, keeping the strict Content Security Policy intact.
+
+## Where the code lives
+
+<FileTree>
+
+- apps
+  - web/src
+    - routes/notes/import.tsx route wiring, search validation and links
+    - notes/import-route.spec.tsx route navigation and locale tests
+  - web-e2e/src
+    - stack/go-engine.ts boots the compiled Go engine worker on a free port
+    - notes/import-notes.spec.ts end-to-end tests against API, Postgres and Go engine
+  - go-engine/cmd/engine/main.go binds a free port and runs the outbox worker
+- libs
+  - web-feature-import/src/note-import/
+    - parse-import-input.ts CSV and JSON parser validated with `@c3/api-contract/zod`
+    - import-polling.ts terminal status check and polling cutoff
+    - job-storage.ts SSR-safe `localStorage` store for the active job id
+    - note-import.tsx form, status card, polling and Note list invalidation
+    - note-import.spec.tsx Chromium component tests with MSW
+  - web-i18n/messages/
+    - import-page/ route texts in English and Vietnamese
+    - note-import/ feature texts in English and Vietnamese
+
+</FileTree>
+
+<Aside title="Rules">
+  Polling cutoff and job resumption are enforced by [web data
+  rules](/rules/web-data/#stop-polling-terminal-jobs) and
+  [resume-background-job](/rules/web-data/#resume-background-job).
+</Aside>
+
+## Test it
+
+```bash
+# Component tests in Chromium with MSW (polling lifecycle, failure reasons, cache invalidation)
+bunx nx run web-feature-import:test
+
+# Route tests in Chromium
+bunx nx run web:test
+
+# Full-stack E2E against the built web app, NestJS API, Go engine worker and Postgres 16
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

@@ -1,0 +1,11 @@
+# Used by `docker build -f apps/docs/Dockerfile .` (context is the repo root)
+**/node_modules
+**/dist
+**/.astro
+.git
+.github
+.nx
+.env
+apps/api
+!apps/api/package.json
+apps/go-engine

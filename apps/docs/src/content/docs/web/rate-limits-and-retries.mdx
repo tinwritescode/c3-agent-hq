@@ -1,0 +1,94 @@
+---
+title: Rate Limits and Temporary Failures
+description: How the web app handles 429 Retry-After countdowns, retries transient 5xx and network errors with backoff, and ends persistent failures on the error page with a request id.
+sidebar:
+  order: 6
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+Requests to the API can fail briefly because of rate limits, server restarts or a dropped connection. The web app retries transient failures automatically in the browser, shows a live countdown when the API sends `429 Too Many Requests`, and falls back to the error page with a request id when a failure persists.
+
+## Retry policy
+
+`createQueryClient` in `libs/web-data-access` is the single place that defines the retry policy for every query.
+
+| Failure                       | `ApiFailure['kind']`                      | Browser retries | Delay between retries                 | What the Owner sees                                              |
+| ----------------------------- | ----------------------------------------- | --------------- | ------------------------------------- | ---------------------------------------------------------------- |
+| `429 Too Many Requests`       | `rate-limited`                            | Up to 3         | `Retry-After` (seconds or HTTP-date)  | Live countdown banner (or error page countdown) and auto-retry   |
+| `408`, `5xx`                  | `server`                                  | Up to 3         | Exponential backoff: `1s`, `2s`, `4s` | Silent recovery if brief; error page with request id if repeated |
+| Offline / no response         | `network`                                 | Up to 3         | Exponential backoff: `1s`, `2s`, `4s` | Silent recovery if brief; error page with request id if repeated |
+| Any other `4xx` (`400`–`428`) | `unauthorized`, `not-found`, `invalid`, … | Never (`0`)     | None                                  | Immediate error feedback without wasting quota                   |
+| Any failure during SSR        | any                                       | Never (`0`)     | None                                  | Serialized `ApiError` rendered by `RouteError` in the browser    |
+
+Exponential backoff doubles on each attempt (`1000 * 2 ** failureCount`) and caps at 30 seconds. Server rendering never retries so an unreachable or rate-limited API never stalls the initial HTML response; instead, `apiErrorAdapter` carries the `ApiError` to the browser where `RouteError` handles recovery.
+
+## How `429 Retry-After` works
+
+<Steps>
+
+1. `createApiClient` turns every `429` into `ApiError({ kind: 'rate-limited', retryAfterMs, requestId })`. `retryAfterMs` parses both delta-seconds (`Retry-After: 5`) and HTTP-dates, clamping past dates to `0` and falling back to `1000` ms when the header is missing or malformed.
+2. While a browser query is waiting to retry, `trackRateLimits` watches the `QueryClient`'s cache (`action.type === 'failed'`) and publishes the active wait deadline via `useRateLimit`.
+3. `RateLimitBanner`, mounted in the root layout (`apps/web/src/routes/__root.tsx`), renders a live `<output>` countdown (`useCountdownSeconds`) in English or Vietnamese and disappears as soon as the retry succeeds or settles.
+4. If the `429` happens during SSR or persists past 3 browser retries, `RouteError` renders the rate-limited error page with the `Retry-After` countdown, disables the retry button until the wait elapses, shows the `requestId`, and calls `router.invalidate()` automatically when the countdown hits zero.
+
+</Steps>
+
+## Brief vs persistent `5xx` and offline failures
+
+- **Brief failures (1 to 3 attempts):** TanStack Query retries automatically with exponential backoff (`1s`, `2s`, `4s`). When a retry succeeds, the route renders normally without showing an error page.
+- **Persistent failures (4 attempts):** After the third retry fails, the query rejects with its `ApiError` and `RouteError` renders the translated failure message (`Something went wrong on our side` for `5xx`, `We could not reach the server` for offline/network errors), displays the `X-Request-Id` so support can find the request in API logs, hides the API's raw `detail`, and offers a **Try again** button.
+- Every outgoing request carries a client-generated `X-Request-Id` UUID, so even a request that never reached the API has an id on the error page.
+
+## Where the code lives
+
+<FileTree>
+
+- libs/web-data-access/src
+  - errors/
+    - retry-after.ts parses `Retry-After` (seconds and HTTP-date)
+    - api-failure.ts maps HTTP statuses and network errors to `ApiFailure`
+    - api-error.browser.spec.ts MSW tests for status mapping and `Retry-After`
+  - query-client/
+    - retry-policy.ts `shouldRetry` (SSR off, transient-only, max 3) and `retryDelay`
+    - rate-limit.ts `trackRateLimits`, `useRateLimit`, `useCountdownSeconds`
+    - create-query-client.ts central query defaults
+    - retry-policy.spec.ts Node tests for SSR no-retry and backoff math
+    - create-query-client.spec.tsx Chromium MSW tests for 4xx, 408, 429, 5xx and offline
+- apps/web/src
+  - errors/
+    - rate-limit-banner.tsx lazy wrapper mounted in the root layout while a 429 retry waits
+    - rate-limit-notice.tsx live `<output>` countdown banner for in-flight 429 retries
+    - rate-limit-banner.spec.tsx Chromium MSW tests for countdown, navigation and Vietnamese
+    - route-error.tsx error page with request id and automatic 429 countdown retry
+    - route-error.spec.tsx Chromium MSW tests for 429, transient/persistent 5xx and offline
+  - app-router.tsx loads `RouteError` on demand to keep first-visit bundles lean
+  - routes/\_\_root.tsx mounts `RateLimitBanner` in the root layout
+- libs/web-i18n/messages
+  - rate-limit-banner/ EN and VI countdown texts
+  - route-error/ EN and VI error and 429 countdown texts
+
+</FileTree>
+
+<Aside title="Rules">
+  These conventions are enforced automatically by
+  [retry-transient-only](/rules/web-data/#retry-transient-only),
+  [respect-retry-after](/rules/web-data/#respect-retry-after), and
+  [request-id-on-failure](/rules/web-data/#request-id-on-failure).
+</Aside>
+
+## Test it
+
+```bash
+# Retry policy unit tests (Node) and QueryClient MSW tests (Chromium)
+bunx nx run web-data-access:test
+
+# Rate-limit banner and RouteError MSW tests (Chromium)
+bunx nx run web:test
+
+# Verify rules and enforcers
+bunx nx run rules:check
+
+# Full-stack E2E against the built web app, NestJS API and Postgres 16
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

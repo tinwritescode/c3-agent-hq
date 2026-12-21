@@ -1,0 +1,47 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "rules",
+  "projectType": "library",
+  "sourceRoot": "tools/rules/src",
+  "tags": ["scope:shared", "type:util"],
+  "targets": {
+    "check": {
+      "command": "bun src/cli.ts ../..",
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "typecheck": {
+      "command": "tsc --noEmit",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "typecheck:tsgo": {
+      "command": "tsgo --noEmit",
+      "options": {
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "command": "bun test",
+      "options": {
+        "cwd": "{projectRoot}"
+      },
+      "inputs": [
+        "default",
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/{apps,libs,tools}/*/{package,project}.json",
+        "{workspaceRoot}/{AGENTS,CLAUDE}.md",
+        "{workspaceRoot}/.agents/skills/**/*",
+        "{workspaceRoot}/.claude/skills",
+        "{workspaceRoot}/apps/*/{AGENTS,CLAUDE}.md",
+        "{workspaceRoot}/apps/*/Dockerfile",
+        "{workspaceRoot}/docker-compose.yml",
+        "{workspaceRoot}/.env.example"
+      ]
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "name": "@c3/web-util",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dev token signing, and the Vite and Vitest setup shared by the web projects.",
+  "type": "module",
+  "exports": {
+    "./a11y": "./src/a11y.ts",
+    "./bundle-budget": "./src/bundle-budget.ts",
+    "./bundle-report": "./src/bundle-report.ts",
+    "./dev-token": "./src/dev-token.ts",
+    "./vite": "./src/vite.ts",
+    "./tsconfig.web.json": "./tsconfig.web.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
+    "lint:eslint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^8.1.9",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/browser-playwright": "^5.1.2",
+    "axe-core": "^4.14.1",
+    "babel-plugin-react-compiler": "1.0.0",
+    "browserslist": "^4.29.6",
+    "msw": "^3.0.13",
+    "playwright": "1.66.1",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "nx": {
+    "name": "web-util",
+    "tags": [
+      "scope:web",
+      "type:util"
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "note_export_button": "Export CSV",
+  "note_export_exporting_button": "Exporting…",
+  "note_export_cancel": "Cancel",
+  "note_export_region_label": "Note Export",
+  "note_export_progress_label": "Note Export progress",
+  "note_export_connecting": "Starting Note Export…",
+  "note_export_progress": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Exporting {count} Note ({size})…",
+        "countPlural=other": "Exporting {count} Notes ({size})…"
+      }
+    }
+  ],
+  "note_export_progress_known_total": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Exporting {count} Note ({received} of {total})…",
+        "countPlural=other": "Exporting {count} Notes ({received} of {total})…"
+      }
+    }
+  ],
+  "note_export_completed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Note Export downloaded ({count} Note, {size}).",
+        "countPlural=other": "Note Export downloaded ({count} Notes, {size})."
+      }
+    }
+  ],
+  "note_export_cancelled": "Note Export cancelled.",
+  "note_export_rate_limited": [
+    {
+      "declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+      "selectors": ["secondsPlural"],
+      "match": {
+        "secondsPlural=one": "Too many export requests. Try again in {seconds} second.",
+        "secondsPlural=other": "Too many export requests. Try again in {seconds} seconds."
+      }
+    }
+  ],
+  "note_export_rate_limit_ready": "You can start a Note Export again now.",
+  "note_export_error_unauthorized": "Sign in again to download a Note Export.",
+  "note_export_error_server": "Something went wrong on our side while streaming the Note Export. Please try again.",
+  "note_export_error_network": "We could not reach the server. Check your connection and try again.",
+  "note_export_error_unexpected": "Something went wrong with the Note Export. Please try again.",
+  "note_export_error_request_id": "Request ID: {requestId}"
+}

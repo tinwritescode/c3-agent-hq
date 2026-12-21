@@ -1,0 +1,9 @@
+{
+  "delete_note_dialog_title": "Delete this Note?",
+  "delete_note_dialog_description": "Deleting \"{title}\" removes this Note permanently and cannot be undone.",
+  "delete_note_dialog_cancel": "Cancel",
+  "delete_note_dialog_confirm": "Delete Note",
+  "delete_note_dialog_deleting": "Deleting...",
+  "delete_note_dialog_error_title": "Could not delete this Note",
+  "delete_note_dialog_request_id": "Request id: {requestId}"
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@c3/web-feature-import",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Background Note Import Jobs: submit CSV or JSON batches, poll status, resume across visits.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
+    "lint:eslint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c3/api-contract": "workspace:*",
+    "@c3/web-data-access": "workspace:*",
+    "@c3/web-i18n": "workspace:*",
+    "@c3/web-ui": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@c3/web-util": "workspace:*",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react-dom": "^19.3.1",
+    "vitest": "^5.1.2",
+    "vitest-browser-react": "^2.3.0"
+  },
+  "nx": {
+    "name": "web-feature-import",
+    "tags": [
+      "scope:web",
+      "type:feature"
+    ]
+  }
+}

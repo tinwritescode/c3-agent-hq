@@ -1,0 +1,92 @@
+---
+title: Live Note Events (SSE)
+description: How the API streams Owner-scoped Note Events over Server-Sent Events as a C3 TS Extension and how the web app updates its cache live, ignores stale Note Versions, and catches up after reconnects.
+sidebar:
+  order: 7
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+When an Owner creates, edits or deletes a Note on one device, their other signed-in devices reflect the change live without reloading. Live updates flow one way from server to browser over **Server-Sent Events** (ADR 0009), exposed as a **C3 TS Extension** (ADR 0007) so the C3 Core API stays identical to Go C3.
+
+## Where the code lives
+
+<FileTree>
+
+- apps/api/src
+  - modules/note/
+    - domain/
+      - note-event.ts discriminated `NoteEvent` union (`note.created`, `note.updated`, `note.deleted`)
+      - note-event.bus.ts Owner-scoped in-memory pub/sub port with clean shutdown
+      - note.service.ts publishes Note Events after committed creates, updates and deletes
+    - presentation/
+      - note.dto.ts `NoteEventDto` Zod schema exported to OpenAPI 3.1
+      - note.controller.ts `GET /api/v1/notes/events` (`@TsExtension()`) SSE handler
+    - note.module.ts wires `NOTE_EVENT_BUS_TOKEN` and closes active streams on shutdown
+  - platform/httpserver/
+    - request-context.ts `disableRequestWriteTimeout` so long-lived SSE streams outlive `WRITE_TIMEOUT`
+- libs/web-data-access/src/note-events/
+  - note-events-stream.ts authenticated SSE client using `@c3/api-contract` with backoff, offline pause and reconnect hook
+  - apply-note-event.ts version-checked query cache updater
+  - note-events-provider.tsx mounts one stream per signed-in tab and exposes `useNoteEventListener`
+- apps/web/src/routes/notes/
+  - route.tsx wraps private `/notes/*` routes in `NoteEventsProvider`
+- libs/web-feature-notes/src/note-detail/
+  - note-detail.tsx updates live on edits and shows a deleted-remotely notice without disturbing active Draft editors
+
+</FileTree>
+
+## Event contract
+
+`GET /api/v1/notes/events` requires `Authorization: Bearer <token>` and streams `text/event-stream` frames scoped strictly to `parseOwnerId(principal.user_id)`.
+
+| Event kind           | Payload                                                  | How the web cache applies it                                                                                                                                                |
+| -------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `note.created`       | `{ type: "note.created", note }`                         | Prepends the Note to cached lists unless that Note id is already cached at the same or newer Note Version (or replaces a matching optimistic/unsynced placeholder in place) |
+| `note.updated`       | `{ type: "note.updated", note }`                         | Updates cached lists and detail only when `event.note.version` is strictly greater than the cached Note Version                                                             |
+| `note.deleted`       | `{ type: "note.deleted", note_id }`                      | Removes the Note from cached lists; evicts unobserved detail caches and notifies active read views                                                                          |
+| `attachment.added`   | `{ type: "attachment.added", attachment }`               | Appends the ready Attachment to an already-cached Attachment list without altering Note Version                                                                             |
+| `attachment.removed` | `{ type: "attachment.removed", note_id, attachment_id }` | Removes the Attachment from a cached Attachment list and closes any open preview link                                                                                       |
+| `import.finished`    | `{ type: "import.finished", job }`                       | Updates tracked Note Import Job queries and invalidates cached Note lists when `job.status === "completed"`                                                                 |
+
+See [Live Attachment and Import Note Events](/web/live-attachment-and-import-events/) for the PostgreSQL `LISTEN`/`NOTIFY` bridge and Attachment event guarantees.
+
+<Aside type="note" title="Why no replay store">
+  The API emits no `id:` sequence numbers and ignores `Last-Event-ID`. Keeping no server-side replay
+  store avoids retention, ordering and per-Owner backlog state. Instead, the web app catches up by
+  invalidating cached queries as soon as the SSE stream reconnects.
+</Aside>
+
+## Reconnect and catch-up lifecycle
+
+<Steps>
+
+1. When an Owner opens any route under `/notes`, `NoteEventsProvider` calls the generated `streamNoteEvents` SDK function with the tab's Bearer token.
+2. On the initial `200 text/event-stream` response, the server flushes `: connected` immediately and sends `: keep-alive` comments every 25 seconds. Existing SSR-hydrated queries are kept as-is without refetching.
+3. While connected, incoming Note Events are validated against `zNoteEventDto` from `@c3/api-contract/zod` and applied directly to TanStack Query's cache. Any `note.updated` whose `note.version` is already in the cache is ignored.
+4. If the network drops or the browser goes offline, the active reader is aborted cleanly. When connectivity returns, the stream reconnects with exponential backoff (stopping immediately on `401`/`403` and honoring `Retry-After` on `429`).
+5. On every reconnection after a drop, `NoteEventsProvider` calls `queryClient.invalidateQueries()` so active views refetch authoritative state and catch up on every change missed while disconnected.
+
+</Steps>
+
+## Keeping Drafts safe during live updates
+
+When Device A is actively editing a Note in `NoteEditor`, live `note.updated` events advance the cached Note without resetting the editor's form inputs or its `baseVersion` (`If-Match` ETag), and live `note.deleted` events never evict the mounted detail query out from under an open Draft. Saving still goes through the standard **Edit Conflict** (`412`) or **deleted-elsewhere** (`404`) Draft recovery flow. When Device A is only reading the Note, edits appear live immediately and remote deletions display a notice in English or Vietnamese.
+
+<Aside title="Rules">
+  The conventions behind this slice, with what enforces each one: [API over HTTP](/rules/api-http/)
+  (`surface-tag`, `owner-scoped-note-events`, `no-event-replay-store`) and [web data and
+  errors](/rules/web-data/) (`ignore-stale-note-events`, `invalidate-after-sse-reconnect`,
+  `abort-cancelled-streams`).
+</Aside>
+
+## Test it
+
+```bash
+bunx nx run api:test                  # Owner isolation HTTP test, no replay on Last-Event-ID, WRITE_TIMEOUT immunity
+bunx nx run web-data-access:test      # stale Note Version ignore, live SSE cache updates, reconnect invalidation
+bunx nx run web-feature-notes:test    # NoteDetail view & Draft preservation
+
+# Two browser contexts signed in as the same Owner (plus another Owner for isolation) against real Postgres 16
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

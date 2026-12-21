@@ -1,0 +1,88 @@
+---
+title: Attach Files to a Note
+description: How an Owner attaches images, PDFs and text files via presigned uploads with live progress, saves a new Note first, and opens private 5-minute links.
+sidebar:
+  order: 9
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+An Owner can attach PNG, JPEG, WebP, GIF, PDF or plain-text files (up to 10 MB each, up to 10 per Note) to any saved Note—or pick files while composing a new Note so the Note is saved first. File bytes go straight from the browser to S3-compatible object storage (MinIO locally, S3 or R2 in production) via presigned URLs (ADR 0008), and adding an Attachment never changes the Note Version (ADR 0010).
+
+## How presign-then-confirm works
+
+<Steps>
+
+1. **Validate & presign (`POST /api/v1/notes/{noteId}/attachments/presign`)**: The browser validates size, MIME type and per-Note count, then sends metadata (`filename`, `content_type`, `size_bytes`) with an `Idempotency-Key`. The API verifies ownership and limits, writes a `pending` row to `attachments`, and returns a 5-minute SigV4 presigned `PUT` URL.
+2. **Direct browser upload**: The browser streams the `File` straight to object storage with `XMLHttpRequest` `PUT` and displays live progress in a native `<progress>` element (keeping the strict Content Security Policy free of inline styles).
+3. **Verify & confirm (`POST /api/v1/notes/{noteId}/attachments/{attachmentId}/confirm`)**: The API calls `headObject` on the real object in storage, re-checks size, MIME type and the 10-per-Note cap under a transaction-scoped PostgreSQL advisory lock, and marks the Attachment `ready` without touching `notes.version`.
+4. **Private expiring view (`GET /api/v1/notes/{noteId}/attachments/{attachmentId}/download-url`)**: Clicking **View** requests a fresh 5-minute presigned `GET` URL (`Cache-Control: no-store`). Images preview inline and every file gets a direct link; unauthenticated access to the bucket returns `403 Forbidden`.
+
+</Steps>
+
+## Attaching to a new Note
+
+On `/notes`, the route composes `CreateNoteForm` (`@c3/web-feature-notes`) with `NewNoteAttachmentPicker` (`@c3/web-feature-attachments`) without either feature library importing the other:
+
+- Selecting valid file(s) in the new-Note form validates and saves the Note first (`POST /api/v1/notes`), then runs the presign → `PUT` → confirm pipeline against the newly created Note id and navigates to `/notes/{noteId}` once ready.
+- If the Note title is missing or invalid, the form shows its normal field validation error and nothing is uploaded.
+
+## Storage origin & Content Security Policy
+
+Because the browser talks directly to object storage for uploads (`PUT`) and inline image previews (`<img>`), the web app reads `PUBLIC_STORAGE_URL` from `apps/web/src/env/schema.ts` and registers its origin once in `apps/web/src/security/csp-sources.ts` (`connect-src` and `img-src`). When `PUBLIC_STORAGE_URL` is unset, no external storage origin is opened.
+
+Inside `docker-compose.yml`, the API uses `S3_ENDPOINT=http://minio:9000` for server-side `HeadObject` calls and `S3_PUBLIC_ENDPOINT=http://localhost:${MINIO_PORT:-9000}` when signing browser presigned URLs so the SigV4 `Host` signature matches what the browser sends.
+
+## Where the code lives
+
+<FileTree>
+
+- apps
+  - api
+    - prisma/migrations/00007_add_attachments/migration.sql forward-only `attachments` table
+    - src/modules/attachment/
+      - domain/ `ObjectStoragePort`, `MemoryObjectStorage`, `AttachmentRepository`, `AttachmentService`
+      - infrastructure/ `PrismaAttachmentRepository` and `S3ObjectStorage` (MinIO / S3)
+      - presentation/ `AttachmentController` (`@TsExtension()`) and `nestjs-zod` DTOs
+  - web/src
+    - env/schema.ts `PUBLIC_STORAGE_URL`
+    - security/csp-sources.ts `storageSources` (`connect-src`, `img-src`)
+    - routes/notes/index.tsx composes `CreateNoteForm` and `NewNoteAttachmentPicker`
+    - routes/notes/$noteId.tsx preloads and composes `NoteDetail` and `NoteAttachments`
+  - web-e2e/src
+    - stack/storage.ts provisions a private MinIO bucket for E2E runs
+    - notes/attachments.spec.ts E2E for upload, new-Note save-first, limits and private viewing
+- libs
+  - web-feature-attachments/src/note-attachments/
+    - attachment-validation.ts 10 MB, 10-per-Note and MIME validation via `@c3/api-contract/zod`
+    - upload-attachment.ts presign → XHR `PUT` progress → confirm
+    - note-attachments.tsx attachment list, uploader, inline image preview and expiring links
+    - new-note-attachment-picker.tsx save-Note-first attachment picker
+  - web-i18n/messages/
+    - note-attachments/ English and Vietnamese texts
+    - new-note-attachments/ English and Vietnamese texts
+
+</FileTree>
+
+<Aside title="Rules">
+  Attachment invariants are enforced by [API attachment rules](/rules/api-attachments/) and [web
+  security rules](/rules/web-security/#csp-sources-in-one-place).
+</Aside>
+
+## Test it
+
+```bash
+# Fast API unit + HTTP tests with MemoryObjectStorage
+bunx nx run api:test
+
+# Real PostgreSQL 16 + real MinIO integration tests
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 \
+TEST_S3_ENDPOINT=http://localhost:9000 \
+bunx nx run api:test
+
+# Chromium component tests with MSW
+bunx nx run web-feature-attachments:test
+
+# Full-stack E2E against real API, Postgres 16 and MinIO
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

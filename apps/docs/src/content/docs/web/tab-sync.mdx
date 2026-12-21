@@ -1,0 +1,77 @@
+---
+title: Keep Tabs in Sync
+description: Cross-tab auth state propagation and TanStack Query cache synchronization over BroadcastChannel.
+sidebar:
+  order: 29
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+Opening C3 in several browser tabs keeps authentication and Note data aligned automatically: signing in or out in one tab updates every open tab, and Note changes made in one tab appear in the others without reloading.
+
+## Where the code lives
+
+<FileTree>
+
+- libs
+  - web-data-access/src/tab-sync
+    - broadcast-channel.ts SSR-safe BroadcastChannel wrapper with structured-clone error guard
+    - query-cache-sync.ts QueryClient cross-tab sync (Zod validation, echo-loop guard, freshness check)
+    - query-cache-sync.browser.spec.ts Chromium tests across paired QueryClients
+    - index.ts package export `@c3/web-data-access/tab-sync`
+- apps/web/src
+  - router.tsx attaches auth and query cache tab sync in the browser
+  - app-router.tsx provides `authSync` on `RouterContext`
+  - auth
+    - auth-tab-sync.ts credential-free `signed-in` / `signed-out` cross-tab sync
+    - auth-tab-sync.spec.tsx Chromium multi-tab component & routing tests
+    - auth-controls.tsx broadcasts sign-out and wipes cached Notes
+    - sign-in-page.tsx broadcasts sign-in after establishing a session
+    - route-guard.ts broadcasts sign-out on `401 Unauthorized`
+    - clerk/auth-sync-bridge.tsx lazy-loaded Clerk `useAuth()` transition bridge
+  - offline
+    - browser-sync.ts single lazy browser chunk attaching IndexedDB persistence and tab sync
+  - errors
+    - route-error.tsx notifies other tabs on `UnauthorizedFallback`
+- apps/web-e2e/src/tab-sync
+  - tab-sync.spec.ts two-tab Playwright E2E tests against the real API and PostgreSQL 16
+
+</FileTree>
+
+## Auth state propagation across tabs
+
+`apps/web/src/auth/auth-tab-sync.ts` coordinates session changes over the same-origin `c3-auth-sync` `BroadcastChannel`:
+
+<Steps>
+
+1. **Zero credentials on the wire:** Messages contain only `{ type: 'signed-in' | 'signed-out', senderId }`. Session cookies (dev-token or Clerk) are already shared across same-origin tabs by the browser, so tokens and Owner identifiers are never placed on `BroadcastChannel`.
+2. **Sign-out and `401` cleanup:** When an Owner clicks Sign out (dev-token mode), signs out via Clerk `<UserButton />` (`ClerkAuthSyncBridge`), or hits a `401 Unauthorized` response, the originating tab publishes `signed-out`. Every other open tab cancels in-flight queries, redirects protected routes to `/sign-in`, and calls `queryClient.clear()` so both in-memory Notes and the persisted IndexedDB cache are wiped immediately.
+3. **Sign-in propagation:** When an Owner signs in on one tab, other tabs receive `signed-in`, verify `await auth.isSignedIn()` against the real browser session, clear any stale cache, and either navigate from `/sign-in` to their sanitized, localized `redirect` destination or invalidate their current route to load the newly signed-in Owner's Notes.
+
+</Steps>
+
+## Query cache propagation across tabs
+
+`@c3/web-data-access/tab-sync` subscribes to `QueryCache` in the browser and synchronizes changes over `c3-query-cache-sync`:
+
+- **Updates (`query-updated`):** Successful fetches and optimistic/confirmed `setQueryData` / `setQueriesData` updates propagate immediately (including infinite queries like `listNotesInfiniteOptions`). Receiving tabs ignore snapshots strictly older than their current `dataUpdatedAt`.
+- **Invalidations (`query-invalidated`):** Calling `queryClient.invalidateQueries(...)` in one tab invalidates the matching query in other open tabs so active screens refetch fresh data even if the originating tab was on another route.
+- **Removals (`query-removed`):** Removed queries are evicted in tabs with no active observer and safely invalidated in tabs currently rendering that query.
+- **Echo-loop & schema protection:** Every incoming payload is validated with Zod, messages with the local `senderId` are ignored, and a re-entrant remote-application guard suppresses re-broadcasting while applying remote updates so two tabs never ping-pong.
+
+<Aside title="Rules">
+  Enforced conventions for this slice live in [web tab synchronization](/rules/web-tab-sync/):
+  `broadcast-auth-transitions` and `broadcast-query-cache`.
+</Aside>
+
+## Test it
+
+```bash
+bunx nx run web-data-access:test        # Chromium QueryClient cross-tab sync, freshness & loop tests
+bunx nx run web:test                    # Chromium multi-tab auth sync (sign-in, sign-out, 401)
+bunx nx run rules:check                 # verifies every web-tab-sync rule enforcer exists
+bunx nx run docs:build                  # builds the docs site including this page and web-tab-sync rules
+
+# Real API + PostgreSQL 16 + built app with two browser tabs
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

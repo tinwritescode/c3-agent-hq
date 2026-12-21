@@ -1,0 +1,90 @@
+---
+title: Browsing and Opening Notes
+description: Infinite cursor pagination from the API's Link header, Zod-validated URL search and sort, Note detail routing with 404 handling, delayed pending UI, and per-page metadata.
+sidebar:
+  order: 8
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+An Owner browses their Notes newest first, loads more pages as they scroll, filters and sorts through bookmarkable URL parameters, and opens any Note on its own page.
+
+## Where the code lives
+
+<FileTree>
+
+- libs
+  - api-contract/src
+    - next-cursor-from-link.ts parses RFC 8288 Link headers for rel="next"
+    - generated/@tanstack/infinite-query.gen.ts generated infinite query options
+  - web-feature-notes/src
+    - note-list/
+      - notes-search.ts Zod search schema, default stripping, filter and sort helpers
+      - note-list.tsx infinite list, search/sort controls, IntersectionObserver sentinel, skeletons
+    - note-detail/
+      - note-detail.tsx single Note view and pending skeleton
+  - web-ui/src/components
+    - input.tsx accessible text/search input
+    - skeleton.tsx lightweight loading placeholder
+- apps/web/src
+  - app-router.tsx defaultPendingMs and defaultPendingMinMs
+  - seo/page-head.ts title, description, Open Graph and Twitter preview tags
+  - routes/notes
+    - index.tsx validates search params, preloads page 1, composes NoteList
+    - $noteId.tsx loads a Note, maps 404/invalid ids to notFound(), renders NoteDetail
+
+</FileTree>
+
+## Infinite scrolling from `cursor` and `Link`
+
+`GET /api/v1/notes` returns a cursor page and an RFC 8288 `Link` header (`</api/v1/notes?limit=20&cursor=...>; rel="next"`) whenever more Notes exist.
+
+The generated `listNotesInfiniteOptions` reads `responseHeader(response, 'Link')`, extracts the next `cursor` with `nextCursorFromLink`, and falls back to `data.next_cursor` when no `Link` header is sent. Because its query key sits under `listNotesQueryKey()`, invalidating that bare key refreshes both single-page and infinite queries.
+
+<Steps>
+
+1. The `/notes/` loader populates the first page in the query cache with `queryClient.infiniteQuery({ ...listNotesInfiniteOptions({ client: api }), staleTime: 'static' })`.
+2. `NoteList` reads that cache via `useSuspenseInfiniteQuery`, renders Notes newest first, and observes a bottom sentinel with `IntersectionObserver` (plus a keyboard-accessible "Load more Notes" button).
+3. Scrolling near the bottom fetches the next page with the cursor from the `Link` header until `hasNextPage` is false, then shows the end-of-list message.
+
+</Steps>
+
+## Bookmarkable search and sort
+
+`notesSearchSchema` validates `q` and `sort` (`newest`, `oldest`, `title`) with Zod. Every field uses `.catch(...)` so bad or partial links (such as `/notes?sort=bogus`) fall back to `{ q: '', sort: 'newest' }` instead of failing the route.
+
+`stripSearchParams` keeps the default view clean at `/notes`, while non-default searches and sorts stay in the URL (`/notes?q=Groceries&sort=oldest`) so they can be bookmarked or shared.
+
+## Opening a Note and not-found handling
+
+`/notes/$noteId` validates that `noteId` is a UUID and calls `queryClient.query({ ...getNoteOptions({ client: api, path: { id: noteId } }), staleTime: 'static' })`.
+
+- A non-UUID id, a `404` (`not-found`), or a `422` (`invalid`) turns into TanStack Router's `notFound()`, which renders the shared `NotFound` page and answers HTTP `404` on SSR.
+- Server (`5xx`) and network failures are rethrown to `RouteError`, showing the request id and a retry action.
+
+## Calm pending UI and page metadata
+
+`createAppRouter` sets `defaultPendingMs: 200` and `defaultPendingMinMs: 300`:
+
+- Fast navigations finish before `200ms` and never flash a skeleton.
+- Slow navigations show the route's pending skeleton (such as `NoteDetailPending`) and hold it steadily for at least `300ms` before swapping to content.
+
+Every page route sets its `<title>`, `<meta name="description">`, Open Graph (`og:title`, `og:description`, `og:type`), and Twitter Card tags via `pageHead`. A Note page derives its title from the Note and its description from a single-line preview of the Note body.
+
+<Aside title="Rules">
+  Enforced conventions for this slice live in [web architecture](/rules/web-architecture/):
+  `validated-search-params`, `not-found-for-missing-records`, `delayed-pending-ui`, and
+  `page-head-metadata`.
+</Aside>
+
+## Test it
+
+```bash
+bunx nx run api-contract:test           # Link header parser and infinite options
+bunx nx run web-feature-notes:test      # empty, loading, pagination, end-of-list, search, sort, detail
+bunx nx run web:test                    # route loaders, 404, delayed pending UI, head metadata
+bunx nx run web:budget:check            # route bundle sizes under budget
+
+# Real API + PostgreSQL 16: scroll pagination, bookmarkable search/sort, Note page & 404
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

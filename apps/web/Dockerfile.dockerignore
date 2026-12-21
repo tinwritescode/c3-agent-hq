@@ -1,0 +1,15 @@
+# Used by `docker build -f apps/web/Dockerfile .` (context is the repo root)
+**/node_modules
+**/dist
+**/.output
+**/.vercel
+**/.env
+**/*.md
+**/*.spec.ts
+**/*.spec.tsx
+**/generated/route-tree.gen.ts
+libs/web-i18n/src/generated
+libs/web-i18n/project.inlang
+.git
+.github
+.nx

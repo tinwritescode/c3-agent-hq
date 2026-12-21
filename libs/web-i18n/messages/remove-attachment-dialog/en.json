@@ -1,0 +1,9 @@
+{
+  "remove_attachment_dialog_title": "Remove this Attachment?",
+  "remove_attachment_dialog_description": "Removing \"{filename}\" permanently deletes this Attachment. The Note Version will not change.",
+  "remove_attachment_dialog_cancel": "Cancel",
+  "remove_attachment_dialog_confirm": "Remove Attachment",
+  "remove_attachment_dialog_removing": "Removing…",
+  "remove_attachment_dialog_error_title": "Could not remove this Attachment",
+  "remove_attachment_dialog_request_id": "Request ID: {requestId}"
+}

@@ -1,0 +1,4 @@
+{
+  "rate_limit_banner_countdown": "Quá nhiều yêu cầu. Đang thử lại sau {seconds} giây…",
+  "rate_limit_banner_retrying": "Quá nhiều yêu cầu. Đang thử lại ngay bây giờ…"
+}

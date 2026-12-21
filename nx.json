@@ -1,0 +1,73 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "defaultBase": "main",
+  "neverConnectToCloud": true,
+  "parallel": 2,
+  "namedInputs": {
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "sharedGlobals": [
+      "{workspaceRoot}/bun.lock",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/tsconfig.base.json"
+    ],
+    "production": [
+      "default",
+      "!{projectRoot}/**/*.spec.{ts,tsx}",
+      "!{projectRoot}/src/test/**/*",
+      "!{projectRoot}/scripts/**/*"
+    ],
+    "lintConfig": [
+      "{workspaceRoot}/.oxlintrc.jsonc",
+      "{workspaceRoot}/eslint.config.mjs",
+      "{workspaceRoot}/tools/oxc/src/**/*",
+      "{workspaceRoot}/libs/api-contract/src/generated/openapi.json"
+    ]
+  },
+  "plugins": [
+    "@nx-go/nx-go",
+    {
+      "plugin": "@nx/oxlint",
+      "options": {
+        "targetName": "lint"
+      }
+    }
+  ],
+  "targetDefaults": {
+    "build": {
+      "cache": true,
+      "dependsOn": ["^build", "^generate:messages"],
+      "inputs": ["production", "^production"]
+    },
+    "typecheck": {
+      "cache": true,
+      "dependsOn": ["^generate:messages"],
+      "inputs": ["default", "^production"]
+    },
+    "typecheck:tsgo": {
+      "cache": true,
+      "dependsOn": ["^generate:messages"],
+      "inputs": ["default", "^production"]
+    },
+    "lint": {
+      "cache": true,
+      "dependsOn": ["^generate:messages"],
+      "inputs": ["default", "^default", "lintConfig"]
+    },
+    "test": {
+      "cache": true,
+      "dependsOn": ["^generate:messages"],
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "env": "TEST_DATABASE_URL"
+        }
+      ]
+    },
+    "lint:eslint": {
+      "cache": true,
+      "dependsOn": ["^generate:messages"],
+      "inputs": ["default", "^default", "lintConfig"]
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "name": "@c3/docs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "sync": "astro sync",
+    "typecheck": "astro check",
+    "typecheck:tsgo": "tsgo --noEmit"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.3",
+    "astro": "^7.5.1",
+    "starlight-theme-vintage": "^0.3.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12"
+  },
+  "nx": {
+    "name": "docs",
+    "tags": [
+      "scope:shared",
+      "type:app"
+    ],
+    "targets": {
+      "build": {
+        "outputs": [
+          "{projectRoot}/dist"
+        ],
+        "inputs": [
+          "production",
+          "^production",
+          "{workspaceRoot}/docs/rules/**/*"
+        ]
+      },
+      "docker-build": {
+        "command": "docker build -f apps/docs/Dockerfile -t c3-nest-docs .",
+        "options": {
+          "cwd": "{workspaceRoot}"
+        },
+        "cache": false
+      },
+      "sync": {
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/content.config.ts",
+          "{projectRoot}/astro.config.mjs",
+          "{projectRoot}/src/content/**/*",
+          "{workspaceRoot}/docs/rules/**/*"
+        ],
+        "outputs": [
+          "{projectRoot}/.astro"
+        ]
+      },
+      "typecheck:tsgo": {
+        "dependsOn": [
+          "sync"
+        ]
+      },
+      "lint": {
+        "dependsOn": [
+          "sync"
+        ]
+      },
+      "typecheck": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/docs/rules/**/*"
+        ]
+      }
+    }
+  }
+}

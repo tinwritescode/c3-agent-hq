@@ -1,0 +1,11 @@
+{
+  "extends": "../../libs/web-util/tsconfig.web.json",
+  "compilerOptions": {
+    // TanStack Start advises against it: a type-only import can pull server code into the browser.
+    "verbatimModuleSyntax": false,
+    // Node runs the files in scripts/ itself and needs the extension.
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "nitro/**/*.ts", "scripts/**/*.ts", "*.config.ts"]
+}

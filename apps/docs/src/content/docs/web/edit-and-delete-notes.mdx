@@ -1,0 +1,96 @@
+---
+title: Editing, Deleting and Resolving Edit Conflicts
+description: How the web app sends If-Match ETags on Note edits, resolves 412 and 409 Edit Conflicts without auto-merging, reports 428 bugs to Sentry, recovers Drafts on 404, and confirms deletions.
+sidebar:
+  order: 5
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+Opening a Note on `/notes/$noteId` lets an Owner edit or delete it safely across multiple devices. Every edit sends the RFC 9110 strong ETag of the **Note Version** it started from in `If-Match`. When another device saved a newer Note Version or deleted the Note in the meantime, the Owner's **Draft** stays intact and they choose what happens next.
+
+## Where the code lives
+
+<FileTree>
+
+- apps/web/src
+  - routes/notes/$noteId.tsx composes NoteDetail and handles post-delete / save-as-new navigation
+- libs
+  - web-feature-notes/src/
+    - note-cache.ts shared cache helpers for single-page and infinite Note lists
+    - note-detail/
+      - note-detail.tsx view mode, confirmed delete and lazy `NoteEditor` loader
+      - note-editor.tsx lazy-loaded edit form, side-by-side Draft panel and conflict/404 dialogs
+      - use-update-note.ts mandatory `If-Match` mutation with optimistic update and rollback
+      - use-delete-note.ts confirmed deletion with optimistic list removal and rollback
+      - edit-note-draft.ts SSR-safe `useSyncExternalStore` Draft persistence and ETag formatting
+      - edit-conflict-dialog.tsx two-step Edit Conflict dialog (Load newest Version or confirmed Overwrite)
+      - deleted-note-dialog.tsx 404 recovery dialog (save Draft as new Note or discard)
+      - delete-note-dialog.tsx destructive delete confirmation dialog
+  - web-ui/src/components/
+    - alert-dialog.tsx CSP-safe modal alert dialog built on native `<dialog>`
+  - web-i18n/messages/
+    - note-detail/ English and Vietnamese texts for editing and Draft reference
+    - edit-conflict-dialog/ English and Vietnamese Edit Conflict texts
+    - deleted-note-dialog/ English and Vietnamese deleted-elsewhere texts
+    - delete-note-dialog/ English and Vietnamese delete confirmation texts
+
+</FileTree>
+
+## Conditional updates with `If-Match`
+
+When an Owner starts editing a Note, the editor records the Note Version they started from (`baseVersion`) and persists any unsaved Draft as `{ title, body, baseVersion }` in `localStorage`. Submitting validates with `zUpdateNoteBody` from `@c3/api-contract/zod` (counting Unicode code points without HTML `maxLength`) and calls `PATCH /api/v1/notes/:id` with `If-Match: "<baseVersion>"`.
+
+`useUpdateNote` requires `ifMatch` in its TypeScript input so an edit call cannot accidentally omit the precondition header.
+
+| API response  | `ApiFailure.kind`       | What the web app does                                                                                       |
+| ------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `200 OK`      | —                       | Updates the Note and Note list caches, clears the Draft and shows the new Note Version                      |
+| `412` / `409` | `conflict`              | Rolls back the optimistic update, keeps the Draft and opens the **Edit Conflict** dialog                    |
+| `404`         | `not-found`             | Rolls back the optimistic update, keeps the Draft and opens the deleted-elsewhere dialog                    |
+| `422`         | `invalid`               | Rolls back and maps `body.title` / `body.body` errors onto the matching fields                              |
+| `428`         | `precondition-required` | Reported to Sentry's client-bug channel (`api_failure: precondition-required`), never shown as a user error |
+| `5xx` / drop  | `server` / `network`    | Rolls back, keeps the Draft and shows the failure alert with `requestId` (never the API's `detail`)         |
+
+## Resolving Edit Conflicts (never auto-merged)
+
+<Steps>
+
+1. Device A opens a Note at Version 1 and begins editing.
+2. Device B edits and saves the same Note, advancing it to Version 2.
+3. Device A saves with `If-Match: "1"`. The API answers `412 Precondition Failed` (or `409 Conflict` when version preconditions conflict), opening the **Edit Conflict** dialog.
+4. **Load newest Version** fetches fresh Version 2 from the API (`staleTime: 0` to bypass the stale cache), loads Version 2 cleanly into the editor, updates `baseVersion` to `2`, and displays Device A's **Draft** right alongside it so the Owner can manually copy anything they want to keep before saving with `If-Match: "2"`.
+5. **Overwrite** never fires on the first click. It transitions to an explicit confirmation step warning that newer changes will be permanently discarded; only **Confirm Overwrite** sends `PATCH /api/v1/notes/:id` with `If-Match: "*"`.
+
+</Steps>
+
+## Deleted elsewhere (`404` while saving)
+
+If Device B deletes the Note before Device A saves (or before Device A clicks **Load newest Version**), the API returns `404 Not Found`. Device A's Draft stays safe and the dialog offers two actions:
+
+- **Save Draft as new Note** — sends `POST /api/v1/notes` with a stable `Idempotency-Key`, clears the old Draft, removes the deleted Note from cached lists and navigates to the new Note's page.
+- **Discard Draft** — clears the Draft, removes the deleted Note from cached lists and navigates back to `/notes`.
+
+## Confirmed deletion
+
+Clicking **Delete** opens a confirmation dialog naming the Note. Cancelling sends nothing. Confirming sends `DELETE /api/v1/notes/:id`, optimistically removes the Note from cached lists (rolling back on non-`404` failures), clears any Draft, navigates back to `/notes` and removes the stale detail cache entry once the view has unmounted.
+
+## CSP-safe dialogs
+
+`AlertDialog` in `@c3/web-ui/alert-dialog` uses the browser's native `<dialog>` element with `.showModal()` and Tailwind styling. It adds zero third-party runtime JavaScript to route bundles and injects no inline `<style>` tags under the app's strict `style-src 'self' 'nonce-...'` Content Security Policy.
+
+<Aside title="Rules">
+  The conventions behind this slice, with what enforces each one: [web forms](/rules/web-forms/),
+  [data and errors](/rules/web-data/), [observability](/rules/observability/),
+  [security](/rules/web-security/) and [languages](/rules/web-i18n/).
+</Aside>
+
+## Test it
+
+```bash
+bunx nx run web-feature-notes:test    # If-Match, 412/409 conflicts, 428 Sentry reporting, 404 Draft recovery, delete
+bunx nx run web:test                  # route-level navigation and i18n
+
+# Real web build, NestJS API, throwaway PostgreSQL 16 database, and two browser contexts as two devices
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

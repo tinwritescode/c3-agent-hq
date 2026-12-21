@@ -1,0 +1,19 @@
+{
+  "note_list_empty_title": "Chưa có ghi chú nào",
+  "note_list_empty_description": "Ghi chú bạn tạo sẽ xuất hiện ở đây.",
+  "note_list_search_label": "Tìm kiếm ghi chú",
+  "note_list_search_placeholder": "Tìm kiếm ghi chú…",
+  "note_list_clear_search": "Xóa tìm kiếm",
+  "note_list_sort_label": "Sắp xếp ghi chú",
+  "note_list_sort_newest": "Mới nhất trước",
+  "note_list_sort_oldest": "Cũ nhất trước",
+  "note_list_sort_title": "Tiêu đề (A–Z)",
+  "note_list_no_matches_title": "Không tìm thấy ghi chú phù hợp",
+  "note_list_no_matches_description": "Không có ghi chú nào khớp với “{query}”.",
+  "note_list_loading": "Đang tải ghi chú…",
+  "note_list_loading_more": "Đang tải thêm ghi chú…",
+  "note_list_load_more": "Tải thêm ghi chú",
+  "note_list_end_of_list": "Bạn đã xem hết ghi chú của mình.",
+  "note_list_unsynced_label": "Ghi chú chưa đồng bộ",
+  "note_list_pending_sync_label": "Đang chờ đồng bộ"
+}

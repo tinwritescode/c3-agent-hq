@@ -1,0 +1,119 @@
+---
+title: The Notes Page, End to End
+description: How the web app renders an Owner's Notes on the server, hydrates without asking again, and what it shows when the API fails.
+sidebar:
+  order: 1
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+The first page of the web app lists the Owner's Notes. It is small, and it goes through every layer that later pages use: route, feature, API client, contract, API and database.
+
+## Run it
+
+<Steps>
+
+1. Start PostgreSQL and the API as in the [Quick Start](/getting-started/quickstart/).
+
+2. Copy the example environment. Its values match the API's own example, so there is nothing to fill in.
+
+   ```bash
+   cp apps/web/.env.example apps/web/.env
+   ```
+
+3. Start the web app and open the address it prints.
+
+   ```bash
+   bunx nx run web:dev
+   ```
+
+</Steps>
+
+You are signed in as the Owner `dev-owner`, with no Clerk account. The server signs the same kind of token as the API's local mode and keeps it in a cookie for an hour. To give that Owner a Note, take the `c3_dev_token` cookie from the browser and call the API with it:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/notes \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Groceries"}'
+```
+
+## Where the code lives
+
+<FileTree>
+
+- apps
+  - web/src
+    - routes/notes/index.tsx loader and layout, nothing else
+    - env/ schemas for server and browser variables
+    - auth/ where the Owner's token comes from
+    - errors/ what a failed route shows
+  - web-e2e/ Playwright tests against the real API
+- libs
+  - web-feature-notes/ the list
+  - web-data-access/ API client, error type, query defaults, test helpers
+  - web-ui/ shadcn components and the theme
+  - web-i18n/ every text, in English and Vietnamese
+  - web-util/ dev token, shared Vite and Vitest setup
+  - api-contract/ generated from the API
+
+</FileTree>
+
+Imports go one way: an app uses features, a feature uses data access and UI, and all of them use utilities. The linter enforces these [module boundaries](/rules/workspace/#module-boundaries).
+
+## One request
+
+<Steps>
+
+1. The browser asks the web server for `/notes`.
+2. The web server asks the API for the Owner's Notes, with a Bearer token and an `X-Request-Id`.
+3. It answers with HTML that already shows the Notes, and with the query cache that holds them.
+4. The browser hydrates from that cache and sends no request.
+5. Once the list is 30 seconds old and the Owner returns to the tab, the browser asks the API itself.
+
+</Steps>
+
+The route's loader puts the Notes in the query cache, and the feature reads them with the same generated options:
+
+```tsx
+export const Route = createFileRoute('/notes/')({
+  loader: async ({ context: { api, queryClient } }) => {
+    await queryClient.query({ ...listNotesOptions({ client: api }), staleTime: 'static' });
+  },
+  component: NotesPage,
+});
+```
+
+After that the browser calls the API directly; there is no backend in between. The server sends the browser the API's address with the page, so one build runs against any API. That address is part of every query key, so server and browser must use the same one.
+
+## When the API fails
+
+Each failure becomes one `ApiFailure`, whatever sent it: the API's `problem+json`, a proxy's HTML page, or no answer at all. It has a `kind`, and a `switch` over the kinds must handle all of them or the build fails.
+
+| What happened            | Kind      | The Owner sees                                      |
+| ------------------------ | --------- | --------------------------------------------------- |
+| The API answered 5xx     | `server`  | "Something went wrong on our side", with request id |
+| Nothing answered         | `network` | "We could not reach the server", with request id    |
+| Anything else that threw | none      | "Something went wrong"                              |
+
+The client chooses the request id and sends it as `X-Request-Id`. A request that never reached the API therefore has one too, and one that did can be found in the API's log.
+
+The page answers with status 500 and a "Try again" button. The browser retries server and network failures three times, and waits as long as a `429` asks. The server does not retry, because the Owner would look at an empty tab meanwhile.
+
+<Aside title="Rules">
+  The conventions behind this page, with what enforces each one: [environment](/rules/web-env/),
+  [architecture](/rules/web-architecture/), [data and errors](/rules/web-data/),
+  [languages](/rules/web-i18n/) and [testing](/rules/web-testing/).
+</Aside>
+
+## Test it
+
+```bash
+bunx playwright install chromium        # once per machine
+bunx nx run web-feature-notes:test      # components in Chromium, MSW answers for the API
+
+# The built app, the real API and an empty database, each on a free port
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```
+
+The E2E run creates a database next to the one you name and drops it afterwards.

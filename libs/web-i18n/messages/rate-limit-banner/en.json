@@ -1,0 +1,4 @@
+{
+  "rate_limit_banner_countdown": "Too many requests. Trying again in {seconds}s…",
+  "rate_limit_banner_retrying": "Too many requests. Trying again now…"
+}

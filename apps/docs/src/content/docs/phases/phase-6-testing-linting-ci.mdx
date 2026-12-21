@@ -1,0 +1,46 @@
+---
+title: 'Phase 6: Testing, Linting, CI & 1:1 Parity Proof'
+description: Days 13–14 — Fast bun test unit & Postgres 16 integration suites, oxlint zero-any checks, GitHub Actions CI, and automated Go-vs-NestJS parity proof.
+---
+
+import { Steps, Aside, Badge } from '@astrojs/starlight/components';
+
+<Badge text="Days 13–14" variant="tip" /> <Badge text="Quality Gates" variant="note" />
+
+**Goal:** Enforce every architectural rule, RFC contract, and database safety policy automatically on every pull request.
+
+---
+
+## Testing Strategy
+
+<Steps>
+
+1. **Fast Unit & HTTP Tests (`bun test`)**
+
+   - Pure domain tests (`note.service.spec.ts`, `pagination.spec.ts`, `config.spec.ts`, `migration-guard.spec.ts`) run in a few milliseconds with zero DB/HTTP overhead.
+   - HTTP integration tests (`httpserver.spec.ts`, `auth.spec.ts`, `clerk.spec.ts`, `idempotency.spec.ts`, `note.controller.spec.ts`) boot real NestJS servers bound to OS-assigned ephemeral ports (`127.0.0.1:0`) backed by `MemoryNoteRepository` and `MemoryIdempotencyStore`.
+
+2. **Real PostgreSQL 16 Integration Tests**
+
+   Setting `TEST_DATABASE_URL` activates live Postgres tests (`prisma-note.repository.spec.ts` and `idempotency.spec.ts`) exercising advisory-locked migrations, idempotency `ON CONFLICT DO NOTHING`, BOLA isolation, atomic `COALESCE` optimistic updates, and composite keyset pagination.
+
+3. **Static Analysis & GitHub Actions CI (`.github/workflows/ci.yml`)**
+
+   Every PR runs Nx with a local cache only (no Nx Cloud), on the projects the change affects:
+   - `bun run fmt:check` (oxfmt), `nx run api:prisma:validate`, `docker compose --profile '*' config -q`
+   - `nx affected -t lint typecheck test build`: oxlint with `typescript/no-explicit-any`, `tsc --noEmit` strict mode, `bun test` (including the Safe-Drop migration guard) and Go race tests against a PostgreSQL 16 service container, the API bundle, the Go binary and the Starlight docs build
+   - `nx run rules:check`: fails when a [rule](/rules/) names a lint rule, test or CI step that does not exist
+   - `nx affected -t generate:check`: fails when the committed API contract (`libs/api-contract`) is not what the OpenAPI document produces
+   - `nx affected -t docker-build`: the API, web app, Go engine and docs images
+   - `nx affected -t e2e:compose`: the web app's E2E tests against those images in [the compose stack](/web/deploy/#test-the-images)
+
+4. **Differential 1:1 Parity Proof (`nx run api:prove:parity`)**
+
+   `apps/api/scripts/prove-parity.ts` boots the original Go C3 server and C3 NestJS side-by-side on separate ephemeral ports and isolated PostgreSQL databases, firing identical HTTP requests at both and asserting 1:1 equivalence across every RFC standard. Only operations tagged `C3 Core API` in the OpenAPI document are compared; CI runs it against the public Go C3 repository.
+
+</Steps>
+
+<Aside type="tip" title="Run Everything Locally">
+  Execute `make ci` before pushing to run the same checks on every project, or `bunx nx affected -t
+  lint typecheck test build` for only what your branch touches.
+</Aside>

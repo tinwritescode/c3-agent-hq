@@ -1,0 +1,77 @@
+{
+  "name": "@c3/web-i18n",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Every text the web app shows, in English and Vietnamese, and the locale in the URL.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./testing": "./src/testing.ts",
+    "./vite": "./src/vite.ts"
+  },
+  "scripts": {
+    "generate:messages": "node scripts/generate-messages.ts",
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@inlang/paraglide-js": "^3.5.1",
+    "@inlang/plugin-message-format": "^4.6.4"
+  },
+  "devDependencies": {
+    "@c3/web-util": "workspace:*",
+    "@types/node": "^26.6.12",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "nx": {
+    "name": "web-i18n",
+    "tags": [
+      "scope:web",
+      "type:util"
+    ],
+    "targets": {
+      "generate:messages": {
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/messages/**/*",
+          "{projectRoot}/src/vite.ts",
+          "{projectRoot}/scripts/generate-messages.ts",
+          "sharedGlobals"
+        ],
+        "outputs": [
+          "{projectRoot}/src/generated",
+          "{projectRoot}/project.inlang"
+        ]
+      },
+      "lint": {
+        "dependsOn": [
+          "generate:messages"
+        ]
+      },
+      "typecheck": {
+        "dependsOn": [
+          "generate:messages"
+        ]
+      },
+      "typecheck:tsgo": {
+        "dependsOn": [
+          "generate:messages"
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "generate:messages"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/docs/rules/web-i18n.md"
+        ]
+      }
+    }
+  }
+}

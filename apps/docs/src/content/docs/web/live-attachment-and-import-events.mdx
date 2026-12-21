@@ -1,0 +1,101 @@
+---
+title: Live Attachment and Import Note Events
+description: How Attachment changes and completed Note Import Jobs stream over the Owner-scoped SSE channel using domain events and PostgreSQL LISTEN/NOTIFY, updating Attachments and the Note list live across devices.
+sidebar:
+  order: 11
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+When an Owner confirms or removes an **Attachment** on one device—or when the Go engine finishes a background **Note Import Job**—the Owner's other signed-in devices update their Attachment lists and Note list live without reloading. These events extend the existing Owner-scoped SSE stream at `GET /api/v1/notes/events` (`@TsExtension()`, ADR 0007, ADR 0009) while keeping the C3 Core API untouched and preserving **Note Versions** on Attachment changes (ADR 0010).
+
+## Where the code lives
+
+<FileTree>
+
+- apps
+  - api/src
+    - app.module.ts shares one `NoteEventBus` between `NoteModule` and `AttachmentModule`
+    - app-bootstrap.ts wires `PgNoteImportEventSource` into the shared composition root
+    - modules/note/
+      - domain/note-event.ts adds `attachment.added`, `attachment.removed`, `import.finished`
+      - domain/note-import.repository.ts defines `NoteImportEventSource` port
+      - infrastructure/pg-note-import-event-source.ts dedicated PostgreSQL `LISTEN c3_note_import_finished` bridge with reconnect
+      - presentation/note.dto.ts exports the expanded `NoteEventDto` union to OpenAPI 3.1
+      - note.module.ts starts/stops `NoteImportEventSource` and publishes `import.finished`
+    - modules/attachment/
+      - domain/attachment.service.ts emits `attachment.added` only after `headObject` + `markReady`, and `attachment.removed` when a ready Attachment is deleted
+      - attachment.module.ts injects `NoteEventPublisher`
+  - go-engine/internal/importer/
+    - worker.go emits `pg_notify('c3_note_import_finished', ...)` inside the commit transaction
+    - worker_test.go proves transactional `NOTIFY` on `completed`/`failed` and silence on stale attempts
+  - web-e2e/src/notes/
+    - live-events.spec.ts two-browser-context E2E for live Attachments, live Note Import Jobs and Owner isolation
+- libs
+  - api-contract/src/generated/ regenerated `NoteEventDto` and `zNoteEventDto`
+  - web-data-access/src/note-events/
+    - apply-note-event.ts updates cached Attachments idempotently, updates tracked Note Import Jobs, and invalidates `listNotesQueryKey` on `completed` imports
+  - web-feature-attachments/src/note-attachments/
+    - note-attachments.tsx clears open preview links when `attachment.removed` arrives
+
+</FileTree>
+
+## Event contract
+
+All three events travel on the authenticated `GET /api/v1/notes/events` stream scoped strictly to `parseOwnerId(principal.user_id)`:
+
+| Event kind           | Payload                                                  | How the web cache applies it                                                                                                                              |
+| -------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attachment.added`   | `{ type: "attachment.added", attachment }`               | Appends the ready Attachment to an already-cached `listNoteAttachmentsQueryKey` idempotently; leaves unfetched lists and Note Version untouched           |
+| `attachment.removed` | `{ type: "attachment.removed", note_id, attachment_id }` | Removes the Attachment from a cached Attachment list and closes any open preview link for it; never alters the Note Version                               |
+| `import.finished`    | `{ type: "import.finished", job }`                       | Updates any tracked `getNoteImportJobQueryKey` immediately; when `job.status === "completed"`, invalidates `listNotesQueryKey` so the Note list refetches |
+
+## How background imports reach sibling devices
+
+Because `go-engine` runs in a separate process and bulk-copies up to 5,000 Notes straight into PostgreSQL, the API cannot emit `import.finished` from an HTTP handler. Instead, PostgreSQL bridges the two processes transactionally:
+
+<Steps>
+
+1. The Owner starts a **Note Import Job** on Device B (`POST /api/v1/notes/imports`), inserting a `pending` row in `note_import_jobs` and waking `go-engine`.
+2. `go-engine` claims the row with `FOR UPDATE SKIP LOCKED`, copies the Notes via `pgx.CopyFrom`, updates `note_import_jobs` (`status = 'completed'` or `'failed'`) with `RETURNING`, and executes `SELECT pg_notify('c3_note_import_finished', payload)` inside the **same transaction**.
+3. PostgreSQL delivers the notification only after `COMMIT` succeeds (and never for rolled-back transactions or fenced stale attempt leases).
+4. `PgNoteImportEventSource` in `apps/api` validates the JSON payload with Zod and publishes an Owner-scoped `import.finished` Note Event on `NoteEventBus`.
+5. Device A's `NoteEventsProvider` receives `import.finished` over SSE, updates any tracked job card, and invalidates `listNotesQueryKey` on `completed` so all newly imported Notes appear live without reloading.
+
+</Steps>
+
+<Aside type="note" title="Why invalidate the Note list instead of streaming imported Notes">
+  A single Note Import Job can create up to 5,000 Notes, which would exceed PostgreSQL's 8 KB
+  `NOTIFY` payload limit and bloat SSE frames. Sending the compact job summary and invalidating
+  `listNotesQueryKey` keeps notifications under 400 bytes while loading the authoritative first
+  page.
+</Aside>
+
+## Attachment event guarantees
+
+- **Ready-only emission:** `AttachmentService.presign` creates a Pending Attachment without emitting a Note Event. `attachment.added` fires only once `headObject` verifies the uploaded bytes and `markReady` commits, and idempotent re-confirms do not emit duplicates.
+- **Note Version isolation (ADR 0010):** Neither `attachment.added` nor `attachment.removed` changes `notes.version` or mutates cached Note detail/list entries, so an Owner editing a Note Draft on Device A is never interrupted by Attachment changes on Device B.
+- **No partial cache seeding:** If Device A has not fetched a Note's Attachments yet, `attachment.added` does not seed a one-item cache that would hide older Attachments when Device A opens that Note.
+
+<Aside title="Rules">
+  The conventions behind this slice, with their automated enforcers: [API
+  attachments](/rules/api-attachments/#emit-attachment-event-only-when-ready), [API over
+  HTTP](/rules/api-http/#transactional-import-notifications), and [web data and
+  errors](/rules/web-data/#invalidate-notes-on-import-finished).
+</Aside>
+
+## Test it
+
+```bash
+# API domain, SSE HTTP, and real PostgreSQL LISTEN/NOTIFY tests
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run api:test
+
+# Go engine transactional pg_notify integration test (with race detector)
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run go-engine:test
+
+# Web cache, SSE browser stream, and Attachment component tests
+bunx nx run-many -t test -p web-data-access web-feature-attachments
+
+# Two-browser-context E2E against real Postgres 16, MinIO, and Go engine
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

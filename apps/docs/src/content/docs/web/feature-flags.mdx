@@ -1,0 +1,137 @@
+---
+title: Feature Flags
+description: Vendor-neutral feature flags with OpenFeature, backed by validated environment variables by default.
+sidebar:
+  order: 21
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+Both `apps/web` and `apps/api` evaluate feature flags through [OpenFeature](https://openfeature.dev/). By default, both apps use an environment-backed `TypedInMemoryProvider` so local development, CI and production work with zero paid vendor accounts. Swapping in a vendor OpenFeature provider later (such as LaunchDarkly, Flagd, PostHog or GrowthBook) changes only the composition root.
+
+## Environment configuration
+
+Every flag is registered with a safe boolean default and overridden at runtime via comma-separated `flag=true|false` pairs:
+
+| App        | Variable               | Default override | Example                                  |
+| ---------- | ---------------------- | ---------------- | ---------------------------------------- |
+| `apps/web` | `PUBLIC_FEATURE_FLAGS` | `""`             | `PUBLIC_FEATURE_FLAGS=note-import=false` |
+| `apps/api` | `FEATURE_FLAGS`        | `""`             | `FEATURE_FLAGS=note-import=false`        |
+
+- Both variables are validated at startup: an unknown flag name or non-boolean value fails startup immediately instead of leaving a feature silently stuck on or off.
+- On `apps/web`, `PUBLIC_FEATURE_FLAGS` lives in `publicEnvSchema` and is dehydrated from the server into the browser before hydration, so server rendering and browser hydration always evaluate the exact same state from one build artifact.
+
+## Real flag: `note-import`
+
+The `note-import` flag (default `true`) gates bulk Note Import Jobs end to end:
+
+- **Enabled (`true`):** `/notes` displays the **Import Notes** link, `/notes/import` renders the import workflow, and `POST /api/v1/notes/imports` / `GET /api/v1/notes/imports/:id` operate normally.
+- **Disabled (`false`):** `/notes` hides the **Import Notes** link in English and Vietnamese, `/notes/import` throws TanStack Router's `notFound()` (HTTP `404` on SSR and localized Not Found UI), and the API import endpoints reply with HTTP `404` RFC 9457 `application/problem+json`.
+
+## Gate a feature
+
+### In a web route or feature component
+
+Routes compose declaratively with `<FeatureFlag>` and guard navigation in `beforeLoad` with `context.flags`:
+
+```tsx
+// apps/web/src/routes/notes/index.tsx
+import { FeatureFlag } from '@c3/web-data-access/feature-flags';
+
+<FeatureFlag flag="note-import">
+  <Button asChild variant="outline" size="sm">
+    <Link to="/notes/import">{m.notes_page_import_link()}</Link>
+  </Button>
+</FeatureFlag>;
+```
+
+```tsx
+// apps/web/src/routes/notes/import.tsx
+export const Route = createFileRoute('/notes/import')({
+  validateSearch: importSearchSchema,
+  beforeLoad: ({ context }) => {
+    if (!context.flags.isEnabled('note-import')) {
+      throw notFound();
+    }
+  },
+  // ...
+});
+```
+
+Inside a `libs/web-feature-*` component, call `useFeatureFlag('note-import')`. It subscribes via `useSyncExternalStore` to OpenFeature's `Ready`, `ConfigurationChanged` and `ContextChanged` events, so async or streaming vendor providers re-render subscribed components automatically.
+
+### In an API controller
+
+Inject `FEATURE_FLAGS_TOKEN` and pass the Owner's id as OpenFeature's `targetingKey`:
+
+```ts
+const enabled = await this.featureFlags.isEnabled('note-import', {
+  targetingKey: principal.user_id,
+});
+if (!enabled) {
+  throw new ProblemDetailsException({
+    status: HttpStatus.NOT_FOUND,
+    detail: 'note import is disabled',
+  });
+}
+```
+
+## Swap in a vendor OpenFeature provider
+
+<Steps>
+
+1. Install the vendor's official OpenFeature provider package (`@openfeature/*-provider` or vendor web/server provider).
+2. Add the vendor's client key or endpoint variable to `apps/web/src/env/schema.ts` (and `.env.example`) or `apps/api/src/config/config.ts`.
+3. Return the vendor provider from `createAppFeatureFlagsProvider` in `apps/web/src/flags/feature-flags.ts`, or pass `featureFlagProvider` into `AppModule.forRoot` from `apps/api/src/app-bootstrap.ts`.
+4. If the browser provider connects to an external origin, register that origin in `apps/web/src/security/csp-sources.ts` so the strict Content Security Policy permits it.
+
+</Steps>
+
+<Aside type="note">
+  Do not import `@openfeature/*` or vendor flag SDKs directly in routes, feature libraries or API
+  controllers. The `c3/no-direct-feature-flag-sdk` lint rule enforces that boundary.
+</Aside>
+
+## Where the code lives
+
+<FileTree>
+
+- libs/web-data-access/src/feature-flags/
+  - flags.ts flag registry (`FEATURE_FLAG_DEFAULTS`) and `parseFeatureFlagsEnv`
+  - client.ts `@openfeature/web-sdk` wrapper and environment-backed `TypedInMemoryProvider`
+  - feature-flag-provider.tsx React context, `useFeatureFlag` (`useSyncExternalStore`) and `<FeatureFlag>`
+  - feature-flags.spec.tsx Chromium tests for parsing, overrides and custom provider swaps
+- apps/web/src/
+  - env/schema.ts validates `PUBLIC_FEATURE_FLAGS` at server startup
+  - flags/feature-flags.ts web composition root where a vendor provider plugs in
+  - routes/notes/index.tsx gates the Import Notes link with `<FeatureFlag flag="note-import">`
+  - routes/notes/import.tsx guards `/notes/import` in `beforeLoad` with `context.flags`
+- apps/api/src/platform/feature-flags/
+  - flags.ts API flag registry and `parseFeatureFlagsEnv`
+  - feature-flags.service.ts `@openfeature/server-sdk` wrapper and `FEATURE_FLAGS_TOKEN`
+  - feature-flags.spec.ts unit tests for defaults, overrides, targeting context and provider swaps
+- apps/web-e2e/src/flags/
+  - feature-flags.spec.ts E2E tests covering both enabled and disabled states on web and API
+
+</FileTree>
+
+The rules are in [Feature flags](/rules/feature-flags/).
+
+## Test it
+
+```bash
+# Web OpenFeature client, React hook and provider swap tests
+bunx nx run web-data-access:test
+
+# Web route and env validation tests
+bunx nx run web:test
+
+# API OpenFeature service, config and OpenAPI contract tests
+bunx nx run api:test
+
+# Lint rule tests
+bunx nx run oxc:test
+
+# Full-stack E2E tests covering enabled and disabled flag states
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```

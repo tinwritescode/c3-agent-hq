@@ -1,0 +1,71 @@
+---
+title: Performance Budgets
+description: How CI stops a page from getting heavier, and which browsers the web app is built for.
+sidebar:
+  order: 20
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Each route has a budget: how much a first visit may download. CI measures it on every pull request that changes the web app and fails when a route goes over.
+
+## Check it
+
+```bash
+bunx nx run web:budget:check
+```
+
+This builds the app and prints the size of every route:
+
+```text
+Scripts and styles of a first visit, after gzip:
+  169.4 kB  /
+  173.7 kB  /notes/
+  169.4 kB  __root__
+```
+
+`__root__` is what every route shares. An address that matches no route downloads only that.
+
+## When it fails
+
+The message names the route, its size, its budget and the packages that weigh the most:
+
+```text
+/reports/ downloads 225.1 kB; its budget is 223.2 kB (190 + 33.2 for @sentry). Largest contributors:
+    55.7 kB  react-dom
+    24.8 kB  lodash
+    23.4 kB  zod
+```
+
+Look for a package you did not expect, here Lodash. Then, in this order:
+
+1. Replace it, or import only the part you use.
+2. Load it later with `import()`. What a route loads after its first render does not count.
+3. Raise the budget in `apps/web/bundle-budgets.ts`, and say why in the pull request.
+
+## The numbers
+
+`apps/web/bundle-budgets.ts` holds all of them:
+
+- `base` covers every route, so a new route needs no setup.
+- `packages` lists planned dependencies such as Clerk and Sentry. A route that downloads one may be larger by what the package weighs, up to the allowance. Before that, the allowance changes nothing, so it cannot hide another package.
+- `routes` replaces `base` for a route that needs more.
+
+## What is measured
+
+The route sizes come from the files TanStack Start tells the browser to load: the shared entry, the layouts around the route and the route itself, plus the stylesheet. Images, fonts and code behind `import()` are not included.
+
+A small Vite plugin, `bundleReport()` in `libs/web-util`, records the packages inside each file. The size of a file is exact. The size of a package is an estimate, because the packages in a file are compressed together.
+
+<Aside type="tip">
+  Only a route's components are split into their own file. Its loader, and everything the loader
+  imports, is in the shared entry that every page downloads.
+</Aside>
+
+## Browser support
+
+The web app supports the browsers of [Baseline](https://web.dev/baseline) widely available: features that all major browsers have had for at least 30 months. `browserslist` in `apps/web/package.json` holds that one line, and `browserTargets()` turns it into the target for scripts and styles.
+
+The list moves forward with the calendar, so the same commit built a year later may drop a few more old versions. The build rewrites syntax for these browsers. It adds no polyfills.
+
+The rules are in [Web performance](/rules/web-performance/).

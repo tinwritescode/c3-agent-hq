@@ -1,0 +1,98 @@
+---
+title: Content Security Policy and Headers
+description: How the web app sends a strict policy with a nonce per response, how a feature adds an origin, and how the tests notice a violation.
+sidebar:
+  order: 2
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+An attacker who gets a script into a page can read everything the Owner can. The Content Security Policy is the second lock: the browser runs only scripts the server marked, and the page talks only to origins it was told about.
+
+## The policy
+
+With only the API configured, every page is sent with this:
+
+```http
+Content-Security-Policy: default-src 'self';
+  script-src 'nonce-<random>' 'strict-dynamic';
+  style-src 'self' 'nonce-<random>';
+  connect-src 'self' https://api.example.com;
+  worker-src 'self';
+  object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+```
+
+`script-src` names no host. A script runs because it carries the nonce, or because a script that carries it loaded it. An allowed host would let an attacker use any file on it.
+
+## How the nonce reaches the page
+
+<Steps>
+
+1. `src/security/csp-middleware.ts` runs for each request, creates 16 random bytes and sets the header.
+2. It passes the nonce on as request context, and `src/router.tsx` gives it to the router.
+3. The router writes it on every script, style and link tag, including those it streams later.
+4. In the browser, the router reads it back from the page for tags it adds.
+
+</Steps>
+
+A page with a nonce belongs to one response, so never cache it in a CDN or prerender it.
+
+## Add an origin
+
+A feature that needs another origin adds one entry to `src/security/csp-sources.ts`, built from its own environment variable:
+
+```ts
+export function cspSourcesOf(env: PublicEnv): readonly CspSources[] {
+  return [apiSources(env), clerkCspSources(env)];
+}
+```
+
+| Feature needs                         | Entry                                                |
+| ------------------------------------- | ---------------------------------------------------- |
+| Requests, uploads or an event stream  | `connect-src` with the origin                        |
+| Images from another origin            | `img-src` with the origin                            |
+| Previews of a file before its upload  | `img-src` with `blob:`                               |
+| A service worker or a web manifest    | Nothing: both come from the app's own origin         |
+| An inline script, such as for a theme | Nothing: use `<ScriptOnce>`, which carries the nonce |
+| A script from another origin          | Nothing: give its tag the nonce                      |
+
+## Where the policy is looser
+
+No hash is used today. A hash is the fallback for HTML that is not rendered per request, such as a prerendered page; it lists the exact inline script and must change with it.
+
+| Where                                       | What          | Why                                                                                                                                                                                                                 |
+| ------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| With Clerk (`PUBLIC_CLERK_PUBLISHABLE_KEY`) | Inline styles | Clerk writes styles at run time without a nonce, as its [CSP guide](https://clerk.com/docs/guides/secure/best-practices/csp-headers) says. Browsers ignore this permission next to a nonce, so the nonce goes away. |
+| `vite dev`                                  | Inline styles | The dev server sends CSS as scripts that write `<style>` tags.                                                                                                                                                      |
+
+<Aside type="caution" title="Clerk's sources are not tried yet">
+  They follow Clerk's documentation. Nobody has signed in through Clerk with this policy so far.
+</Aside>
+
+Zod normally compiles its parsers with `new Function`, which the policy blocks. `vite.config.ts` turns that off for the browser. The server still compiles them.
+
+## The other headers
+
+| Header                      | Value                             | Effect                                                              |
+| --------------------------- | --------------------------------- | ------------------------------------------------------------------- |
+| `Strict-Transport-Security` | `max-age=63072000`                | HTTPS only, for two years. Subdomains are left for you to decide    |
+| `X-Frame-Options`           | `DENY`                            | No site can put the app in a frame. The policy says the same        |
+| `X-Content-Type-Options`    | `nosniff`                         | A file is never run as something other than its declared type       |
+| `Referrer-Policy`           | `strict-origin-when-cross-origin` | Other sites, the API too, see the origin but not the page's address |
+| `Permissions-Policy`        | Camera, microphone and others off | An injected script cannot ask for them either                       |
+
+They live in `src/security/headers.ts`. Nitro sends them, because a static file never reaches Start's middleware.
+
+## Test it
+
+Every E2E test fails when the policy blocked anything on any of its pages, even if nothing on the screen changed. The message names the directive, what was blocked and the line of code:
+
+```text
+Error: the Content Security Policy blocked something
++   "script-src blocked eval on http://127.0.0.1:53419/notes at http://127.0.0.1:53419/assets/index.js:16",
+```
+
+<Aside title="Rules">
+  The conventions behind this page, with what enforces each one: [security](/rules/web-security/)
+  and [environment](/rules/web-env/).
+</Aside>

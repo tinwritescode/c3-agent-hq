@@ -1,0 +1,84 @@
+---
+title: Remove Attachments and Clean Up
+description: How an Owner removes an Attachment without changing the Note Version, how deleting a Note cleans up its Attachments and objects in the background, and how 24-hour Pending Attachment cleanup works.
+sidebar:
+  order: 10
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+An Owner can remove any Attachment from a Note, deleting a Note automatically removes all of its Attachments, and abandoned Pending Attachments older than 24 hours are reaped together with their stored objects. Every removal keeps the Note Version untouched (ADR 0010) and leaves no orphaned objects behind in object storage.
+
+## Removing an Attachment
+
+<Steps>
+
+1. **Confirm in the web app**: Clicking **Remove** on an Attachment opens a lazy-loaded `AlertDialog` (`RemoveAttachmentDialog`) so confirmation UI stays out of the initial `/notes/$noteId` route bundle.
+2. **Delete the record (`DELETE /api/v1/notes/{noteId}/attachments/{attachmentId}`)**: This C3 TS Extension endpoint verifies Note ownership and removes the Attachment row atomically from `attachments` without touching `notes.version`. It responds immediately with `204 No Content`.
+3. **Background object removal**: `AttachmentObjectCleanup` yields to the event loop so the HTTP response flushes first, then deletes the stored object via `ObjectStoragePort.deleteObject` with bounded exponential backoff retries. On graceful shutdown (and Vercel `waitUntil`), `drainBackgroundCleanup()` waits for queued deletions to finish.
+
+</Steps>
+
+## Deleting a Note cleans up its Attachments
+
+`DELETE /api/v1/notes/{id}` remains a frozen C3 Core API operation (ADR 0007). Inside `NoteService.delete`:
+
+1. A consumer-owned `NoteAttachmentCleanupPort` lists storage keys for all Attachments (`pending` and `ready`) belonging to the Note.
+2. `NoteRepository.delete` removes the Note row; PostgreSQL `ON DELETE CASCADE` deletes all child rows in `attachments` atomically. If the Note is missing or belongs to another Owner, `404 Not Found` is returned and no storage objects are touched.
+3. After the Note delete commits, `AttachmentObjectCleanup` deletes every collected object in the background. On the web client, `NoteDetail` also drops the Note's cached attachment query from TanStack Query.
+
+## 24-hour Pending Attachment cleanup
+
+If an Owner presigns an upload and closes the tab before confirming, the row stays `pending` and never appears in `GET /api/v1/notes/{noteId}/attachments`.
+
+- `AttachmentCleanupLifecycle` runs `AttachmentService.cleanupExpiredPending()` periodically on `ATTACHMENT_CLEANUP_INTERVAL` (default `1h`, set `0` to disable the timer) for rows older than `ATTACHMENT_PENDING_TTL` (default `24h`).
+- Queries hit the partial index `idx_attachments_pending_created` (`WHERE status = 'pending'`).
+- For each expired Pending Attachment, the reaper calls `storage.deleteObject` **before** `DELETE FROM attachments WHERE id = $1 AND status = 'pending'`. If object storage is temporarily unreachable, the row stays in PostgreSQL for the next sweep instead of orphaning the object, and a `ready` Attachment is never removed.
+
+## Where the code lives
+
+<FileTree>
+
+- apps
+  - api/src
+    - config/config.ts `ATTACHMENT_PENDING_TTL` and `ATTACHMENT_CLEANUP_INTERVAL`
+    - modules/attachment/
+      - domain/ `AttachmentObjectCleanup`, `AttachmentService.remove`, `cleanupExpiredPending`, `createNoteAttachmentCleanup`
+      - infrastructure/ `PrismaAttachmentRepository` delete and expired-pending queries, MinIO cleanup integration tests
+      - presentation/ `DELETE /api/v1/notes/:noteId/attachments/:attachmentId` (`@TsExtension()`)
+      - attachment.module.ts `AttachmentCleanupLifecycle` periodic reaper and shutdown drain
+    - modules/note/domain/note.service.ts `NoteAttachmentCleanupPort` hook on Note delete
+  - web-e2e/src/notes/attachments.spec.ts E2E proving Attachment removal, Note Version isolation, and MinIO deletion on Attachment and Note delete
+- libs
+  - web-feature-attachments/src/note-attachments/
+    - note-attachments.tsx Remove button, cache updates, preview cleanup, lazy dialog
+    - remove-attachment-dialog.tsx localized confirmation dialog
+  - web-i18n/messages/
+    - note-attachments/ English and Vietnamese Remove labels
+    - remove-attachment-dialog/ English and Vietnamese dialog texts
+
+</FileTree>
+
+<Aside title="Rules">
+  Cleanup guarantees are enforced by [API attachment
+  rules](/rules/api-attachments/#background-object-cleanup) and [expired pending
+  rules](/rules/api-attachments/#expire-pending-attachments).
+</Aside>
+
+## Test it
+
+```bash
+# API unit + HTTP tests (MemoryObjectStorage)
+bunx nx run api:test
+
+# Real PostgreSQL 16 + real MinIO integration tests (proves empty bucket after cleanup)
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 \
+TEST_S3_ENDPOINT=http://localhost:9000 \
+bunx nx run api:test
+
+# Chromium component tests with MSW
+bunx nx run web-feature-attachments:test
+
+# Full-stack E2E against real API, Postgres 16 and MinIO
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/c3 bunx nx run web-e2e:e2e
+```
