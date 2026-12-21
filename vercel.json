@@ -3,7 +3,7 @@
   "bunVersion": "1.x",
   "regions": ["sin1"],
   "installCommand": "bun install --frozen-lockfile && bun run prisma:generate",
-  "buildCommand": "mkdir -p public && printf 'User-agent: *\\nDisallow:\\n' > public/robots.txt",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ] && [ -n \"$DATABASE_URL\" ]; then bun run --cwd apps/api prisma:deploy; fi && mkdir -p public && printf 'User-agent: *\\nDisallow:\\n' > public/robots.txt",
   "outputDirectory": "public",
   "rewrites": [
     {
