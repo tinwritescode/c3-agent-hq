@@ -4888,6 +4888,1498 @@
           "C3 TS Extension"
         ]
       }
+    },
+    "/api/v1/agent-threads": {
+      "get": {
+        "description": "Returns all persistent multi-agent conversation threads belonging to the authenticated Owner, ordered most recently active first.",
+        "operationId": "list-agent-threads",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentThreadListResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Agent Threads for the authenticated Owner",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      },
+      "post": {
+        "description": "Creates a persistent Owner-scoped Agent Thread for multi-agent Mission Chat.",
+        "operationId": "create-agent-thread",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAgentThreadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentThreadResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadTooLargeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a new Agent Thread",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/agent-threads/{threadId}": {
+      "get": {
+        "description": "Hydrates an Agent Thread belonging to the authenticated Owner including all messages, runs, and the latest run steps, Sub-Agent Spans, and Tool Approvals.",
+        "operationId": "get-agent-thread",
+        "parameters": [
+          {
+            "name": "threadId",
+            "required": true,
+            "in": "path",
+            "description": "Agent Thread UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentThreadDetailResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get an Agent Thread with messages and latest run trace",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      },
+      "delete": {
+        "description": "Cancels any active Agent Run in the thread and deletes the thread with all associated messages, runs, steps, and Sub-Agent Spans.",
+        "operationId": "delete-agent-thread",
+        "parameters": [
+          {
+            "name": "threadId",
+            "required": true,
+            "in": "path",
+            "description": "Agent Thread UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Agent Thread deleted successfully",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete an Agent Thread",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/agent-threads/{threadId}/runs": {
+      "post": {
+        "description": "Persists the Owner message into the Agent Thread and launches an orchestrated multi-agent run supporting @mention Agent Handoffs, parallel Sub-Agents, and configurable guardrails.",
+        "operationId": "start-agent-run",
+        "parameters": [
+          {
+            "name": "threadId",
+            "required": true,
+            "in": "path",
+            "description": "Agent Thread UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartAgentRunDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartAgentRunResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadTooLargeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Send an Owner message and start an Agent Run",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/agent-runs/{runId}": {
+      "get": {
+        "description": "Returns the Agent Run along with all messages, ordered steps, Sub-Agent Spans, and Tool Approvals for reload or reconnect hydration.",
+        "operationId": "get-agent-run",
+        "parameters": [
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "description": "Agent Run UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunDetailResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Hydrate full Agent Run state and trace",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/agent-runs/{runId}/cancel": {
+      "post": {
+        "description": "Cooperatively aborts an active Agent Run and any in-flight Sub-Agents, emitting a terminal run_cancelled SSE event.",
+        "operationId": "cancel-agent-run",
+        "parameters": [
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "description": "Agent Run UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Cancel an active Agent Run",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/agent-runs/{runId}/events": {
+      "get": {
+        "description": "Streams token deltas, agent state updates, @mention Agent Handoffs, Sub-Agent Spans, execution steps, Tool Approvals, and terminal run outcomes over SSE (ADR 0009). Replays buffered events or emits persisted terminal state on reconnect.",
+        "operationId": "stream-agent-run-events",
+        "parameters": [
+          {
+            "name": "runId",
+            "required": true,
+            "in": "path",
+            "description": "Agent Run UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream for the requested Owner-scoped Agent Run",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunEventDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stream live Agent Run events (Server-Sent Events)",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
     }
   },
   "info": {
@@ -6729,6 +8221,3598 @@
           "model"
         ],
         "additionalProperties": false
+      },
+      "AgentThreadListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Agent Thread UUID",
+                  "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier",
+                  "example": "demo"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Display title of the Agent Thread",
+                  "example": "Architecture audit"
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp",
+                  "example": "2026-12-22T08:00:00Z"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "description": "UTC last activity timestamp",
+                  "example": "2026-12-22T08:00:00Z"
+                }
+              },
+              "required": [
+                "id",
+                "owner_id",
+                "title",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            "description": "Owner-scoped Agent Threads ordered most recently updated first"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CreateAgentThreadDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "description": "Optional display title for the Agent Thread",
+            "example": "Architecture audit for Agent HQ",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentThreadResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Unique Agent Thread UUID",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "owner_id": {
+            "type": "string",
+            "description": "Authenticated owner subject identifier",
+            "example": "demo"
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title of the Agent Thread",
+            "example": "Architecture audit"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "UTC creation timestamp",
+            "example": "2026-12-22T08:00:00Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "UTC last activity timestamp",
+            "example": "2026-12-22T08:00:00Z"
+          }
+        },
+        "required": [
+          "id",
+          "owner_id",
+          "title",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "AgentThreadDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "thread": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Unique Agent Thread UUID",
+                "example": "550e8400-e29b-41d4-a716-446655440000"
+              },
+              "owner_id": {
+                "type": "string",
+                "description": "Authenticated owner subject identifier",
+                "example": "demo"
+              },
+              "title": {
+                "type": "string",
+                "description": "Display title of the Agent Thread",
+                "example": "Architecture audit"
+              },
+              "created_at": {
+                "type": "string",
+                "description": "UTC creation timestamp",
+                "example": "2026-12-22T08:00:00Z"
+              },
+              "updated_at": {
+                "type": "string",
+                "description": "UTC last activity timestamp",
+                "example": "2026-12-22T08:00:00Z"
+              }
+            },
+            "required": [
+              "id",
+              "owner_id",
+              "title",
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Agent Message UUID"
+                },
+                "thread_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Thread UUID"
+                },
+                "run_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Associated Agent Run UUID, if any"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "owner",
+                    "agent",
+                    "system",
+                    "tool"
+                  ],
+                  "description": "Sender role in the Agent Thread",
+                  "example": "agent"
+                },
+                "agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Sending Agent UUID for agent messages"
+                },
+                "target_agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Target Agent UUID for directed messages or handoffs"
+                },
+                "agent_handle": {
+                  "description": "Sending Agent @handle without leading @",
+                  "example": "lead",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_agent_handle": {
+                  "description": "Target Agent @handle without leading @",
+                  "example": "researcher",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Markdown message body"
+                },
+                "metadata": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Structured message metadata (mentions, active skills, token counts)"
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "thread_id",
+                "run_id",
+                "owner_id",
+                "role",
+                "agent_id",
+                "target_agent_id",
+                "agent_handle",
+                "target_agent_handle",
+                "content",
+                "metadata",
+                "created_at"
+              ]
+            }
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Agent Run UUID",
+                  "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "thread_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Thread UUID",
+                  "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier",
+                  "example": "demo"
+                },
+                "root_agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "UUID of the initial specialist Agent handling this run"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "awaiting_approval",
+                    "completed",
+                    "failed",
+                    "cancelled"
+                  ],
+                  "description": "Current lifecycle status of the Agent Run",
+                  "example": "running"
+                },
+                "active_skill_handles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Skill handles explicitly invoked for this Agent Run",
+                  "example": [
+                    "deep-research"
+                  ]
+                },
+                "max_hops": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Configured maximum Agent Handoff depth",
+                  "example": 3
+                },
+                "max_steps": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Configured maximum step count budget",
+                  "example": 12
+                },
+                "hop_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Number of Agent Handoffs executed so far",
+                  "example": 1
+                },
+                "step_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Number of orchestration steps executed so far",
+                  "example": 2
+                },
+                "error_message": {
+                  "type": "string",
+                  "description": "Guardrail, cancellation, or error reason when non-empty",
+                  "example": ""
+                },
+                "started_at": {
+                  "description": "UTC start timestamp, or null while queued",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "completed_at": {
+                  "description": "UTC completion timestamp, or null while active",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "description": "UTC last update timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "thread_id",
+                "owner_id",
+                "root_agent_id",
+                "status",
+                "active_skill_handles",
+                "max_hops",
+                "max_steps",
+                "hop_count",
+                "step_count",
+                "error_message",
+                "started_at",
+                "completed_at",
+                "created_at",
+                "updated_at"
+              ]
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Agent Run Step UUID"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Run UUID"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Zero-based execution order within the Agent Run",
+                  "example": 0
+                },
+                "step_type": {
+                  "type": "string",
+                  "enum": [
+                    "agent_turn",
+                    "handoff",
+                    "sub_agent_fanout",
+                    "tool_call",
+                    "approval_gate",
+                    "guardrail",
+                    "error"
+                  ],
+                  "description": "Category of execution step recorded in the Live Trace",
+                  "example": "agent_turn"
+                },
+                "agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Acting Agent UUID, if applicable"
+                },
+                "target_agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Receiving Agent UUID for handoff steps"
+                },
+                "agent_handle": {
+                  "description": "Acting Agent @handle without leading @",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_agent_handle": {
+                  "description": "Receiving Agent @handle without leading @",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connector_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Connector UUID for tool call steps"
+                },
+                "tool_name": {
+                  "type": "string",
+                  "description": "Tool name invoked during this step, if any"
+                },
+                "input": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Structured step input summary"
+                },
+                "output": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Structured step output summary"
+                },
+                "latency_ms": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Measured step execution latency in milliseconds"
+                },
+                "token_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Reported or estimated token count for this step"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "running",
+                    "completed",
+                    "failed",
+                    "cancelled",
+                    "awaiting_approval"
+                  ],
+                  "description": "Step outcome status",
+                  "example": "completed"
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "run_id",
+                "owner_id",
+                "sequence",
+                "step_type",
+                "agent_id",
+                "target_agent_id",
+                "agent_handle",
+                "target_agent_handle",
+                "connector_id",
+                "tool_name",
+                "input",
+                "output",
+                "latency_ms",
+                "token_count",
+                "status",
+                "created_at"
+              ]
+            }
+          },
+          "sub_agent_spans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Sub-Agent Span UUID"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Run UUID"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "parent_agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Parent Agent UUID that spawned this Sub-Agent"
+                },
+                "parent_agent_handle": {
+                  "description": "Parent Agent @handle without leading @",
+                  "example": "researcher",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Display label of the ephemeral Sub-Agent worker",
+                  "example": "Security & Isolation Worker"
+                },
+                "task": {
+                  "type": "string",
+                  "description": "Isolated sub-task assigned to this Sub-Agent"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "completed",
+                    "failed",
+                    "cancelled"
+                  ],
+                  "description": "Lifecycle status of the Sub-Agent Span",
+                  "example": "completed"
+                },
+                "result_text": {
+                  "type": "string",
+                  "description": "Structured finding rolled back to the parent Agent"
+                },
+                "metadata": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Execution metadata for this Sub-Agent Span"
+                },
+                "started_at": {
+                  "description": "UTC start timestamp",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "completed_at": {
+                  "description": "UTC completion timestamp",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "run_id",
+                "owner_id",
+                "parent_agent_id",
+                "parent_agent_handle",
+                "label",
+                "task",
+                "status",
+                "result_text",
+                "metadata",
+                "started_at",
+                "completed_at",
+                "created_at"
+              ]
+            }
+          },
+          "tool_approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Tool Approval UUID"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Run UUID"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Requesting Agent UUID"
+                },
+                "connector_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Target Connector UUID"
+                },
+                "tool_name": {
+                  "type": "string",
+                  "description": "Name of the tool awaiting or granted approval"
+                },
+                "arguments": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Tool call arguments presented for Owner approval"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "rejected"
+                  ],
+                  "description": "Approval decision status",
+                  "example": "pending"
+                },
+                "decision_note": {
+                  "type": "string",
+                  "description": "Optional Owner decision note"
+                },
+                "result": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Tool execution result once approved and executed"
+                },
+                "decided_at": {
+                  "description": "UTC timestamp of Owner decision",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "run_id",
+                "owner_id",
+                "agent_id",
+                "connector_id",
+                "tool_name",
+                "arguments",
+                "status",
+                "decision_note",
+                "result",
+                "decided_at",
+                "created_at"
+              ]
+            }
+          }
+        },
+        "required": [
+          "thread",
+          "messages",
+          "runs",
+          "steps",
+          "sub_agent_spans",
+          "tool_approvals"
+        ]
+      },
+      "StartAgentRunDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Owner prompt message; may contain @agent mentions and /skill invocations",
+            "example": "@lead Run a parallel architecture audit and hand off to @reviewer.",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "target_agent_handle": {
+            "description": "Optional explicit root Agent @handle (leading @ optional)",
+            "example": "lead",
+            "minLength": 2,
+            "maxLength": 32,
+            "type": "string"
+          },
+          "skill_handles": {
+            "description": "Optional Skill handles to overlay on this Agent Run",
+            "example": [
+              "architecture-review"
+            ],
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 32
+            }
+          },
+          "max_hops": {
+            "description": "Maximum Agent-to-Agent handoff hops permitted in this Agent Run (default 3)",
+            "example": 3,
+            "minimum": 1,
+            "maximum": 10,
+            "type": "integer"
+          },
+          "max_steps": {
+            "description": "Maximum orchestration steps permitted in this Agent Run (default 12)",
+            "example": 12,
+            "minimum": 1,
+            "maximum": 50,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "StartAgentRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Unique Agent Run UUID",
+                "example": "660e8400-e29b-41d4-a716-446655440000"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Parent Agent Thread UUID",
+                "example": "550e8400-e29b-41d4-a716-446655440000"
+              },
+              "owner_id": {
+                "type": "string",
+                "description": "Authenticated owner subject identifier",
+                "example": "demo"
+              },
+              "root_agent_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "UUID of the initial specialist Agent handling this run"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "awaiting_approval",
+                  "completed",
+                  "failed",
+                  "cancelled"
+                ],
+                "description": "Current lifecycle status of the Agent Run",
+                "example": "running"
+              },
+              "active_skill_handles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Skill handles explicitly invoked for this Agent Run",
+                "example": [
+                  "deep-research"
+                ]
+              },
+              "max_hops": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Configured maximum Agent Handoff depth",
+                "example": 3
+              },
+              "max_steps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Configured maximum step count budget",
+                "example": 12
+              },
+              "hop_count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Number of Agent Handoffs executed so far",
+                "example": 1
+              },
+              "step_count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Number of orchestration steps executed so far",
+                "example": 2
+              },
+              "error_message": {
+                "type": "string",
+                "description": "Guardrail, cancellation, or error reason when non-empty",
+                "example": ""
+              },
+              "started_at": {
+                "description": "UTC start timestamp, or null while queued",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "description": "UTC completion timestamp, or null while active",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "description": "UTC creation timestamp"
+              },
+              "updated_at": {
+                "type": "string",
+                "description": "UTC last update timestamp"
+              }
+            },
+            "required": [
+              "id",
+              "thread_id",
+              "owner_id",
+              "root_agent_id",
+              "status",
+              "active_skill_handles",
+              "max_hops",
+              "max_steps",
+              "hop_count",
+              "step_count",
+              "error_message",
+              "started_at",
+              "completed_at",
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "owner_message": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Unique Agent Message UUID"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Parent Agent Thread UUID"
+              },
+              "run_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Associated Agent Run UUID, if any"
+              },
+              "owner_id": {
+                "type": "string",
+                "description": "Authenticated owner subject identifier"
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "owner",
+                  "agent",
+                  "system",
+                  "tool"
+                ],
+                "description": "Sender role in the Agent Thread",
+                "example": "agent"
+              },
+              "agent_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Sending Agent UUID for agent messages"
+              },
+              "target_agent_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Target Agent UUID for directed messages or handoffs"
+              },
+              "agent_handle": {
+                "description": "Sending Agent @handle without leading @",
+                "example": "lead",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target_agent_handle": {
+                "description": "Target Agent @handle without leading @",
+                "example": "researcher",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "content": {
+                "type": "string",
+                "description": "Markdown message body"
+              },
+              "metadata": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {},
+                "description": "Structured message metadata (mentions, active skills, token counts)"
+              },
+              "created_at": {
+                "type": "string",
+                "description": "UTC creation timestamp"
+              }
+            },
+            "required": [
+              "id",
+              "thread_id",
+              "run_id",
+              "owner_id",
+              "role",
+              "agent_id",
+              "target_agent_id",
+              "agent_handle",
+              "target_agent_handle",
+              "content",
+              "metadata",
+              "created_at"
+            ]
+          }
+        },
+        "required": [
+          "run",
+          "owner_message"
+        ]
+      },
+      "AgentRunEventDto": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "run_started"
+              },
+              "root_agent_handle": {
+                "type": "string"
+              },
+              "active_skill_handles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "max_hops": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "max_steps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "root_agent_handle",
+              "active_skill_handles",
+              "max_hops",
+              "max_steps"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "agent_state"
+              },
+              "agent_handle": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "idle",
+                  "thinking",
+                  "responding",
+                  "handoff",
+                  "delegating",
+                  "using_tool",
+                  "awaiting_approval",
+                  "done",
+                  "error"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "agent_handle",
+              "state",
+              "detail"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "token_delta"
+              },
+              "agent_handle": {
+                "type": "string"
+              },
+              "message_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "delta": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "agent_handle",
+              "message_id",
+              "delta"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "message_created"
+              },
+              "message": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Agent Message UUID"
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Thread UUID"
+                  },
+                  "run_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Associated Agent Run UUID, if any"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "owner",
+                      "agent",
+                      "system",
+                      "tool"
+                    ],
+                    "description": "Sender role in the Agent Thread",
+                    "example": "agent"
+                  },
+                  "agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Sending Agent UUID for agent messages"
+                  },
+                  "target_agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Target Agent UUID for directed messages or handoffs"
+                  },
+                  "agent_handle": {
+                    "description": "Sending Agent @handle without leading @",
+                    "example": "lead",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "target_agent_handle": {
+                    "description": "Target Agent @handle without leading @",
+                    "example": "researcher",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Markdown message body"
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Structured message metadata (mentions, active skills, token counts)"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "thread_id",
+                  "run_id",
+                  "owner_id",
+                  "role",
+                  "agent_id",
+                  "target_agent_id",
+                  "agent_handle",
+                  "target_agent_handle",
+                  "content",
+                  "metadata",
+                  "created_at"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "message"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "handoff"
+              },
+              "from_agent_handle": {
+                "type": "string"
+              },
+              "to_agent_handle": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "hop_count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "from_agent_handle",
+              "to_agent_handle",
+              "reason",
+              "hop_count"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "sub_agent_spawned"
+              },
+              "span": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Sub-Agent Span UUID"
+                  },
+                  "run_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Run UUID"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier"
+                  },
+                  "parent_agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Parent Agent UUID that spawned this Sub-Agent"
+                  },
+                  "parent_agent_handle": {
+                    "description": "Parent Agent @handle without leading @",
+                    "example": "researcher",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Display label of the ephemeral Sub-Agent worker",
+                    "example": "Security & Isolation Worker"
+                  },
+                  "task": {
+                    "type": "string",
+                    "description": "Isolated sub-task assigned to this Sub-Agent"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "running",
+                      "completed",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "description": "Lifecycle status of the Sub-Agent Span",
+                    "example": "completed"
+                  },
+                  "result_text": {
+                    "type": "string",
+                    "description": "Structured finding rolled back to the parent Agent"
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Execution metadata for this Sub-Agent Span"
+                  },
+                  "started_at": {
+                    "description": "UTC start timestamp",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "completed_at": {
+                    "description": "UTC completion timestamp",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "run_id",
+                  "owner_id",
+                  "parent_agent_id",
+                  "parent_agent_handle",
+                  "label",
+                  "task",
+                  "status",
+                  "result_text",
+                  "metadata",
+                  "started_at",
+                  "completed_at",
+                  "created_at"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "span"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "sub_agent_updated"
+              },
+              "span": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Sub-Agent Span UUID"
+                  },
+                  "run_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Run UUID"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier"
+                  },
+                  "parent_agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Parent Agent UUID that spawned this Sub-Agent"
+                  },
+                  "parent_agent_handle": {
+                    "description": "Parent Agent @handle without leading @",
+                    "example": "researcher",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "Display label of the ephemeral Sub-Agent worker",
+                    "example": "Security & Isolation Worker"
+                  },
+                  "task": {
+                    "type": "string",
+                    "description": "Isolated sub-task assigned to this Sub-Agent"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "running",
+                      "completed",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "description": "Lifecycle status of the Sub-Agent Span",
+                    "example": "completed"
+                  },
+                  "result_text": {
+                    "type": "string",
+                    "description": "Structured finding rolled back to the parent Agent"
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Execution metadata for this Sub-Agent Span"
+                  },
+                  "started_at": {
+                    "description": "UTC start timestamp",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "completed_at": {
+                    "description": "UTC completion timestamp",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "run_id",
+                  "owner_id",
+                  "parent_agent_id",
+                  "parent_agent_handle",
+                  "label",
+                  "task",
+                  "status",
+                  "result_text",
+                  "metadata",
+                  "started_at",
+                  "completed_at",
+                  "created_at"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "span"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "step_recorded"
+              },
+              "step": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Agent Run Step UUID"
+                  },
+                  "run_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Run UUID"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier"
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Zero-based execution order within the Agent Run",
+                    "example": 0
+                  },
+                  "step_type": {
+                    "type": "string",
+                    "enum": [
+                      "agent_turn",
+                      "handoff",
+                      "sub_agent_fanout",
+                      "tool_call",
+                      "approval_gate",
+                      "guardrail",
+                      "error"
+                    ],
+                    "description": "Category of execution step recorded in the Live Trace",
+                    "example": "agent_turn"
+                  },
+                  "agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Acting Agent UUID, if applicable"
+                  },
+                  "target_agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Receiving Agent UUID for handoff steps"
+                  },
+                  "agent_handle": {
+                    "description": "Acting Agent @handle without leading @",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "target_agent_handle": {
+                    "description": "Receiving Agent @handle without leading @",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "connector_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Connector UUID for tool call steps"
+                  },
+                  "tool_name": {
+                    "type": "string",
+                    "description": "Tool name invoked during this step, if any"
+                  },
+                  "input": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Structured step input summary"
+                  },
+                  "output": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Structured step output summary"
+                  },
+                  "latency_ms": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Measured step execution latency in milliseconds"
+                  },
+                  "token_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Reported or estimated token count for this step"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "running",
+                      "completed",
+                      "failed",
+                      "cancelled",
+                      "awaiting_approval"
+                    ],
+                    "description": "Step outcome status",
+                    "example": "completed"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "run_id",
+                  "owner_id",
+                  "sequence",
+                  "step_type",
+                  "agent_id",
+                  "target_agent_id",
+                  "agent_handle",
+                  "target_agent_handle",
+                  "connector_id",
+                  "tool_name",
+                  "input",
+                  "output",
+                  "latency_ms",
+                  "token_count",
+                  "status",
+                  "created_at"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "step"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "tool_call"
+              },
+              "agent_handle": {
+                "type": "string"
+              },
+              "connector_slug": {
+                "type": "string"
+              },
+              "tool_name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "completed",
+                  "failed",
+                  "cancelled",
+                  "awaiting_approval"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "agent_handle",
+              "connector_slug",
+              "tool_name",
+              "status",
+              "summary"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "approval_requested"
+              },
+              "approval": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Tool Approval UUID"
+                  },
+                  "run_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Run UUID"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier"
+                  },
+                  "agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Requesting Agent UUID"
+                  },
+                  "connector_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Target Connector UUID"
+                  },
+                  "tool_name": {
+                    "type": "string",
+                    "description": "Name of the tool awaiting or granted approval"
+                  },
+                  "arguments": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Tool call arguments presented for Owner approval"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "approved",
+                      "rejected"
+                    ],
+                    "description": "Approval decision status",
+                    "example": "pending"
+                  },
+                  "decision_note": {
+                    "type": "string",
+                    "description": "Optional Owner decision note"
+                  },
+                  "result": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Tool execution result once approved and executed"
+                  },
+                  "decided_at": {
+                    "description": "UTC timestamp of Owner decision",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "run_id",
+                  "owner_id",
+                  "agent_id",
+                  "connector_id",
+                  "tool_name",
+                  "arguments",
+                  "status",
+                  "decision_note",
+                  "result",
+                  "decided_at",
+                  "created_at"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "approval"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "approval_resolved"
+              },
+              "approval": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Tool Approval UUID"
+                  },
+                  "run_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Run UUID"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier"
+                  },
+                  "agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Requesting Agent UUID"
+                  },
+                  "connector_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Target Connector UUID"
+                  },
+                  "tool_name": {
+                    "type": "string",
+                    "description": "Name of the tool awaiting or granted approval"
+                  },
+                  "arguments": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Tool call arguments presented for Owner approval"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "approved",
+                      "rejected"
+                    ],
+                    "description": "Approval decision status",
+                    "example": "pending"
+                  },
+                  "decision_note": {
+                    "type": "string",
+                    "description": "Optional Owner decision note"
+                  },
+                  "result": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "Tool execution result once approved and executed"
+                  },
+                  "decided_at": {
+                    "description": "UTC timestamp of Owner decision",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "run_id",
+                  "owner_id",
+                  "agent_id",
+                  "connector_id",
+                  "tool_name",
+                  "arguments",
+                  "status",
+                  "decision_note",
+                  "result",
+                  "decided_at",
+                  "created_at"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "approval"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "run_completed"
+              },
+              "run": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Agent Run UUID",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Thread UUID",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier",
+                    "example": "demo"
+                  },
+                  "root_agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "UUID of the initial specialist Agent handling this run"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "running",
+                      "awaiting_approval",
+                      "completed",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "description": "Current lifecycle status of the Agent Run",
+                    "example": "running"
+                  },
+                  "active_skill_handles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Skill handles explicitly invoked for this Agent Run",
+                    "example": [
+                      "deep-research"
+                    ]
+                  },
+                  "max_hops": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Configured maximum Agent Handoff depth",
+                    "example": 3
+                  },
+                  "max_steps": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Configured maximum step count budget",
+                    "example": 12
+                  },
+                  "hop_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of Agent Handoffs executed so far",
+                    "example": 1
+                  },
+                  "step_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of orchestration steps executed so far",
+                    "example": 2
+                  },
+                  "error_message": {
+                    "type": "string",
+                    "description": "Guardrail, cancellation, or error reason when non-empty",
+                    "example": ""
+                  },
+                  "started_at": {
+                    "description": "UTC start timestamp, or null while queued",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "completed_at": {
+                    "description": "UTC completion timestamp, or null while active",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "description": "UTC last update timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "thread_id",
+                  "owner_id",
+                  "root_agent_id",
+                  "status",
+                  "active_skill_handles",
+                  "max_hops",
+                  "max_steps",
+                  "hop_count",
+                  "step_count",
+                  "error_message",
+                  "started_at",
+                  "completed_at",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "run"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "run_cancelled"
+              },
+              "run": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Agent Run UUID",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Thread UUID",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier",
+                    "example": "demo"
+                  },
+                  "root_agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "UUID of the initial specialist Agent handling this run"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "running",
+                      "awaiting_approval",
+                      "completed",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "description": "Current lifecycle status of the Agent Run",
+                    "example": "running"
+                  },
+                  "active_skill_handles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Skill handles explicitly invoked for this Agent Run",
+                    "example": [
+                      "deep-research"
+                    ]
+                  },
+                  "max_hops": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Configured maximum Agent Handoff depth",
+                    "example": 3
+                  },
+                  "max_steps": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Configured maximum step count budget",
+                    "example": 12
+                  },
+                  "hop_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of Agent Handoffs executed so far",
+                    "example": 1
+                  },
+                  "step_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of orchestration steps executed so far",
+                    "example": 2
+                  },
+                  "error_message": {
+                    "type": "string",
+                    "description": "Guardrail, cancellation, or error reason when non-empty",
+                    "example": ""
+                  },
+                  "started_at": {
+                    "description": "UTC start timestamp, or null while queued",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "completed_at": {
+                    "description": "UTC completion timestamp, or null while active",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "description": "UTC last update timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "thread_id",
+                  "owner_id",
+                  "root_agent_id",
+                  "status",
+                  "active_skill_handles",
+                  "max_hops",
+                  "max_steps",
+                  "hop_count",
+                  "step_count",
+                  "error_message",
+                  "started_at",
+                  "completed_at",
+                  "created_at",
+                  "updated_at"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "run",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "run_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "timestamp": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "const": "run_failed"
+              },
+              "run": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique Agent Run UUID",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Parent Agent Thread UUID",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier",
+                    "example": "demo"
+                  },
+                  "root_agent_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "UUID of the initial specialist Agent handling this run"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "running",
+                      "awaiting_approval",
+                      "completed",
+                      "failed",
+                      "cancelled"
+                    ],
+                    "description": "Current lifecycle status of the Agent Run",
+                    "example": "running"
+                  },
+                  "active_skill_handles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Skill handles explicitly invoked for this Agent Run",
+                    "example": [
+                      "deep-research"
+                    ]
+                  },
+                  "max_hops": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Configured maximum Agent Handoff depth",
+                    "example": 3
+                  },
+                  "max_steps": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Configured maximum step count budget",
+                    "example": 12
+                  },
+                  "hop_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of Agent Handoffs executed so far",
+                    "example": 1
+                  },
+                  "step_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of orchestration steps executed so far",
+                    "example": 2
+                  },
+                  "error_message": {
+                    "type": "string",
+                    "description": "Guardrail, cancellation, or error reason when non-empty",
+                    "example": ""
+                  },
+                  "started_at": {
+                    "description": "UTC start timestamp, or null while queued",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "completed_at": {
+                    "description": "UTC completion timestamp, or null while active",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "description": "UTC last update timestamp"
+                  }
+                },
+                "required": [
+                  "id",
+                  "thread_id",
+                  "owner_id",
+                  "root_agent_id",
+                  "status",
+                  "active_skill_handles",
+                  "max_hops",
+                  "max_steps",
+                  "hop_count",
+                  "step_count",
+                  "error_message",
+                  "started_at",
+                  "completed_at",
+                  "created_at",
+                  "updated_at"
+                ]
+              },
+              "error_message": {
+                "type": "string"
+              },
+              "guardrail_triggered": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "seq",
+              "run_id",
+              "thread_id",
+              "timestamp",
+              "type",
+              "run",
+              "error_message",
+              "guardrail_triggered"
+            ]
+          }
+        ]
+      },
+      "AgentRunDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Unique Agent Run UUID",
+                "example": "660e8400-e29b-41d4-a716-446655440000"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Parent Agent Thread UUID",
+                "example": "550e8400-e29b-41d4-a716-446655440000"
+              },
+              "owner_id": {
+                "type": "string",
+                "description": "Authenticated owner subject identifier",
+                "example": "demo"
+              },
+              "root_agent_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "UUID of the initial specialist Agent handling this run"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "running",
+                  "awaiting_approval",
+                  "completed",
+                  "failed",
+                  "cancelled"
+                ],
+                "description": "Current lifecycle status of the Agent Run",
+                "example": "running"
+              },
+              "active_skill_handles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Skill handles explicitly invoked for this Agent Run",
+                "example": [
+                  "deep-research"
+                ]
+              },
+              "max_hops": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Configured maximum Agent Handoff depth",
+                "example": 3
+              },
+              "max_steps": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Configured maximum step count budget",
+                "example": 12
+              },
+              "hop_count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Number of Agent Handoffs executed so far",
+                "example": 1
+              },
+              "step_count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Number of orchestration steps executed so far",
+                "example": 2
+              },
+              "error_message": {
+                "type": "string",
+                "description": "Guardrail, cancellation, or error reason when non-empty",
+                "example": ""
+              },
+              "started_at": {
+                "description": "UTC start timestamp, or null while queued",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "completed_at": {
+                "description": "UTC completion timestamp, or null while active",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "description": "UTC creation timestamp"
+              },
+              "updated_at": {
+                "type": "string",
+                "description": "UTC last update timestamp"
+              }
+            },
+            "required": [
+              "id",
+              "thread_id",
+              "owner_id",
+              "root_agent_id",
+              "status",
+              "active_skill_handles",
+              "max_hops",
+              "max_steps",
+              "hop_count",
+              "step_count",
+              "error_message",
+              "started_at",
+              "completed_at",
+              "created_at",
+              "updated_at"
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Agent Message UUID"
+                },
+                "thread_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Thread UUID"
+                },
+                "run_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Associated Agent Run UUID, if any"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "owner",
+                    "agent",
+                    "system",
+                    "tool"
+                  ],
+                  "description": "Sender role in the Agent Thread",
+                  "example": "agent"
+                },
+                "agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Sending Agent UUID for agent messages"
+                },
+                "target_agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Target Agent UUID for directed messages or handoffs"
+                },
+                "agent_handle": {
+                  "description": "Sending Agent @handle without leading @",
+                  "example": "lead",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_agent_handle": {
+                  "description": "Target Agent @handle without leading @",
+                  "example": "researcher",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "content": {
+                  "type": "string",
+                  "description": "Markdown message body"
+                },
+                "metadata": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Structured message metadata (mentions, active skills, token counts)"
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "thread_id",
+                "run_id",
+                "owner_id",
+                "role",
+                "agent_id",
+                "target_agent_id",
+                "agent_handle",
+                "target_agent_handle",
+                "content",
+                "metadata",
+                "created_at"
+              ]
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Agent Run Step UUID"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Run UUID"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Zero-based execution order within the Agent Run",
+                  "example": 0
+                },
+                "step_type": {
+                  "type": "string",
+                  "enum": [
+                    "agent_turn",
+                    "handoff",
+                    "sub_agent_fanout",
+                    "tool_call",
+                    "approval_gate",
+                    "guardrail",
+                    "error"
+                  ],
+                  "description": "Category of execution step recorded in the Live Trace",
+                  "example": "agent_turn"
+                },
+                "agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Acting Agent UUID, if applicable"
+                },
+                "target_agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Receiving Agent UUID for handoff steps"
+                },
+                "agent_handle": {
+                  "description": "Acting Agent @handle without leading @",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_agent_handle": {
+                  "description": "Receiving Agent @handle without leading @",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connector_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Connector UUID for tool call steps"
+                },
+                "tool_name": {
+                  "type": "string",
+                  "description": "Tool name invoked during this step, if any"
+                },
+                "input": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Structured step input summary"
+                },
+                "output": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Structured step output summary"
+                },
+                "latency_ms": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Measured step execution latency in milliseconds"
+                },
+                "token_count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Reported or estimated token count for this step"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "running",
+                    "completed",
+                    "failed",
+                    "cancelled",
+                    "awaiting_approval"
+                  ],
+                  "description": "Step outcome status",
+                  "example": "completed"
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "run_id",
+                "owner_id",
+                "sequence",
+                "step_type",
+                "agent_id",
+                "target_agent_id",
+                "agent_handle",
+                "target_agent_handle",
+                "connector_id",
+                "tool_name",
+                "input",
+                "output",
+                "latency_ms",
+                "token_count",
+                "status",
+                "created_at"
+              ]
+            }
+          },
+          "sub_agent_spans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Sub-Agent Span UUID"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Run UUID"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "parent_agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Parent Agent UUID that spawned this Sub-Agent"
+                },
+                "parent_agent_handle": {
+                  "description": "Parent Agent @handle without leading @",
+                  "example": "researcher",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Display label of the ephemeral Sub-Agent worker",
+                  "example": "Security & Isolation Worker"
+                },
+                "task": {
+                  "type": "string",
+                  "description": "Isolated sub-task assigned to this Sub-Agent"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "running",
+                    "completed",
+                    "failed",
+                    "cancelled"
+                  ],
+                  "description": "Lifecycle status of the Sub-Agent Span",
+                  "example": "completed"
+                },
+                "result_text": {
+                  "type": "string",
+                  "description": "Structured finding rolled back to the parent Agent"
+                },
+                "metadata": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Execution metadata for this Sub-Agent Span"
+                },
+                "started_at": {
+                  "description": "UTC start timestamp",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "completed_at": {
+                  "description": "UTC completion timestamp",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "run_id",
+                "owner_id",
+                "parent_agent_id",
+                "parent_agent_handle",
+                "label",
+                "task",
+                "status",
+                "result_text",
+                "metadata",
+                "started_at",
+                "completed_at",
+                "created_at"
+              ]
+            }
+          },
+          "tool_approvals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Tool Approval UUID"
+                },
+                "run_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Parent Agent Run UUID"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier"
+                },
+                "agent_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Requesting Agent UUID"
+                },
+                "connector_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Target Connector UUID"
+                },
+                "tool_name": {
+                  "type": "string",
+                  "description": "Name of the tool awaiting or granted approval"
+                },
+                "arguments": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Tool call arguments presented for Owner approval"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "approved",
+                    "rejected"
+                  ],
+                  "description": "Approval decision status",
+                  "example": "pending"
+                },
+                "decision_note": {
+                  "type": "string",
+                  "description": "Optional Owner decision note"
+                },
+                "result": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Tool execution result once approved and executed"
+                },
+                "decided_at": {
+                  "description": "UTC timestamp of Owner decision",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "run_id",
+                "owner_id",
+                "agent_id",
+                "connector_id",
+                "tool_name",
+                "arguments",
+                "status",
+                "decision_note",
+                "result",
+                "decided_at",
+                "created_at"
+              ]
+            }
+          }
+        },
+        "required": [
+          "run",
+          "messages",
+          "steps",
+          "sub_agent_spans",
+          "tool_approvals"
+        ]
+      },
+      "AgentRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Unique Agent Run UUID",
+            "example": "660e8400-e29b-41d4-a716-446655440000"
+          },
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Parent Agent Thread UUID",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "owner_id": {
+            "type": "string",
+            "description": "Authenticated owner subject identifier",
+            "example": "demo"
+          },
+          "root_agent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the initial specialist Agent handling this run"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "awaiting_approval",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "description": "Current lifecycle status of the Agent Run",
+            "example": "running"
+          },
+          "active_skill_handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Skill handles explicitly invoked for this Agent Run",
+            "example": [
+              "deep-research"
+            ]
+          },
+          "max_hops": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Configured maximum Agent Handoff depth",
+            "example": 3
+          },
+          "max_steps": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Configured maximum step count budget",
+            "example": 12
+          },
+          "hop_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of Agent Handoffs executed so far",
+            "example": 1
+          },
+          "step_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of orchestration steps executed so far",
+            "example": 2
+          },
+          "error_message": {
+            "type": "string",
+            "description": "Guardrail, cancellation, or error reason when non-empty",
+            "example": ""
+          },
+          "started_at": {
+            "description": "UTC start timestamp, or null while queued",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "description": "UTC completion timestamp, or null while active",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "UTC creation timestamp"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "UTC last update timestamp"
+          }
+        },
+        "required": [
+          "id",
+          "thread_id",
+          "owner_id",
+          "root_agent_id",
+          "status",
+          "active_skill_handles",
+          "max_hops",
+          "max_steps",
+          "hop_count",
+          "step_count",
+          "error_message",
+          "started_at",
+          "completed_at",
+          "created_at",
+          "updated_at"
+        ]
       },
       "BadRequestProblem": {
         "type": "object",

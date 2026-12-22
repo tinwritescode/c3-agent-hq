@@ -386,6 +386,691 @@ export const zUpdateOwnerLlmSettingsDto = z.object({
     clear_api_key: z.boolean().optional()
 });
 
+export const zAgentThreadListResponseDto = z.object({
+    items: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        title: z.string(),
+        created_at: z.string(),
+        updated_at: z.string()
+    }))
+});
+
+export const zCreateAgentThreadDto = z.object({
+    title: z.string().check(maxCodePoints(120)).optional()
+});
+
+export const zAgentThreadResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    title: z.string(),
+    created_at: z.string(),
+    updated_at: z.string()
+});
+
+export const zAgentThreadDetailResponseDto = z.object({
+    thread: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        title: z.string(),
+        created_at: z.string(),
+        updated_at: z.string()
+    }),
+    messages: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        owner_id: z.string(),
+        role: z.enum([
+            'owner',
+            'agent',
+            'system',
+            'tool'
+        ]),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        target_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
+        target_agent_handle: z.string().nullable(),
+        content: z.string(),
+        metadata: z.record(z.string(), z.unknown()),
+        created_at: z.string()
+    })),
+    runs: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        root_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        status: z.enum([
+            'queued',
+            'running',
+            'awaiting_approval',
+            'completed',
+            'failed',
+            'cancelled'
+        ]),
+        active_skill_handles: z.array(z.string()),
+        max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max_steps: z.int().gte(-9007199254740991).lte(9007199254740991),
+        hop_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        step_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        error_message: z.string(),
+        started_at: z.string().nullable(),
+        completed_at: z.string().nullable(),
+        created_at: z.string(),
+        updated_at: z.string()
+    })),
+    steps: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        sequence: z.int().gte(-9007199254740991).lte(9007199254740991),
+        step_type: z.enum([
+            'agent_turn',
+            'handoff',
+            'sub_agent_fanout',
+            'tool_call',
+            'approval_gate',
+            'guardrail',
+            'error'
+        ]),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        target_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
+        target_agent_handle: z.string().nullable(),
+        connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        tool_name: z.string(),
+        input: z.record(z.string(), z.unknown()),
+        output: z.record(z.string(), z.unknown()),
+        latency_ms: z.int().gte(-9007199254740991).lte(9007199254740991),
+        token_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        status: z.enum([
+            'running',
+            'completed',
+            'failed',
+            'cancelled',
+            'awaiting_approval'
+        ]),
+        created_at: z.string()
+    })),
+    sub_agent_spans: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        parent_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        parent_agent_handle: z.string().nullable(),
+        label: z.string(),
+        task: z.string(),
+        status: z.enum([
+            'queued',
+            'running',
+            'completed',
+            'failed',
+            'cancelled'
+        ]),
+        result_text: z.string(),
+        metadata: z.record(z.string(), z.unknown()),
+        started_at: z.string().nullable(),
+        completed_at: z.string().nullable(),
+        created_at: z.string()
+    })),
+    tool_approvals: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        tool_name: z.string(),
+        arguments: z.record(z.string(), z.unknown()),
+        status: z.enum([
+            'pending',
+            'approved',
+            'rejected'
+        ]),
+        decision_note: z.string(),
+        result: z.record(z.string(), z.unknown()),
+        decided_at: z.string().nullable(),
+        created_at: z.string()
+    }))
+});
+
+export const zStartAgentRunDto = z.object({
+    content: z.string().min(1).check(maxCodePoints(16000)),
+    target_agent_handle: z.string().min(2).check(maxCodePoints(32)).optional(),
+    skill_handles: z.array(z.string().min(2).check(maxCodePoints(32))).max(8).optional(),
+    max_hops: z.int().gte(1).lte(10).optional(),
+    max_steps: z.int().gte(1).lte(50).optional()
+});
+
+export const zStartAgentRunResponseDto = z.object({
+    run: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        root_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        status: z.enum([
+            'queued',
+            'running',
+            'awaiting_approval',
+            'completed',
+            'failed',
+            'cancelled'
+        ]),
+        active_skill_handles: z.array(z.string()),
+        max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max_steps: z.int().gte(-9007199254740991).lte(9007199254740991),
+        hop_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        step_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        error_message: z.string(),
+        started_at: z.string().nullable(),
+        completed_at: z.string().nullable(),
+        created_at: z.string(),
+        updated_at: z.string()
+    }),
+    owner_message: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        owner_id: z.string(),
+        role: z.enum([
+            'owner',
+            'agent',
+            'system',
+            'tool'
+        ]),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        target_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
+        target_agent_handle: z.string().nullable(),
+        content: z.string(),
+        metadata: z.record(z.string(), z.unknown()),
+        created_at: z.string()
+    })
+});
+
+export const zAgentRunEventDto = z.union([
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('run_started'),
+        root_agent_handle: z.string(),
+        active_skill_handles: z.array(z.string()),
+        max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max_steps: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('agent_state'),
+        agent_handle: z.string(),
+        state: z.enum([
+            'idle',
+            'thinking',
+            'responding',
+            'handoff',
+            'delegating',
+            'using_tool',
+            'awaiting_approval',
+            'done',
+            'error'
+        ]),
+        detail: z.string()
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('token_delta'),
+        agent_handle: z.string(),
+        message_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        delta: z.string()
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('message_created'),
+        message: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            owner_id: z.string(),
+            role: z.enum([
+                'owner',
+                'agent',
+                'system',
+                'tool'
+            ]),
+            agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            target_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            agent_handle: z.string().nullable(),
+            target_agent_handle: z.string().nullable(),
+            content: z.string(),
+            metadata: z.record(z.string(), z.unknown()),
+            created_at: z.string()
+        })
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('handoff'),
+        from_agent_handle: z.string(),
+        to_agent_handle: z.string(),
+        reason: z.string(),
+        hop_count: z.int().gte(-9007199254740991).lte(9007199254740991)
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('sub_agent_spawned'),
+        span: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            parent_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            parent_agent_handle: z.string().nullable(),
+            label: z.string(),
+            task: z.string(),
+            status: z.enum([
+                'queued',
+                'running',
+                'completed',
+                'failed',
+                'cancelled'
+            ]),
+            result_text: z.string(),
+            metadata: z.record(z.string(), z.unknown()),
+            started_at: z.string().nullable(),
+            completed_at: z.string().nullable(),
+            created_at: z.string()
+        })
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('sub_agent_updated'),
+        span: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            parent_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            parent_agent_handle: z.string().nullable(),
+            label: z.string(),
+            task: z.string(),
+            status: z.enum([
+                'queued',
+                'running',
+                'completed',
+                'failed',
+                'cancelled'
+            ]),
+            result_text: z.string(),
+            metadata: z.record(z.string(), z.unknown()),
+            started_at: z.string().nullable(),
+            completed_at: z.string().nullable(),
+            created_at: z.string()
+        })
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('step_recorded'),
+        step: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            sequence: z.int().gte(-9007199254740991).lte(9007199254740991),
+            step_type: z.enum([
+                'agent_turn',
+                'handoff',
+                'sub_agent_fanout',
+                'tool_call',
+                'approval_gate',
+                'guardrail',
+                'error'
+            ]),
+            agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            target_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            agent_handle: z.string().nullable(),
+            target_agent_handle: z.string().nullable(),
+            connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            tool_name: z.string(),
+            input: z.record(z.string(), z.unknown()),
+            output: z.record(z.string(), z.unknown()),
+            latency_ms: z.int().gte(-9007199254740991).lte(9007199254740991),
+            token_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            status: z.enum([
+                'running',
+                'completed',
+                'failed',
+                'cancelled',
+                'awaiting_approval'
+            ]),
+            created_at: z.string()
+        })
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('tool_call'),
+        agent_handle: z.string(),
+        connector_slug: z.string(),
+        tool_name: z.string(),
+        status: z.enum([
+            'running',
+            'completed',
+            'failed',
+            'cancelled',
+            'awaiting_approval'
+        ]),
+        summary: z.string()
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('approval_requested'),
+        approval: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            tool_name: z.string(),
+            arguments: z.record(z.string(), z.unknown()),
+            status: z.enum([
+                'pending',
+                'approved',
+                'rejected'
+            ]),
+            decision_note: z.string(),
+            result: z.record(z.string(), z.unknown()),
+            decided_at: z.string().nullable(),
+            created_at: z.string()
+        })
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('approval_resolved'),
+        approval: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            tool_name: z.string(),
+            arguments: z.record(z.string(), z.unknown()),
+            status: z.enum([
+                'pending',
+                'approved',
+                'rejected'
+            ]),
+            decision_note: z.string(),
+            result: z.record(z.string(), z.unknown()),
+            decided_at: z.string().nullable(),
+            created_at: z.string()
+        })
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('run_completed'),
+        run: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            root_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            status: z.enum([
+                'queued',
+                'running',
+                'awaiting_approval',
+                'completed',
+                'failed',
+                'cancelled'
+            ]),
+            active_skill_handles: z.array(z.string()),
+            max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max_steps: z.int().gte(-9007199254740991).lte(9007199254740991),
+            hop_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            step_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            error_message: z.string(),
+            started_at: z.string().nullable(),
+            completed_at: z.string().nullable(),
+            created_at: z.string(),
+            updated_at: z.string()
+        })
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('run_cancelled'),
+        run: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            root_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            status: z.enum([
+                'queued',
+                'running',
+                'awaiting_approval',
+                'completed',
+                'failed',
+                'cancelled'
+            ]),
+            active_skill_handles: z.array(z.string()),
+            max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max_steps: z.int().gte(-9007199254740991).lte(9007199254740991),
+            hop_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            step_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            error_message: z.string(),
+            started_at: z.string().nullable(),
+            completed_at: z.string().nullable(),
+            created_at: z.string(),
+            updated_at: z.string()
+        }),
+        reason: z.string()
+    }),
+    z.object({
+        seq: z.int().gte(1).lte(9007199254740991),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        timestamp: z.string(),
+        type: z.literal('run_failed'),
+        run: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            root_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            status: z.enum([
+                'queued',
+                'running',
+                'awaiting_approval',
+                'completed',
+                'failed',
+                'cancelled'
+            ]),
+            active_skill_handles: z.array(z.string()),
+            max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+            max_steps: z.int().gte(-9007199254740991).lte(9007199254740991),
+            hop_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            step_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            error_message: z.string(),
+            started_at: z.string().nullable(),
+            completed_at: z.string().nullable(),
+            created_at: z.string(),
+            updated_at: z.string()
+        }),
+        error_message: z.string(),
+        guardrail_triggered: z.boolean()
+    })
+]);
+
+export const zAgentRunDetailResponseDto = z.object({
+    run: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        root_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        status: z.enum([
+            'queued',
+            'running',
+            'awaiting_approval',
+            'completed',
+            'failed',
+            'cancelled'
+        ]),
+        active_skill_handles: z.array(z.string()),
+        max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+        max_steps: z.int().gte(-9007199254740991).lte(9007199254740991),
+        hop_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        step_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        error_message: z.string(),
+        started_at: z.string().nullable(),
+        completed_at: z.string().nullable(),
+        created_at: z.string(),
+        updated_at: z.string()
+    }),
+    messages: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        owner_id: z.string(),
+        role: z.enum([
+            'owner',
+            'agent',
+            'system',
+            'tool'
+        ]),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        target_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
+        target_agent_handle: z.string().nullable(),
+        content: z.string(),
+        metadata: z.record(z.string(), z.unknown()),
+        created_at: z.string()
+    })),
+    steps: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        sequence: z.int().gte(-9007199254740991).lte(9007199254740991),
+        step_type: z.enum([
+            'agent_turn',
+            'handoff',
+            'sub_agent_fanout',
+            'tool_call',
+            'approval_gate',
+            'guardrail',
+            'error'
+        ]),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        target_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
+        target_agent_handle: z.string().nullable(),
+        connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        tool_name: z.string(),
+        input: z.record(z.string(), z.unknown()),
+        output: z.record(z.string(), z.unknown()),
+        latency_ms: z.int().gte(-9007199254740991).lte(9007199254740991),
+        token_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+        status: z.enum([
+            'running',
+            'completed',
+            'failed',
+            'cancelled',
+            'awaiting_approval'
+        ]),
+        created_at: z.string()
+    })),
+    sub_agent_spans: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        parent_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        parent_agent_handle: z.string().nullable(),
+        label: z.string(),
+        task: z.string(),
+        status: z.enum([
+            'queued',
+            'running',
+            'completed',
+            'failed',
+            'cancelled'
+        ]),
+        result_text: z.string(),
+        metadata: z.record(z.string(), z.unknown()),
+        started_at: z.string().nullable(),
+        completed_at: z.string().nullable(),
+        created_at: z.string()
+    })),
+    tool_approvals: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        tool_name: z.string(),
+        arguments: z.record(z.string(), z.unknown()),
+        status: z.enum([
+            'pending',
+            'approved',
+            'rejected'
+        ]),
+        decision_note: z.string(),
+        result: z.record(z.string(), z.unknown()),
+        decided_at: z.string().nullable(),
+        created_at: z.string()
+    }))
+});
+
+export const zAgentRunResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    thread_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    root_agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+    status: z.enum([
+        'queued',
+        'running',
+        'awaiting_approval',
+        'completed',
+        'failed',
+        'cancelled'
+    ]),
+    active_skill_handles: z.array(z.string()),
+    max_hops: z.int().gte(-9007199254740991).lte(9007199254740991),
+    max_steps: z.int().gte(-9007199254740991).lte(9007199254740991),
+    hop_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+    step_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+    error_message: z.string(),
+    started_at: z.string().nullable(),
+    completed_at: z.string().nullable(),
+    created_at: z.string(),
+    updated_at: z.string()
+});
+
 export const zBadRequestProblem = z.object({
     title: z.string(),
     status: z.literal(400),
@@ -677,3 +1362,53 @@ export const zGetOwnerLlmSettingsResponse = zOwnerLlmSettingsResponseDto;
 export const zUpdateOwnerLlmSettingsBody = zUpdateOwnerLlmSettingsDto;
 
 export const zUpdateOwnerLlmSettingsResponse = zOwnerLlmSettingsResponseDto;
+
+export const zListAgentThreadsResponse = zAgentThreadListResponseDto;
+
+export const zCreateAgentThreadBody = zCreateAgentThreadDto;
+
+export const zCreateAgentThreadResponse = zAgentThreadResponseDto;
+
+export const zDeleteAgentThreadPath = z.object({
+    threadId: z.uuid()
+});
+
+/**
+ * Agent Thread deleted successfully
+ */
+export const zDeleteAgentThreadResponse = z.void();
+
+export const zGetAgentThreadPath = z.object({
+    threadId: z.uuid()
+});
+
+export const zGetAgentThreadResponse = zAgentThreadDetailResponseDto;
+
+export const zStartAgentRunBody = zStartAgentRunDto;
+
+export const zStartAgentRunPath = z.object({
+    threadId: z.uuid()
+});
+
+export const zStartAgentRunResponse = zStartAgentRunResponseDto;
+
+export const zGetAgentRunPath = z.object({
+    runId: z.uuid()
+});
+
+export const zGetAgentRunResponse = zAgentRunDetailResponseDto;
+
+export const zCancelAgentRunPath = z.object({
+    runId: z.uuid()
+});
+
+export const zCancelAgentRunResponse = zAgentRunResponseDto;
+
+export const zStreamAgentRunEventsPath = z.object({
+    runId: z.uuid()
+});
+
+/**
+ * Server-Sent Events stream for the requested Owner-scoped Agent Run
+ */
+export const zStreamAgentRunEventsResponse = zAgentRunEventDto;

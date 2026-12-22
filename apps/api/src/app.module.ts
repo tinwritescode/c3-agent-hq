@@ -3,6 +3,8 @@ import { type DynamicModule, Global, Module, type Provider } from '@nestjs/commo
 import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
 import { AgentHqModule } from './modules/agent-hq/agent-hq.module';
 import type { AgentHqRepository } from './modules/agent-hq/domain/agent-hq.repository';
+import type { AgentRunEventBus } from './modules/agent-hq/domain/agent-run-event.bus';
+import type { LlmProviderPort } from './modules/agent-hq/domain/llm-provider.port';
 import { SecretVault } from './modules/agent-hq/domain/secret-vault';
 import { AttachmentModule } from './modules/attachment/attachment.module';
 import {
@@ -55,6 +57,8 @@ export interface AppModuleOptions {
   readonly attachmentRepository?: AttachmentRepository | undefined;
   readonly objectStorage?: ObjectStoragePort | undefined;
   readonly agentHqRepository?: AgentHqRepository | undefined;
+  readonly agentLlmProvider?: LlmProviderPort | undefined;
+  readonly agentRunEventBus?: AgentRunEventBus | undefined;
   readonly secretVault?: SecretVault | undefined;
   readonly idempotencyStore: IdempotencyStore;
   readonly prismaService?: PrismaService | undefined;
@@ -139,6 +143,8 @@ export class AppModule {
         }),
         AgentHqModule.register({
           repository: options.agentHqRepository,
+          llmProvider: options.agentLlmProvider,
+          eventBus: options.agentRunEventBus,
           secretVault,
           defaultLlm: {
             provider: options.cfg.aiProvider,

@@ -14,6 +14,7 @@ import {
   DEFAULT_JWT_SECRET,
 } from '../config/config';
 import { InMemoryAgentHqRepository } from '../modules/agent-hq/domain/agent-hq.repository';
+import { AgentOrchestrationService } from '../modules/agent-hq/domain/agent-orchestration.service';
 import { MemoryNoteRepository } from '../modules/note/domain/note.repository';
 import { createOpenFeatureFlags } from '../platform/feature-flags/feature-flags.service';
 import { assertHttpServer, bootstrapHttpApp } from '../platform/httpserver/http-setup';
@@ -157,6 +158,8 @@ export async function startTestServer(
       attachmentRepository: options.attachmentRepository,
       objectStorage: options.objectStorage,
       agentHqRepository: options.agentHqRepository ?? new InMemoryAgentHqRepository(),
+      agentLlmProvider: options.agentLlmProvider,
+      agentRunEventBus: options.agentRunEventBus,
       secretVault: options.secretVault,
       idempotencyStore: options.idempotencyStore ?? new MemoryIdempotencyStore(),
       verifier: options.verifier,
@@ -186,6 +189,7 @@ export async function startTestServer(
     baseUrl,
     port,
     close: async () => {
+      await app.get(AgentOrchestrationService).drainActiveRuns();
       handle.dispose();
       await app.close();
     },

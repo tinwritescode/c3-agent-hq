@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { authMe, confirmNoteAttachment, createAgent, createNote, deleteAgent, deleteNote, deleteNoteAttachment, enqueueNoteImport, exportNotesCsv, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, healthCheck, issueToken, listAgents, listConnectors, listNoteAttachments, listNotes, listSkills, type Options, presignNoteAttachment, updateAgent, updateNote, updateOwnerLlmSettings } from '../sdk.gen';
-import type { AuthMeData, AuthMeError, AuthMeResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse } from '../types.gen';
+import { authMe, cancelAgentRun, confirmNoteAttachment, createAgent, createAgentThread, createNote, deleteAgent, deleteAgentThread, deleteNote, deleteNoteAttachment, enqueueNoteImport, exportNotesCsv, getAgentRun, getAgentThread, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, healthCheck, issueToken, listAgents, listAgentThreads, listConnectors, listNoteAttachments, listNotes, listSkills, type Options, presignNoteAttachment, startAgentRun, updateAgent, updateNote, updateOwnerLlmSettings } from '../sdk.gen';
+import type { AuthMeData, AuthMeError, AuthMeResponse, CancelAgentRunData, CancelAgentRunError, CancelAgentRunResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateAgentThreadData, CreateAgentThreadError, CreateAgentThreadResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteAgentThreadData, DeleteAgentThreadError, DeleteAgentThreadResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetAgentRunData, GetAgentRunError, GetAgentRunResponse, GetAgentThreadData, GetAgentThreadError, GetAgentThreadResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListAgentThreadsData, ListAgentThreadsError, ListAgentThreadsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, StartAgentRunData, StartAgentRunError, StartAgentRunResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -497,6 +497,142 @@ export const updateOwnerLlmSettingsMutation = (options?: Partial<Options<UpdateO
     const mutationOptions: UseMutationOptions<UpdateOwnerLlmSettingsResponse, UpdateOwnerLlmSettingsError, Options<UpdateOwnerLlmSettingsData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await updateOwnerLlmSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listAgentThreadsQueryKey = (options?: Options<ListAgentThreadsData>) => createQueryKey('listAgentThreads', options);
+
+/**
+ * List Agent Threads for the authenticated Owner
+ *
+ * Returns all persistent multi-agent conversation threads belonging to the authenticated Owner, ordered most recently active first.
+ */
+export const listAgentThreadsOptions = (options?: Options<ListAgentThreadsData>) => queryOptions<ListAgentThreadsResponse, ListAgentThreadsError, ListAgentThreadsResponse, ReturnType<typeof listAgentThreadsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listAgentThreads({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAgentThreadsQueryKey(options)
+});
+
+/**
+ * Create a new Agent Thread
+ *
+ * Creates a persistent Owner-scoped Agent Thread for multi-agent Mission Chat.
+ */
+export const createAgentThreadMutation = (options?: Partial<Options<CreateAgentThreadData>>): UseMutationOptions<CreateAgentThreadResponse, CreateAgentThreadError, Options<CreateAgentThreadData>> => {
+    const mutationOptions: UseMutationOptions<CreateAgentThreadResponse, CreateAgentThreadError, Options<CreateAgentThreadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createAgentThread({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete an Agent Thread
+ *
+ * Cancels any active Agent Run in the thread and deletes the thread with all associated messages, runs, steps, and Sub-Agent Spans.
+ */
+export const deleteAgentThreadMutation = (options?: Partial<Options<DeleteAgentThreadData>>): UseMutationOptions<DeleteAgentThreadResponse, DeleteAgentThreadError, Options<DeleteAgentThreadData>> => {
+    const mutationOptions: UseMutationOptions<DeleteAgentThreadResponse, DeleteAgentThreadError, Options<DeleteAgentThreadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAgentThread({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getAgentThreadQueryKey = (options: Options<GetAgentThreadData>) => createQueryKey('getAgentThread', options);
+
+/**
+ * Get an Agent Thread with messages and latest run trace
+ *
+ * Hydrates an Agent Thread belonging to the authenticated Owner including all messages, runs, and the latest run steps, Sub-Agent Spans, and Tool Approvals.
+ */
+export const getAgentThreadOptions = (options: Options<GetAgentThreadData>) => queryOptions<GetAgentThreadResponse, GetAgentThreadError, GetAgentThreadResponse, ReturnType<typeof getAgentThreadQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAgentThread({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAgentThreadQueryKey(options)
+});
+
+/**
+ * Send an Owner message and start an Agent Run
+ *
+ * Persists the Owner message into the Agent Thread and launches an orchestrated multi-agent run supporting @mention Agent Handoffs, parallel Sub-Agents, and configurable guardrails.
+ */
+export const startAgentRunMutation = (options?: Partial<Options<StartAgentRunData>>): UseMutationOptions<StartAgentRunResponse, StartAgentRunError, Options<StartAgentRunData>> => {
+    const mutationOptions: UseMutationOptions<StartAgentRunResponse, StartAgentRunError, Options<StartAgentRunData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startAgentRun({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getAgentRunQueryKey = (options: Options<GetAgentRunData>) => createQueryKey('getAgentRun', options);
+
+/**
+ * Hydrate full Agent Run state and trace
+ *
+ * Returns the Agent Run along with all messages, ordered steps, Sub-Agent Spans, and Tool Approvals for reload or reconnect hydration.
+ */
+export const getAgentRunOptions = (options: Options<GetAgentRunData>) => queryOptions<GetAgentRunResponse, GetAgentRunError, GetAgentRunResponse, ReturnType<typeof getAgentRunQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAgentRun({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAgentRunQueryKey(options)
+});
+
+/**
+ * Cancel an active Agent Run
+ *
+ * Cooperatively aborts an active Agent Run and any in-flight Sub-Agents, emitting a terminal run_cancelled SSE event.
+ */
+export const cancelAgentRunMutation = (options?: Partial<Options<CancelAgentRunData>>): UseMutationOptions<CancelAgentRunResponse, CancelAgentRunError, Options<CancelAgentRunData>> => {
+    const mutationOptions: UseMutationOptions<CancelAgentRunResponse, CancelAgentRunError, Options<CancelAgentRunData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cancelAgentRun({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

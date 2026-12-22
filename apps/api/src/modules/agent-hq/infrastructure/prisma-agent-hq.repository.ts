@@ -28,14 +28,50 @@ import {
 } from '../domain/agent-hq.model';
 import type {
   AgentHqRepository,
+  CreateAgentMessageRecordParams,
   CreateAgentRecordParams,
+  CreateAgentRunRecordParams,
+  CreateAgentRunStepRecordParams,
+  CreateAgentThreadRecordParams,
+  CreateSubAgentSpanRecordParams,
   DeleteAgentParams,
+  DeleteAgentThreadParams,
   EnsureOwnerSeededParams,
   GetAgentByIdParams,
+  GetAgentRunParams,
+  GetAgentThreadParams,
+  ListRunChildrenParams,
+  ListThreadMessagesParams,
+  ListThreadRunsParams,
   OwnerQueryParams,
   UpdateAgentRecordParams,
+  UpdateAgentRunRecordParams,
+  UpdateAgentThreadRecordParams,
+  UpdateSubAgentSpanRecordParams,
   UpsertOwnerLlmSettingsParams,
 } from '../domain/agent-hq.repository';
+import {
+  type AgentMessageRecord,
+  AgentRunNotFoundError,
+  type AgentRunRecord,
+  type AgentRunStepRecord,
+  AgentThreadNotFoundError,
+  type AgentThreadRecord,
+  isAgentMessageId,
+  isAgentMessageRole,
+  isAgentRunId,
+  isAgentRunStatus,
+  isAgentRunStepId,
+  isAgentStepStatus,
+  isAgentStepType,
+  isAgentThreadId,
+  isSubAgentSpanId,
+  isSubAgentSpanStatus,
+  isToolApprovalId,
+  isToolApprovalStatus,
+  type SubAgentSpanRecord,
+  type ToolApprovalRecord,
+} from '../domain/agent-orchestration.model';
 
 const AGENT_SELECT_COLUMNS = Prisma.sql`
   a.id, a.owner_id, a.handle, a.name, a.role, a.instructions, a.avatar_key,
@@ -79,6 +115,57 @@ const CONNECTOR_SELECT_COLUMNS = Prisma.sql`
 const LLM_SETTINGS_SELECT_COLUMNS = Prisma.sql`
   owner_id, provider, base_url, model, encrypted_api_key, updated_at,
   to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at_iso
+`;
+
+const THREAD_SELECT_COLUMNS = Prisma.sql`
+  id, owner_id, title, created_at, updated_at,
+  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso,
+  to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at_iso
+`;
+
+const RUN_SELECT_COLUMNS = Prisma.sql`
+  id, thread_id, owner_id, root_agent_id, status, active_skill_handles,
+  max_hops, max_steps, hop_count, step_count, error_message,
+  started_at, completed_at, created_at, updated_at,
+  to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS started_at_iso,
+  to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS completed_at_iso,
+  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso,
+  to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at_iso
+`;
+
+const MESSAGE_SELECT_COLUMNS = Prisma.sql`
+  m.id, m.thread_id, m.run_id, m.owner_id, m.role, m.agent_id, m.target_agent_id,
+  COALESCE(a.handle, m.metadata_json->>'agent_handle') AS agent_handle,
+  COALESCE(ta.handle, m.metadata_json->>'target_agent_handle') AS target_agent_handle,
+  m.content, m.metadata_json, m.created_at,
+  to_char(m.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso
+`;
+
+const RUN_STEP_SELECT_COLUMNS = Prisma.sql`
+  s.id, s.run_id, s.owner_id, s.sequence, s.step_type,
+  s.agent_id, s.target_agent_id,
+  COALESCE(a.handle, s.input_json->>'agent_handle', s.input_json->>'from_agent_handle') AS agent_handle,
+  COALESCE(ta.handle, s.input_json->>'target_agent_handle', s.input_json->>'to_agent_handle') AS target_agent_handle,
+  s.connector_id, s.tool_name, s.input_json, s.output_json,
+  s.latency_ms, s.token_count, s.status, s.created_at,
+  to_char(s.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso
+`;
+
+const SUB_AGENT_SPAN_SELECT_COLUMNS = Prisma.sql`
+  sp.id, sp.run_id, sp.owner_id, sp.parent_agent_id,
+  COALESCE(a.handle, sp.metadata_json->>'parent_agent_handle') AS parent_agent_handle,
+  sp.label, sp.task, sp.status, sp.result_text, sp.metadata_json,
+  sp.started_at, sp.completed_at, sp.created_at,
+  to_char(sp.started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS started_at_iso,
+  to_char(sp.completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS completed_at_iso,
+  to_char(sp.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso
+`;
+
+const TOOL_APPROVAL_SELECT_COLUMNS = Prisma.sql`
+  id, run_id, owner_id, agent_id, connector_id, tool_name, arguments_json,
+  status, decision_note, result_json, decided_at, created_at,
+  to_char(decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS decided_at_iso,
+  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso
 `;
 
 const rawAgentRowSchema = z.object({
@@ -145,10 +232,125 @@ const rawLlmSettingsRowSchema = z.object({
   updated_at_iso: z.string(),
 });
 
+const rawThreadRowSchema = z.object({
+  id: z.string().refine(isAgentThreadId, { error: 'invalid thread UUID from database' }),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
+  title: z.string(),
+  created_at: z.union([z.date(), z.string()]),
+  updated_at: z.union([z.date(), z.string()]),
+  created_at_iso: z.string(),
+  updated_at_iso: z.string(),
+});
+
+const rawRunRowSchema = z.object({
+  id: z.string().refine(isAgentRunId, { error: 'invalid run UUID from database' }),
+  thread_id: z.string().refine(isAgentThreadId, { error: 'invalid thread UUID from database' }),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
+  root_agent_id: z.string().nullable(),
+  status: z.string().refine(isAgentRunStatus, { error: 'invalid run status from database' }),
+  active_skill_handles: z.array(z.string()),
+  max_hops: z.coerce.number().int(),
+  max_steps: z.coerce.number().int(),
+  hop_count: z.coerce.number().int(),
+  step_count: z.coerce.number().int(),
+  error_message: z.string(),
+  started_at: z.union([z.date(), z.string()]).nullable(),
+  completed_at: z.union([z.date(), z.string()]).nullable(),
+  created_at: z.union([z.date(), z.string()]),
+  updated_at: z.union([z.date(), z.string()]),
+  started_at_iso: z.string().nullable(),
+  completed_at_iso: z.string().nullable(),
+  created_at_iso: z.string(),
+  updated_at_iso: z.string(),
+});
+
+const rawMessageRowSchema = z.object({
+  id: z.string().refine(isAgentMessageId, { error: 'invalid message UUID from database' }),
+  thread_id: z.string().refine(isAgentThreadId, { error: 'invalid thread UUID from database' }),
+  run_id: z.string().refine(isAgentRunId, { error: 'invalid run UUID from database' }).nullable(),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
+  role: z.string().refine(isAgentMessageRole, { error: 'invalid message role from database' }),
+  agent_id: z.string().nullable(),
+  target_agent_id: z.string().nullable(),
+  agent_handle: z.string().nullable(),
+  target_agent_handle: z.string().nullable(),
+  content: z.string(),
+  metadata_json: z.record(z.string(), z.unknown()),
+  created_at: z.union([z.date(), z.string()]),
+  created_at_iso: z.string(),
+});
+
+const rawRunStepRowSchema = z.object({
+  id: z.string().refine(isAgentRunStepId, { error: 'invalid step UUID from database' }),
+  run_id: z.string().refine(isAgentRunId, { error: 'invalid run UUID from database' }),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
+  sequence: z.coerce.number().int(),
+  step_type: z.string().refine(isAgentStepType, { error: 'invalid step_type from database' }),
+  agent_id: z.string().nullable(),
+  target_agent_id: z.string().nullable(),
+  agent_handle: z.string().nullable(),
+  target_agent_handle: z.string().nullable(),
+  connector_id: z.string().nullable(),
+  tool_name: z.string(),
+  input_json: z.record(z.string(), z.unknown()),
+  output_json: z.record(z.string(), z.unknown()),
+  latency_ms: z.coerce.number().int(),
+  token_count: z.coerce.number().int(),
+  status: z.string().refine(isAgentStepStatus, { error: 'invalid step status from database' }),
+  created_at: z.union([z.date(), z.string()]),
+  created_at_iso: z.string(),
+});
+
+const rawSubAgentSpanRowSchema = z.object({
+  id: z.string().refine(isSubAgentSpanId, { error: 'invalid span UUID from database' }),
+  run_id: z.string().refine(isAgentRunId, { error: 'invalid run UUID from database' }),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
+  parent_agent_id: z.string().nullable(),
+  parent_agent_handle: z.string().nullable(),
+  label: z.string(),
+  task: z.string(),
+  status: z
+    .string()
+    .refine(isSubAgentSpanStatus, { error: 'invalid sub_agent span status from database' }),
+  result_text: z.string(),
+  metadata_json: z.record(z.string(), z.unknown()),
+  started_at: z.union([z.date(), z.string()]).nullable(),
+  completed_at: z.union([z.date(), z.string()]).nullable(),
+  created_at: z.union([z.date(), z.string()]),
+  started_at_iso: z.string().nullable(),
+  completed_at_iso: z.string().nullable(),
+  created_at_iso: z.string(),
+});
+
+const rawToolApprovalRowSchema = z.object({
+  id: z.string().refine(isToolApprovalId, { error: 'invalid tool approval UUID from database' }),
+  run_id: z.string().refine(isAgentRunId, { error: 'invalid run UUID from database' }),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
+  agent_id: z.string().nullable(),
+  connector_id: z.string().nullable(),
+  tool_name: z.string(),
+  arguments_json: z.record(z.string(), z.unknown()),
+  status: z
+    .string()
+    .refine(isToolApprovalStatus, { error: 'invalid tool approval status from database' }),
+  decision_note: z.string(),
+  result_json: z.record(z.string(), z.unknown()),
+  decided_at: z.union([z.date(), z.string()]).nullable(),
+  created_at: z.union([z.date(), z.string()]),
+  decided_at_iso: z.string().nullable(),
+  created_at_iso: z.string(),
+});
+
 const rawAgentRowsSchema = z.array(rawAgentRowSchema);
 const rawSkillRowsSchema = z.array(rawSkillRowSchema);
 const rawConnectorRowsSchema = z.array(rawConnectorRowSchema);
 const rawLlmSettingsRowsSchema = z.array(rawLlmSettingsRowSchema);
+const rawThreadRowsSchema = z.array(rawThreadRowSchema);
+const rawRunRowsSchema = z.array(rawRunRowSchema);
+const rawMessageRowsSchema = z.array(rawMessageRowSchema);
+const rawRunStepRowsSchema = z.array(rawRunStepRowSchema);
+const rawSubAgentSpanRowsSchema = z.array(rawSubAgentSpanRowSchema);
+const rawToolApprovalRowsSchema = z.array(rawToolApprovalRowSchema);
 const seedMarkerRowsSchema = z.array(z.object({ owner_id: z.string() }));
 const idRowsSchema = z.array(z.object({ id: z.string() }));
 
@@ -225,6 +427,127 @@ function rawLlmSettingsToDomain(
     encryptedApiKey: row.encrypted_api_key,
     updatedAt: toDate(row.updated_at),
     updatedAtIso: formatRfc3339Utc(row.updated_at_iso),
+  };
+}
+
+function rawThreadToDomain(row: z.infer<typeof rawThreadRowSchema>): AgentThreadRecord {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    title: row.title,
+    createdAt: toDate(row.created_at),
+    updatedAt: toDate(row.updated_at),
+    createdAtIso: formatRfc3339Utc(row.created_at_iso),
+    updatedAtIso: formatRfc3339Utc(row.updated_at_iso),
+  };
+}
+
+function rawRunToDomain(row: z.infer<typeof rawRunRowSchema>): AgentRunRecord {
+  return {
+    id: row.id,
+    threadId: row.thread_id,
+    ownerId: row.owner_id,
+    rootAgentId: row.root_agent_id,
+    status: row.status,
+    activeSkillHandles: row.active_skill_handles,
+    maxHops: row.max_hops,
+    maxSteps: row.max_steps,
+    hopCount: row.hop_count,
+    stepCount: row.step_count,
+    errorMessage: row.error_message,
+    startedAt: row.started_at !== null ? toDate(row.started_at) : null,
+    completedAt: row.completed_at !== null ? toDate(row.completed_at) : null,
+    createdAt: toDate(row.created_at),
+    updatedAt: toDate(row.updated_at),
+    startedAtIso: row.started_at_iso !== null ? formatRfc3339Utc(row.started_at_iso) : null,
+    completedAtIso: row.completed_at_iso !== null ? formatRfc3339Utc(row.completed_at_iso) : null,
+    createdAtIso: formatRfc3339Utc(row.created_at_iso),
+    updatedAtIso: formatRfc3339Utc(row.updated_at_iso),
+  };
+}
+
+function rawMessageToDomain(row: z.infer<typeof rawMessageRowSchema>): AgentMessageRecord {
+  return {
+    id: row.id,
+    threadId: row.thread_id,
+    runId: row.run_id,
+    ownerId: row.owner_id,
+    role: row.role,
+    agentId: row.agent_id,
+    targetAgentId: row.target_agent_id,
+    agentHandle: row.agent_handle,
+    targetAgentHandle: row.target_agent_handle,
+    content: row.content,
+    metadataJson: row.metadata_json,
+    createdAt: toDate(row.created_at),
+    createdAtIso: formatRfc3339Utc(row.created_at_iso),
+  };
+}
+
+function rawRunStepToDomain(row: z.infer<typeof rawRunStepRowSchema>): AgentRunStepRecord {
+  return {
+    id: row.id,
+    runId: row.run_id,
+    ownerId: row.owner_id,
+    sequence: row.sequence,
+    stepType: row.step_type,
+    agentId: row.agent_id,
+    targetAgentId: row.target_agent_id,
+    agentHandle: row.agent_handle,
+    targetAgentHandle: row.target_agent_handle,
+    connectorId: row.connector_id,
+    toolName: row.tool_name,
+    inputJson: row.input_json,
+    outputJson: row.output_json,
+    latencyMs: row.latency_ms,
+    tokenCount: row.token_count,
+    status: row.status,
+    createdAt: toDate(row.created_at),
+    createdAtIso: formatRfc3339Utc(row.created_at_iso),
+  };
+}
+
+function rawSubAgentSpanToDomain(
+  row: z.infer<typeof rawSubAgentSpanRowSchema>,
+): SubAgentSpanRecord {
+  return {
+    id: row.id,
+    runId: row.run_id,
+    ownerId: row.owner_id,
+    parentAgentId: row.parent_agent_id,
+    parentAgentHandle: row.parent_agent_handle,
+    label: row.label,
+    task: row.task,
+    status: row.status,
+    resultText: row.result_text,
+    metadataJson: row.metadata_json,
+    startedAt: row.started_at !== null ? toDate(row.started_at) : null,
+    completedAt: row.completed_at !== null ? toDate(row.completed_at) : null,
+    createdAt: toDate(row.created_at),
+    startedAtIso: row.started_at_iso !== null ? formatRfc3339Utc(row.started_at_iso) : null,
+    completedAtIso: row.completed_at_iso !== null ? formatRfc3339Utc(row.completed_at_iso) : null,
+    createdAtIso: formatRfc3339Utc(row.created_at_iso),
+  };
+}
+
+function rawToolApprovalToDomain(
+  row: z.infer<typeof rawToolApprovalRowSchema>,
+): ToolApprovalRecord {
+  return {
+    id: row.id,
+    runId: row.run_id,
+    ownerId: row.owner_id,
+    agentId: row.agent_id,
+    connectorId: row.connector_id,
+    toolName: row.tool_name,
+    argumentsJson: row.arguments_json,
+    status: row.status,
+    decisionNote: row.decision_note,
+    resultJson: row.result_json,
+    decidedAt: row.decided_at !== null ? toDate(row.decided_at) : null,
+    createdAt: toDate(row.created_at),
+    decidedAtIso: row.decided_at_iso !== null ? formatRfc3339Utc(row.decided_at_iso) : null,
+    createdAtIso: formatRfc3339Utc(row.created_at_iso),
   };
 }
 
@@ -662,6 +985,630 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
           throw new Error('failed to save owner llm settings');
         }
         return rawLlmSettingsToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listThreads(params: OwnerQueryParams): Promise<AgentThreadRecord[]> {
+    const { ownerId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${THREAD_SELECT_COLUMNS}
+          FROM agent_threads
+          WHERE owner_id = ${ownerId}
+          ORDER BY updated_at DESC, id DESC
+        `;
+        return rawThreadRowsSchema.parse(rawRows).map(rawThreadToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async createThread(params: CreateAgentThreadRecordParams): Promise<AgentThreadRecord> {
+    const { ownerId, id, title, now, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          INSERT INTO agent_threads (id, owner_id, title, created_at, updated_at)
+          VALUES (${id}::uuid, ${ownerId}, ${title}, ${now}, ${now})
+          RETURNING ${THREAD_SELECT_COLUMNS}
+        `;
+        const row = rawThreadRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to create agent thread');
+        }
+        return rawThreadToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async getThreadById(params: GetAgentThreadParams): Promise<AgentThreadRecord> {
+    const { ownerId, threadId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${THREAD_SELECT_COLUMNS}
+          FROM agent_threads
+          WHERE id = ${threadId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        const row = rawThreadRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new AgentThreadNotFoundError();
+        }
+        return rawThreadToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async updateThread(params: UpdateAgentThreadRecordParams): Promise<AgentThreadRecord> {
+    const { ownerId, threadId, title, now, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown =
+          title !== undefined
+            ? await db.$queryRaw`
+                UPDATE agent_threads
+                SET title = ${title},
+                    updated_at = ${now}
+                WHERE id = ${threadId}::uuid
+                  AND owner_id = ${ownerId}
+                RETURNING ${THREAD_SELECT_COLUMNS}
+              `
+            : await db.$queryRaw`
+                UPDATE agent_threads
+                SET updated_at = ${now}
+                WHERE id = ${threadId}::uuid
+                  AND owner_id = ${ownerId}
+                RETURNING ${THREAD_SELECT_COLUMNS}
+              `;
+        const row = rawThreadRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new AgentThreadNotFoundError();
+        }
+        return rawThreadToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async deleteThread(params: DeleteAgentThreadParams): Promise<void> {
+    const { ownerId, threadId, signal, timeoutMs } = params;
+    try {
+      await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          DELETE FROM agent_threads
+          WHERE id = ${threadId}::uuid
+            AND owner_id = ${ownerId}
+          RETURNING id
+        `;
+        if (idRowsSchema.parse(rawRows).length === 0) {
+          throw new AgentThreadNotFoundError();
+        }
+      });
+    } catch (err) {
+      translateDbError(err);
+    }
+  }
+
+  async createRun(params: CreateAgentRunRecordParams): Promise<AgentRunRecord> {
+    const {
+      ownerId,
+      id,
+      threadId,
+      rootAgentId,
+      status,
+      activeSkillHandles,
+      maxHops,
+      maxSteps,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          INSERT INTO agent_runs (
+            id, thread_id, owner_id, root_agent_id, status, active_skill_handles,
+            max_hops, max_steps, hop_count, step_count, error_message,
+            created_at, updated_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${threadId}::uuid,
+            ${ownerId},
+            ${rootAgentId}::uuid,
+            ${status},
+            ${[...activeSkillHandles]}::text[],
+            ${maxHops},
+            ${maxSteps},
+            0,
+            0,
+            '',
+            ${now},
+            ${now}
+          )
+          RETURNING ${RUN_SELECT_COLUMNS}
+        `;
+        const row = rawRunRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to create agent run');
+        }
+        return rawRunToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async getRunById(params: GetAgentRunParams): Promise<AgentRunRecord> {
+    const { ownerId, runId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${RUN_SELECT_COLUMNS}
+          FROM agent_runs
+          WHERE id = ${runId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        const row = rawRunRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new AgentRunNotFoundError();
+        }
+        return rawRunToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listRunsByThread(params: ListThreadRunsParams): Promise<AgentRunRecord[]> {
+    const { ownerId, threadId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${RUN_SELECT_COLUMNS}
+          FROM agent_runs
+          WHERE thread_id = ${threadId}::uuid
+            AND owner_id = ${ownerId}
+          ORDER BY created_at DESC, id DESC
+        `;
+        return rawRunRowsSchema.parse(rawRows).map(rawRunToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async updateRun(params: UpdateAgentRunRecordParams): Promise<AgentRunRecord> {
+    const {
+      ownerId,
+      runId,
+      status,
+      hopCount,
+      stepCount,
+      errorMessage,
+      startedAt,
+      completedAt,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const existingRaw: unknown = await db.$queryRaw`
+          SELECT ${RUN_SELECT_COLUMNS}
+          FROM agent_runs
+          WHERE id = ${runId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        const existing = rawRunRowsSchema.parse(existingRaw)[0];
+        if (!existing) {
+          throw new AgentRunNotFoundError();
+        }
+
+        const nextStatus = status ?? existing.status;
+        const nextHopCount = hopCount ?? existing.hop_count;
+        const nextStepCount = stepCount ?? existing.step_count;
+        const nextErrorMessage = errorMessage ?? existing.error_message;
+        const nextStartedAt =
+          startedAt !== undefined
+            ? startedAt
+            : existing.started_at !== null
+              ? toDate(existing.started_at)
+              : null;
+        const nextCompletedAt =
+          completedAt !== undefined
+            ? completedAt
+            : existing.completed_at !== null
+              ? toDate(existing.completed_at)
+              : null;
+
+        const updatedRaw: unknown = await db.$queryRaw`
+          UPDATE agent_runs
+          SET status = ${nextStatus},
+              hop_count = ${nextHopCount},
+              step_count = ${nextStepCount},
+              error_message = ${nextErrorMessage},
+              started_at = ${nextStartedAt},
+              completed_at = ${nextCompletedAt},
+              updated_at = ${now}
+          WHERE id = ${runId}::uuid
+            AND owner_id = ${ownerId}
+          RETURNING ${RUN_SELECT_COLUMNS}
+        `;
+        const updated = rawRunRowsSchema.parse(updatedRaw)[0];
+        if (!updated) {
+          throw new AgentRunNotFoundError();
+        }
+        return rawRunToDomain(updated);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async createMessage(params: CreateAgentMessageRecordParams): Promise<AgentMessageRecord> {
+    const {
+      ownerId,
+      id,
+      threadId,
+      runId,
+      role,
+      agentId,
+      targetAgentId,
+      agentHandle,
+      targetAgentHandle,
+      content,
+      metadataJson,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    const enrichedMetadata: Record<string, unknown> = {
+      ...metadataJson,
+      ...(agentHandle !== null ? { agent_handle: agentHandle } : {}),
+      ...(targetAgentHandle !== null ? { target_agent_handle: targetAgentHandle } : {}),
+    };
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        await db.$executeRaw`
+          INSERT INTO agent_messages (
+            id, thread_id, run_id, owner_id, role, agent_id, target_agent_id,
+            content, metadata_json, created_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${threadId}::uuid,
+            ${runId}::uuid,
+            ${ownerId},
+            ${role},
+            ${agentId}::uuid,
+            ${targetAgentId}::uuid,
+            ${content},
+            ${JSON.stringify(enrichedMetadata)}::jsonb,
+            ${now}
+          )
+        `;
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${MESSAGE_SELECT_COLUMNS}
+          FROM agent_messages m
+          LEFT JOIN agents a ON a.id = m.agent_id AND a.owner_id = m.owner_id
+          LEFT JOIN agents ta ON ta.id = m.target_agent_id AND ta.owner_id = m.owner_id
+          WHERE m.id = ${id}::uuid
+            AND m.owner_id = ${ownerId}
+        `;
+        const row = rawMessageRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to load created agent message');
+        }
+        return rawMessageToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listMessagesByThread(params: ListThreadMessagesParams): Promise<AgentMessageRecord[]> {
+    const { ownerId, threadId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${MESSAGE_SELECT_COLUMNS}
+          FROM agent_messages m
+          LEFT JOIN agents a ON a.id = m.agent_id AND a.owner_id = m.owner_id
+          LEFT JOIN agents ta ON ta.id = m.target_agent_id AND ta.owner_id = m.owner_id
+          WHERE m.thread_id = ${threadId}::uuid
+            AND m.owner_id = ${ownerId}
+          ORDER BY m.created_at ASC, m.id ASC
+        `;
+        return rawMessageRowsSchema.parse(rawRows).map(rawMessageToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listMessagesByRun(params: ListRunChildrenParams): Promise<AgentMessageRecord[]> {
+    const { ownerId, runId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${MESSAGE_SELECT_COLUMNS}
+          FROM agent_messages m
+          LEFT JOIN agents a ON a.id = m.agent_id AND a.owner_id = m.owner_id
+          LEFT JOIN agents ta ON ta.id = m.target_agent_id AND ta.owner_id = m.owner_id
+          WHERE m.run_id = ${runId}::uuid
+            AND m.owner_id = ${ownerId}
+          ORDER BY m.created_at ASC, m.id ASC
+        `;
+        return rawMessageRowsSchema.parse(rawRows).map(rawMessageToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async createRunStep(params: CreateAgentRunStepRecordParams): Promise<AgentRunStepRecord> {
+    const {
+      ownerId,
+      id,
+      runId,
+      sequence,
+      stepType,
+      agentId,
+      targetAgentId,
+      agentHandle,
+      targetAgentHandle,
+      connectorId,
+      toolName,
+      inputJson,
+      outputJson,
+      latencyMs,
+      tokenCount,
+      status,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    const enrichedInput: Record<string, unknown> = {
+      ...inputJson,
+      ...(agentHandle !== null ? { agent_handle: agentHandle } : {}),
+      ...(targetAgentHandle !== null ? { target_agent_handle: targetAgentHandle } : {}),
+    };
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        await db.$executeRaw`
+          INSERT INTO agent_run_steps (
+            id, run_id, owner_id, sequence, step_type, agent_id, target_agent_id,
+            connector_id, tool_name, input_json, output_json, latency_ms, token_count,
+            status, created_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${runId}::uuid,
+            ${ownerId},
+            ${sequence},
+            ${stepType},
+            ${agentId}::uuid,
+            ${targetAgentId}::uuid,
+            ${connectorId}::uuid,
+            ${toolName},
+            ${JSON.stringify(enrichedInput)}::jsonb,
+            ${JSON.stringify(outputJson)}::jsonb,
+            ${latencyMs},
+            ${tokenCount},
+            ${status},
+            ${now}
+          )
+        `;
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${RUN_STEP_SELECT_COLUMNS}
+          FROM agent_run_steps s
+          LEFT JOIN agents a ON a.id = s.agent_id AND a.owner_id = s.owner_id
+          LEFT JOIN agents ta ON ta.id = s.target_agent_id AND ta.owner_id = s.owner_id
+          WHERE s.id = ${id}::uuid
+            AND s.owner_id = ${ownerId}
+        `;
+        const row = rawRunStepRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to load created run step');
+        }
+        return rawRunStepToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listRunStepsByRun(params: ListRunChildrenParams): Promise<AgentRunStepRecord[]> {
+    const { ownerId, runId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${RUN_STEP_SELECT_COLUMNS}
+          FROM agent_run_steps s
+          LEFT JOIN agents a ON a.id = s.agent_id AND a.owner_id = s.owner_id
+          LEFT JOIN agents ta ON ta.id = s.target_agent_id AND ta.owner_id = s.owner_id
+          WHERE s.run_id = ${runId}::uuid
+            AND s.owner_id = ${ownerId}
+          ORDER BY s.sequence ASC, s.id ASC
+        `;
+        return rawRunStepRowsSchema.parse(rawRows).map(rawRunStepToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async createSubAgentSpan(params: CreateSubAgentSpanRecordParams): Promise<SubAgentSpanRecord> {
+    const {
+      ownerId,
+      id,
+      runId,
+      parentAgentId,
+      parentAgentHandle,
+      label,
+      task,
+      status,
+      metadataJson,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    const enrichedMetadata: Record<string, unknown> = {
+      ...metadataJson,
+      ...(parentAgentHandle !== null ? { parent_agent_handle: parentAgentHandle } : {}),
+    };
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        await db.$executeRaw`
+          INSERT INTO sub_agent_spans (
+            id, run_id, owner_id, parent_agent_id, label, task, status,
+            result_text, metadata_json, created_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${runId}::uuid,
+            ${ownerId},
+            ${parentAgentId}::uuid,
+            ${label},
+            ${task},
+            ${status},
+            '',
+            ${JSON.stringify(enrichedMetadata)}::jsonb,
+            ${now}
+          )
+        `;
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${SUB_AGENT_SPAN_SELECT_COLUMNS}
+          FROM sub_agent_spans sp
+          LEFT JOIN agents a ON a.id = sp.parent_agent_id AND a.owner_id = sp.owner_id
+          WHERE sp.id = ${id}::uuid
+            AND sp.owner_id = ${ownerId}
+        `;
+        const row = rawSubAgentSpanRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to load created sub-agent span');
+        }
+        return rawSubAgentSpanToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async updateSubAgentSpan(params: UpdateSubAgentSpanRecordParams): Promise<SubAgentSpanRecord> {
+    const {
+      ownerId,
+      spanId,
+      status,
+      resultText,
+      metadataJson,
+      startedAt,
+      completedAt,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const existingRaw: unknown = await db.$queryRaw`
+          SELECT ${SUB_AGENT_SPAN_SELECT_COLUMNS}
+          FROM sub_agent_spans sp
+          LEFT JOIN agents a ON a.id = sp.parent_agent_id AND a.owner_id = sp.owner_id
+          WHERE sp.id = ${spanId}::uuid
+            AND sp.owner_id = ${ownerId}
+        `;
+        const existing = rawSubAgentSpanRowsSchema.parse(existingRaw)[0];
+        if (!existing) {
+          throw new AgentRunNotFoundError();
+        }
+
+        const nextStatus = status ?? existing.status;
+        const nextResultText = resultText ?? existing.result_text;
+        const nextMetadata = metadataJson ?? existing.metadata_json;
+        const nextStartedAt =
+          startedAt !== undefined
+            ? startedAt
+            : existing.started_at !== null
+              ? toDate(existing.started_at)
+              : null;
+        const nextCompletedAt =
+          completedAt !== undefined
+            ? completedAt
+            : existing.completed_at !== null
+              ? toDate(existing.completed_at)
+              : null;
+
+        await db.$executeRaw`
+          UPDATE sub_agent_spans
+          SET status = ${nextStatus},
+              result_text = ${nextResultText},
+              metadata_json = ${JSON.stringify(nextMetadata)}::jsonb,
+              started_at = ${nextStartedAt},
+              completed_at = ${nextCompletedAt}
+          WHERE id = ${spanId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+
+        const updatedRaw: unknown = await db.$queryRaw`
+          SELECT ${SUB_AGENT_SPAN_SELECT_COLUMNS}
+          FROM sub_agent_spans sp
+          LEFT JOIN agents a ON a.id = sp.parent_agent_id AND a.owner_id = sp.owner_id
+          WHERE sp.id = ${spanId}::uuid
+            AND sp.owner_id = ${ownerId}
+        `;
+        const updated = rawSubAgentSpanRowsSchema.parse(updatedRaw)[0];
+        if (!updated) {
+          throw new AgentRunNotFoundError();
+        }
+        return rawSubAgentSpanToDomain(updated);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listSubAgentSpansByRun(params: ListRunChildrenParams): Promise<SubAgentSpanRecord[]> {
+    const { ownerId, runId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${SUB_AGENT_SPAN_SELECT_COLUMNS}
+          FROM sub_agent_spans sp
+          LEFT JOIN agents a ON a.id = sp.parent_agent_id AND a.owner_id = sp.owner_id
+          WHERE sp.run_id = ${runId}::uuid
+            AND sp.owner_id = ${ownerId}
+          ORDER BY sp.created_at ASC, sp.id ASC
+        `;
+        return rawSubAgentSpanRowsSchema.parse(rawRows).map(rawSubAgentSpanToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]> {
+    const { ownerId, runId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+          FROM tool_approvals
+          WHERE run_id = ${runId}::uuid
+            AND owner_id = ${ownerId}
+          ORDER BY created_at ASC, id ASC
+        `;
+        return rawToolApprovalRowsSchema.parse(rawRows).map(rawToolApprovalToDomain);
       });
     } catch (err) {
       return translateDbError(err);

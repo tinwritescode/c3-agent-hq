@@ -7,6 +7,7 @@ import type {
 import {
   handleGetOwnerLlmSettings,
   handleListAgents,
+  handleListAgentThreads,
   handleListConnectors,
   handleListSkills,
 } from '@c3/api-contract/msw';
@@ -84,6 +85,7 @@ test('renders /agents workspace and header navigation links in English', async (
     handleListSkills({ body: { items: SEED_SKILLS } }),
     handleListConnectors({ body: { items: SEED_CONNECTORS } }),
     handleGetOwnerLlmSettings({ body: SEED_LLM }),
+    handleListAgentThreads({ body: { items: [] } }),
   );
 
   const screen = await renderApp('/agents');
@@ -104,6 +106,7 @@ test('renders /vi/agents in Vietnamese and keeps localized nav links', async ({ 
     handleListSkills({ body: { items: SEED_SKILLS } }),
     handleListConnectors({ body: { items: SEED_CONNECTORS } }),
     handleGetOwnerLlmSettings({ body: SEED_LLM }),
+    handleListAgentThreads({ body: { items: [] } }),
   );
 
   const screen = await renderApp('/vi/agents');

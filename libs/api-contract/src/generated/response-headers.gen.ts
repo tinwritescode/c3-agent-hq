@@ -718,3 +718,220 @@ export type UpdateOwnerLlmSettingsResponseHeaders = {
         'X-Request-Id': string;
     };
 };
+
+export type ListAgentThreadsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type CreateAgentThreadResponseHeaders = {
+    201: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type GetAgentThreadResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type DeleteAgentThreadResponseHeaders = {
+    204: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type StartAgentRunResponseHeaders = {
+    201: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type GetAgentRunResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type CancelAgentRunResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type StreamAgentRunEventsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};

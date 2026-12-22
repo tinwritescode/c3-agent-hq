@@ -409,6 +409,89 @@ describe('live responses match the document', () => {
       }),
     );
 
+    // Agent HQ Orchestration & SSE operations (C3 TS Extension)
+    await expectCase('list-agent-threads', 200, await call('GET', '/api/v1/agent-threads'));
+    const createdThreadRes = await call('POST', '/api/v1/agent-threads', {
+      title: 'OpenAPI contract thread',
+    });
+    const createdThreadId = z
+      .object({ id: z.string() })
+      .parse(await createdThreadRes.clone().json()).id;
+    await expectCase('create-agent-thread', 201, createdThreadRes);
+    await expectCase(
+      'create-agent-thread',
+      422,
+      await call('POST', '/api/v1/agent-threads', { title: 'x'.repeat(200) }),
+    );
+    await expectCase(
+      'get-agent-thread',
+      200,
+      await call('GET', `/api/v1/agent-threads/${createdThreadId}`),
+    );
+    await expectCase(
+      'get-agent-thread',
+      404,
+      await call('GET', `/api/v1/agent-threads/${missingId}`),
+    );
+
+    const startedRunRes = await call('POST', `/api/v1/agent-threads/${createdThreadId}/runs`, {
+      content: '@builder draft a quick verification summary',
+    });
+    const startedRunId = z
+      .object({ run: z.object({ id: z.string() }) })
+      .parse(await startedRunRes.clone().json()).run.id;
+    await expectCase('start-agent-run', 201, startedRunRes);
+    await expectCase(
+      'start-agent-run',
+      404,
+      await call('POST', `/api/v1/agent-threads/${missingId}/runs`, {
+        content: '@lead hello',
+      }),
+    );
+    await expectCase(
+      'start-agent-run',
+      422,
+      await call('POST', `/api/v1/agent-threads/${createdThreadId}/runs`, {
+        content: '',
+      }),
+    );
+
+    const runStreamRes = await call('GET', `/api/v1/agent-runs/${startedRunId}/events`, undefined, {
+      Accept: 'text/event-stream',
+    });
+    await expectCase('stream-agent-run-events', 200, runStreamRes);
+    await runStreamRes.body?.cancel();
+    await expectCase(
+      'stream-agent-run-events',
+      404,
+      await call('GET', `/api/v1/agent-runs/${missingId}/events`, undefined, {
+        Accept: 'text/event-stream',
+      }),
+    );
+
+    await expectCase('get-agent-run', 200, await call('GET', `/api/v1/agent-runs/${startedRunId}`));
+    await expectCase('get-agent-run', 404, await call('GET', `/api/v1/agent-runs/${missingId}`));
+    await expectCase(
+      'cancel-agent-run',
+      200,
+      await call('POST', `/api/v1/agent-runs/${startedRunId}/cancel`),
+    );
+    await expectCase(
+      'cancel-agent-run',
+      404,
+      await call('POST', `/api/v1/agent-runs/${missingId}/cancel`),
+    );
+    await expectCase(
+      'delete-agent-thread',
+      204,
+      await call('DELETE', `/api/v1/agent-threads/${createdThreadId}`),
+    );
+    await expectCase(
+      'delete-agent-thread',
+      404,
+      await call('DELETE', `/api/v1/agent-threads/${createdThreadId}`),
+    );
+
     await expectCase('auth-me', 200, await call('GET', '/api/v1/auth/me'));
     await expectCase('auth-me', 401, await fetch(`${server.baseUrl}/api/v1/auth/me`));
     await expectCase(

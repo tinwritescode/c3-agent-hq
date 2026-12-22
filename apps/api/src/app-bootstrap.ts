@@ -6,7 +6,9 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module';
 import { type AppConfig, isProduction, loadConfig } from './config/config';
+import { AgentOrchestrationService } from './modules/agent-hq/domain/agent-orchestration.service';
 import { PrismaAgentHqRepository } from './modules/agent-hq/infrastructure/prisma-agent-hq.repository';
+import { VercelAiLlmProvider } from './modules/agent-hq/infrastructure/vercel-ai-llm.provider';
 import { AttachmentService } from './modules/attachment/domain/attachment.service';
 import {
   type ObjectStoragePort,
@@ -81,6 +83,7 @@ export async function createC3App(): Promise<C3AppContext> {
     const noteImportRepository = new PrismaNoteImportRepository(prismaService);
     const attachmentRepository = new PrismaAttachmentRepository(prismaService);
     const agentHqRepository = new PrismaAgentHqRepository(prismaService);
+    const agentLlmProvider = new VercelAiLlmProvider();
 
     const objectStorage: ObjectStoragePort =
       cfg.s3Bucket !== ''
@@ -125,6 +128,7 @@ export async function createC3App(): Promise<C3AppContext> {
         attachmentRepository,
         objectStorage,
         agentHqRepository,
+        agentLlmProvider,
         idempotencyStore,
         prismaService,
       }),
@@ -148,6 +152,7 @@ export async function createC3App(): Promise<C3AppContext> {
     }
 
     const attachmentService = app.get(AttachmentService);
+    const agentOrchestration = app.get(AgentOrchestrationService);
 
     return {
       app,
@@ -158,7 +163,12 @@ export async function createC3App(): Promise<C3AppContext> {
       goEngineConfigured,
       observability,
       requestHandler: instance,
-      drainBackgroundWork: () => attachmentService.drainBackgroundCleanup(),
+      drainBackgroundWork: async () => {
+        await Promise.allSettled([
+          attachmentService.drainBackgroundCleanup(),
+          agentOrchestration.drainActiveRuns(),
+        ]);
+      },
     };
   } catch (err) {
     await noteImportEventSource?.stop().catch(() => {});

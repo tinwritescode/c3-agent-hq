@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthMeData, AuthMeErrors, AuthMeResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses } from './types.gen';
+import type { AuthMeData, AuthMeErrors, AuthMeResponses, CancelAgentRunData, CancelAgentRunErrors, CancelAgentRunResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadErrors, CreateAgentThreadResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteAgentThreadData, DeleteAgentThreadErrors, DeleteAgentThreadResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetAgentRunData, GetAgentRunErrors, GetAgentRunResponses, GetAgentThreadData, GetAgentThreadErrors, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListAgentThreadsData, ListAgentThreadsErrors, ListAgentThreadsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StartAgentRunData, StartAgentRunErrors, StartAgentRunResponses, StreamAgentRunEventsData, StreamAgentRunEventsErrors, StreamAgentRunEventsResponse, StreamAgentRunEventsResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -318,4 +318,100 @@ export const updateOwnerLlmSettings = <ThrowOnError extends boolean = false>(opt
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * List Agent Threads for the authenticated Owner
+ *
+ * Returns all persistent multi-agent conversation threads belonging to the authenticated Owner, ordered most recently active first.
+ */
+export const listAgentThreads = <ThrowOnError extends boolean = false>(options?: Options<ListAgentThreadsData, ThrowOnError>): RequestResult<ListAgentThreadsResponses, ListAgentThreadsErrors, ThrowOnError> => (options?.client ?? client).get<ListAgentThreadsResponses, ListAgentThreadsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads',
+    ...options
+});
+
+/**
+ * Create a new Agent Thread
+ *
+ * Creates a persistent Owner-scoped Agent Thread for multi-agent Mission Chat.
+ */
+export const createAgentThread = <ThrowOnError extends boolean = false>(options: Options<CreateAgentThreadData, ThrowOnError>): RequestResult<CreateAgentThreadResponses, CreateAgentThreadErrors, ThrowOnError> => (options.client ?? client).post<CreateAgentThreadResponses, CreateAgentThreadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an Agent Thread
+ *
+ * Cancels any active Agent Run in the thread and deletes the thread with all associated messages, runs, steps, and Sub-Agent Spans.
+ */
+export const deleteAgentThread = <ThrowOnError extends boolean = false>(options: Options<DeleteAgentThreadData, ThrowOnError>): RequestResult<DeleteAgentThreadResponses, DeleteAgentThreadErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAgentThreadResponses, DeleteAgentThreadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads/{threadId}',
+    ...options
+});
+
+/**
+ * Get an Agent Thread with messages and latest run trace
+ *
+ * Hydrates an Agent Thread belonging to the authenticated Owner including all messages, runs, and the latest run steps, Sub-Agent Spans, and Tool Approvals.
+ */
+export const getAgentThread = <ThrowOnError extends boolean = false>(options: Options<GetAgentThreadData, ThrowOnError>): RequestResult<GetAgentThreadResponses, GetAgentThreadErrors, ThrowOnError> => (options.client ?? client).get<GetAgentThreadResponses, GetAgentThreadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads/{threadId}',
+    ...options
+});
+
+/**
+ * Send an Owner message and start an Agent Run
+ *
+ * Persists the Owner message into the Agent Thread and launches an orchestrated multi-agent run supporting @mention Agent Handoffs, parallel Sub-Agents, and configurable guardrails.
+ */
+export const startAgentRun = <ThrowOnError extends boolean = false>(options: Options<StartAgentRunData, ThrowOnError>): RequestResult<StartAgentRunResponses, StartAgentRunErrors, ThrowOnError> => (options.client ?? client).post<StartAgentRunResponses, StartAgentRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads/{threadId}/runs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Hydrate full Agent Run state and trace
+ *
+ * Returns the Agent Run along with all messages, ordered steps, Sub-Agent Spans, and Tool Approvals for reload or reconnect hydration.
+ */
+export const getAgentRun = <ThrowOnError extends boolean = false>(options: Options<GetAgentRunData, ThrowOnError>): RequestResult<GetAgentRunResponses, GetAgentRunErrors, ThrowOnError> => (options.client ?? client).get<GetAgentRunResponses, GetAgentRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runs/{runId}',
+    ...options
+});
+
+/**
+ * Cancel an active Agent Run
+ *
+ * Cooperatively aborts an active Agent Run and any in-flight Sub-Agents, emitting a terminal run_cancelled SSE event.
+ */
+export const cancelAgentRun = <ThrowOnError extends boolean = false>(options: Options<CancelAgentRunData, ThrowOnError>): RequestResult<CancelAgentRunResponses, CancelAgentRunErrors, ThrowOnError> => (options.client ?? client).post<CancelAgentRunResponses, CancelAgentRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runs/{runId}/cancel',
+    ...options
+});
+
+/**
+ * Stream live Agent Run events (Server-Sent Events)
+ *
+ * Streams token deltas, agent state updates, @mention Agent Handoffs, Sub-Agent Spans, execution steps, Tool Approvals, and terminal run outcomes over SSE (ADR 0009). Replays buffered events or emits persisted terminal state on reconnect.
+ */
+export const streamAgentRunEvents = <ThrowOnError extends boolean = false>(options: Options<StreamAgentRunEventsData, ThrowOnError, StreamAgentRunEventsResponse>): Promise<ServerSentEventsResult<StreamAgentRunEventsResponses>> => (options.client ?? client).sse.get<StreamAgentRunEventsResponses, StreamAgentRunEventsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runs/{runId}/events',
+    ...options
 });

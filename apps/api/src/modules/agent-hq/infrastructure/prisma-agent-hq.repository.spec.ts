@@ -8,6 +8,13 @@ import { createSilentLogger } from '../../../platform/logger/logger';
 import { parseOwnerId } from '../../note/domain/note.model';
 import { AgentHandleConflictError, AgentNotFoundError } from '../domain/agent-hq.model';
 import { AgentHqService } from '../domain/agent-hq.service';
+import {
+  AgentRunNotFoundError,
+  AgentThreadNotFoundError,
+} from '../domain/agent-orchestration.model';
+import { AgentOrchestrationService } from '../domain/agent-orchestration.service';
+import { InMemoryAgentRunEventBus } from '../domain/agent-run-event.bus';
+import { MockLlmProvider } from '../domain/mock-llm.provider';
 import { SecretVault } from '../domain/secret-vault';
 
 import { PrismaAgentHqRepository } from './prisma-agent-hq.repository';
@@ -159,7 +166,71 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
       await expect(
         service.deleteAgent({ ownerId: alice, agentId: created.id }),
       ).rejects.toBeInstanceOf(AgentNotFoundError);
+
+      // 6. Persisted Agent Threads, Agent Runs, messages, steps, and parallel Sub-Agent Spans with Owner isolation.
+      const orchestration = new AgentOrchestrationService({
+        repo,
+        vault,
+        defaultLlm: { provider: 'mock', baseUrl: '', model: 'gpt-4o-mini', apiKey: '' },
+        llmProvider: new MockLlmProvider({ chunkDelayMs: 0, subAgentDelayMs: 5 }),
+        eventBus: new InMemoryAgentRunEventBus(),
+        log: createSilentLogger(),
+      });
+
+      const thread = await orchestration.createThread({
+        ownerId: alice,
+        title: 'PostgreSQL Parallel Audit',
+      });
+      const { run } = await orchestration.startRun({
+        ownerId: alice,
+        threadId: thread.id,
+        content: '@lead Run a parallel architecture audit and hand off for review sign-off',
+        maxHops: 3,
+        maxSteps: 12,
+      });
+      await orchestration.waitForRun(run.id);
+
+      const persistedRun = await orchestration.getRunDetail({ ownerId: alice, runId: run.id });
+      expect(persistedRun.run.status).toBe('completed');
+      expect(persistedRun.messages.length).toBeGreaterThanOrEqual(3);
+      expect(persistedRun.subAgentSpans).toHaveLength(3);
+      expect(persistedRun.subAgentSpans.every((s) => s.status === 'completed')).toBe(true);
+      expect(persistedRun.steps.some((s) => s.stepType === 'sub_agent_fanout')).toBe(true);
+      expect(persistedRun.steps.some((s) => s.stepType === 'handoff')).toBe(true);
+
+      const persistedThread = await orchestration.getThreadDetail({
+        ownerId: alice,
+        threadId: thread.id,
+      });
+      expect(persistedThread.runs[0]?.id).toBe(run.id);
+      expect(persistedThread.subAgentSpans).toHaveLength(3);
+
+      // Bob cannot read or delete Alice's thread or read/cancel Alice's run.
+      await expect(
+        orchestration.getThreadDetail({ ownerId: bob, threadId: thread.id }),
+      ).rejects.toBeInstanceOf(AgentThreadNotFoundError);
+      await expect(
+        orchestration.deleteThread({ ownerId: bob, threadId: thread.id }),
+      ).rejects.toBeInstanceOf(AgentThreadNotFoundError);
+      await expect(
+        orchestration.getRunDetail({ ownerId: bob, runId: run.id }),
+      ).rejects.toBeInstanceOf(AgentRunNotFoundError);
+      await expect(orchestration.cancelRun({ ownerId: bob, runId: run.id })).rejects.toBeInstanceOf(
+        AgentRunNotFoundError,
+      );
+
+      // Deleting Alice's thread cascades cleanly.
+      await orchestration.deleteThread({ ownerId: alice, threadId: thread.id });
+      await expect(
+        orchestration.getThreadDetail({ ownerId: alice, threadId: thread.id }),
+      ).rejects.toBeInstanceOf(AgentThreadNotFoundError);
+      await expect(
+        orchestration.getRunDetail({ ownerId: alice, runId: run.id }),
+      ).rejects.toBeInstanceOf(AgentRunNotFoundError);
     } finally {
+      await prisma.pool
+        .query(`DELETE FROM agent_threads WHERE owner_id IN ($1, $2)`, [alice, bob])
+        .catch(() => {});
       await prisma.pool
         .query(`DELETE FROM agent_workspace_seeds WHERE owner_id IN ($1, $2)`, [alice, bob])
         .catch(() => {});

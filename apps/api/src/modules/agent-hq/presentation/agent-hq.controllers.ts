@@ -59,7 +59,10 @@ import {
   UpdateOwnerLlmSettingsDto,
 } from './agent-hq.dto';
 
-function mapAgentHqDomainError(err: unknown, log: AppLogger | undefined): ProblemDetailsException {
+export function mapAgentHqDomainError(
+  err: unknown,
+  log: AppLogger | undefined,
+): ProblemDetailsException {
   if (err instanceof ProblemDetailsException) {
     return err;
   }

@@ -25,6 +25,26 @@ import {
   type SeedConnectorBlueprint,
   type SeedSkillBlueprint,
 } from './agent-hq.seed';
+import {
+  type AgentMessageId,
+  type AgentMessageRecord,
+  type AgentMessageRole,
+  type AgentRunId,
+  AgentRunNotFoundError,
+  type AgentRunRecord,
+  type AgentRunStatus,
+  type AgentRunStepId,
+  type AgentRunStepRecord,
+  type AgentStepStatus,
+  type AgentStepType,
+  type AgentThreadId,
+  AgentThreadNotFoundError,
+  type AgentThreadRecord,
+  type SubAgentSpanId,
+  type SubAgentSpanRecord,
+  type SubAgentSpanStatus,
+  type ToolApprovalRecord,
+} from './agent-orchestration.model';
 
 export interface OwnerQueryParams extends AgentHqCancellation {
   readonly ownerId: OwnerId;
@@ -74,6 +94,118 @@ export interface UpsertOwnerLlmSettingsParams extends OwnerQueryParams {
   readonly now: Date;
 }
 
+export interface CreateAgentThreadRecordParams extends OwnerQueryParams {
+  readonly id: AgentThreadId;
+  readonly title: string;
+  readonly now: Date;
+}
+
+export interface GetAgentThreadParams extends OwnerQueryParams {
+  readonly threadId: AgentThreadId;
+}
+
+export interface UpdateAgentThreadRecordParams extends OwnerQueryParams {
+  readonly threadId: AgentThreadId;
+  readonly title?: string | undefined;
+  readonly now: Date;
+}
+
+export interface DeleteAgentThreadParams extends OwnerQueryParams {
+  readonly threadId: AgentThreadId;
+}
+
+export interface CreateAgentRunRecordParams extends OwnerQueryParams {
+  readonly id: AgentRunId;
+  readonly threadId: AgentThreadId;
+  readonly rootAgentId: string | null;
+  readonly status: AgentRunStatus;
+  readonly activeSkillHandles: readonly string[];
+  readonly maxHops: number;
+  readonly maxSteps: number;
+  readonly now: Date;
+}
+
+export interface GetAgentRunParams extends OwnerQueryParams {
+  readonly runId: AgentRunId;
+}
+
+export interface ListThreadRunsParams extends OwnerQueryParams {
+  readonly threadId: AgentThreadId;
+}
+
+export interface UpdateAgentRunRecordParams extends OwnerQueryParams {
+  readonly runId: AgentRunId;
+  readonly status?: AgentRunStatus | undefined;
+  readonly hopCount?: number | undefined;
+  readonly stepCount?: number | undefined;
+  readonly errorMessage?: string | undefined;
+  readonly startedAt?: Date | null | undefined;
+  readonly completedAt?: Date | null | undefined;
+  readonly now: Date;
+}
+
+export interface CreateAgentMessageRecordParams extends OwnerQueryParams {
+  readonly id: AgentMessageId;
+  readonly threadId: AgentThreadId;
+  readonly runId: AgentRunId | null;
+  readonly role: AgentMessageRole;
+  readonly agentId: string | null;
+  readonly targetAgentId: string | null;
+  readonly agentHandle: string | null;
+  readonly targetAgentHandle: string | null;
+  readonly content: string;
+  readonly metadataJson: Readonly<Record<string, unknown>>;
+  readonly now: Date;
+}
+
+export interface ListThreadMessagesParams extends OwnerQueryParams {
+  readonly threadId: AgentThreadId;
+}
+
+export interface ListRunChildrenParams extends OwnerQueryParams {
+  readonly runId: AgentRunId;
+}
+
+export interface CreateAgentRunStepRecordParams extends OwnerQueryParams {
+  readonly id: AgentRunStepId;
+  readonly runId: AgentRunId;
+  readonly sequence: number;
+  readonly stepType: AgentStepType;
+  readonly agentId: string | null;
+  readonly targetAgentId: string | null;
+  readonly agentHandle: string | null;
+  readonly targetAgentHandle: string | null;
+  readonly connectorId: string | null;
+  readonly toolName: string;
+  readonly inputJson: Readonly<Record<string, unknown>>;
+  readonly outputJson: Readonly<Record<string, unknown>>;
+  readonly latencyMs: number;
+  readonly tokenCount: number;
+  readonly status: AgentStepStatus;
+  readonly now: Date;
+}
+
+export interface CreateSubAgentSpanRecordParams extends OwnerQueryParams {
+  readonly id: SubAgentSpanId;
+  readonly runId: AgentRunId;
+  readonly parentAgentId: string | null;
+  readonly parentAgentHandle: string | null;
+  readonly label: string;
+  readonly task: string;
+  readonly status: SubAgentSpanStatus;
+  readonly metadataJson: Readonly<Record<string, unknown>>;
+  readonly now: Date;
+}
+
+export interface UpdateSubAgentSpanRecordParams extends OwnerQueryParams {
+  readonly spanId: SubAgentSpanId;
+  readonly status?: SubAgentSpanStatus | undefined;
+  readonly resultText?: string | undefined;
+  readonly metadataJson?: Readonly<Record<string, unknown>> | undefined;
+  readonly startedAt?: Date | null | undefined;
+  readonly completedAt?: Date | null | undefined;
+}
+
 export interface AgentHqRepository {
   ensureOwnerSeeded(params: EnsureOwnerSeededParams): Promise<void>;
   listAgents(params: OwnerQueryParams): Promise<AgentRecord[]>;
@@ -85,6 +217,30 @@ export interface AgentHqRepository {
   listConnectors(params: OwnerQueryParams): Promise<ConnectorRecord[]>;
   getOwnerLlmSettings(params: OwnerQueryParams): Promise<OwnerLlmSettingsRecord | null>;
   upsertOwnerLlmSettings(params: UpsertOwnerLlmSettingsParams): Promise<OwnerLlmSettingsRecord>;
+
+  listThreads(params: OwnerQueryParams): Promise<AgentThreadRecord[]>;
+  createThread(params: CreateAgentThreadRecordParams): Promise<AgentThreadRecord>;
+  getThreadById(params: GetAgentThreadParams): Promise<AgentThreadRecord>;
+  updateThread(params: UpdateAgentThreadRecordParams): Promise<AgentThreadRecord>;
+  deleteThread(params: DeleteAgentThreadParams): Promise<void>;
+
+  createRun(params: CreateAgentRunRecordParams): Promise<AgentRunRecord>;
+  getRunById(params: GetAgentRunParams): Promise<AgentRunRecord>;
+  listRunsByThread(params: ListThreadRunsParams): Promise<AgentRunRecord[]>;
+  updateRun(params: UpdateAgentRunRecordParams): Promise<AgentRunRecord>;
+
+  createMessage(params: CreateAgentMessageRecordParams): Promise<AgentMessageRecord>;
+  listMessagesByThread(params: ListThreadMessagesParams): Promise<AgentMessageRecord[]>;
+  listMessagesByRun(params: ListRunChildrenParams): Promise<AgentMessageRecord[]>;
+
+  createRunStep(params: CreateAgentRunStepRecordParams): Promise<AgentRunStepRecord>;
+  listRunStepsByRun(params: ListRunChildrenParams): Promise<AgentRunStepRecord[]>;
+
+  createSubAgentSpan(params: CreateSubAgentSpanRecordParams): Promise<SubAgentSpanRecord>;
+  updateSubAgentSpan(params: UpdateSubAgentSpanRecordParams): Promise<SubAgentSpanRecord>;
+  listSubAgentSpansByRun(params: ListRunChildrenParams): Promise<SubAgentSpanRecord[]>;
+
+  listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]>;
 }
 
 export const AGENT_HQ_REPOSITORY_TOKEN = Symbol('AGENT_HQ_REPOSITORY');
@@ -114,6 +270,12 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
   private readonly skills = new Map<SkillId, SkillRecord>();
   private readonly connectors = new Map<ConnectorId, ConnectorRecord>();
   private readonly llmSettings = new Map<OwnerId, OwnerLlmSettingsRecord>();
+  private readonly threads = new Map<AgentThreadId, AgentThreadRecord>();
+  private readonly runs = new Map<AgentRunId, AgentRunRecord>();
+  private readonly messages = new Map<AgentMessageId, AgentMessageRecord>();
+  private readonly steps = new Map<AgentRunStepId, AgentRunStepRecord>();
+  private readonly subAgentSpans = new Map<SubAgentSpanId, SubAgentSpanRecord>();
+  private readonly toolApprovals = new Map<string, ToolApprovalRecord>();
 
   async ensureOwnerSeeded(params: EnsureOwnerSeededParams): Promise<void> {
     if (this.seededOwners.has(params.ownerId)) {
@@ -355,5 +517,284 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
     };
     this.llmSettings.set(params.ownerId, record);
     return record;
+  }
+
+  async listThreads(params: OwnerQueryParams): Promise<AgentThreadRecord[]> {
+    return [...this.threads.values()]
+      .filter((thread) => thread.ownerId === params.ownerId)
+      .toSorted((a, b) => {
+        const diff = b.updatedAt.getTime() - a.updatedAt.getTime();
+        return diff !== 0 ? diff : b.id.localeCompare(a.id);
+      });
+  }
+
+  async createThread(params: CreateAgentThreadRecordParams): Promise<AgentThreadRecord> {
+    const record: AgentThreadRecord = {
+      id: params.id,
+      ownerId: params.ownerId,
+      title: params.title,
+      createdAt: params.now,
+      updatedAt: params.now,
+    };
+    this.threads.set(record.id, record);
+    return record;
+  }
+
+  async getThreadById(params: GetAgentThreadParams): Promise<AgentThreadRecord> {
+    const found = this.threads.get(params.threadId);
+    if (found?.ownerId !== params.ownerId) {
+      throw new AgentThreadNotFoundError();
+    }
+    return found;
+  }
+
+  async updateThread(params: UpdateAgentThreadRecordParams): Promise<AgentThreadRecord> {
+    const existing = this.threads.get(params.threadId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new AgentThreadNotFoundError();
+    }
+    const updated: AgentThreadRecord = {
+      ...existing,
+      title: params.title ?? existing.title,
+      updatedAt: params.now,
+    };
+    this.threads.set(updated.id, updated);
+    return updated;
+  }
+
+  async deleteThread(params: DeleteAgentThreadParams): Promise<void> {
+    const existing = this.threads.get(params.threadId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new AgentThreadNotFoundError();
+    }
+    this.threads.delete(existing.id);
+
+    const runIds = new Set<AgentRunId>();
+    for (const [id, run] of this.runs.entries()) {
+      if (run.threadId === existing.id) {
+        runIds.add(id);
+        this.runs.delete(id);
+      }
+    }
+    for (const [id, message] of this.messages.entries()) {
+      if (message.threadId === existing.id) {
+        this.messages.delete(id);
+      }
+    }
+    for (const [id, step] of this.steps.entries()) {
+      if (runIds.has(step.runId)) {
+        this.steps.delete(id);
+      }
+    }
+    for (const [id, span] of this.subAgentSpans.entries()) {
+      if (runIds.has(span.runId)) {
+        this.subAgentSpans.delete(id);
+      }
+    }
+    for (const [id, approval] of this.toolApprovals.entries()) {
+      if (runIds.has(approval.runId)) {
+        this.toolApprovals.delete(id);
+      }
+    }
+  }
+
+  async createRun(params: CreateAgentRunRecordParams): Promise<AgentRunRecord> {
+    const thread = this.threads.get(params.threadId);
+    if (thread?.ownerId !== params.ownerId) {
+      throw new AgentThreadNotFoundError();
+    }
+    const record: AgentRunRecord = {
+      id: params.id,
+      threadId: params.threadId,
+      ownerId: params.ownerId,
+      rootAgentId: params.rootAgentId,
+      status: params.status,
+      activeSkillHandles: [...params.activeSkillHandles],
+      maxHops: params.maxHops,
+      maxSteps: params.maxSteps,
+      hopCount: 0,
+      stepCount: 0,
+      errorMessage: '',
+      startedAt: null,
+      completedAt: null,
+      createdAt: params.now,
+      updatedAt: params.now,
+    };
+    this.runs.set(record.id, record);
+    return record;
+  }
+
+  async getRunById(params: GetAgentRunParams): Promise<AgentRunRecord> {
+    const found = this.runs.get(params.runId);
+    if (found?.ownerId !== params.ownerId) {
+      throw new AgentRunNotFoundError();
+    }
+    return found;
+  }
+
+  async listRunsByThread(params: ListThreadRunsParams): Promise<AgentRunRecord[]> {
+    return [...this.runs.values()]
+      .filter((run) => run.ownerId === params.ownerId && run.threadId === params.threadId)
+      .toSorted((a, b) => {
+        const diff = b.createdAt.getTime() - a.createdAt.getTime();
+        return diff !== 0 ? diff : b.id.localeCompare(a.id);
+      });
+  }
+
+  async updateRun(params: UpdateAgentRunRecordParams): Promise<AgentRunRecord> {
+    const existing = this.runs.get(params.runId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new AgentRunNotFoundError();
+    }
+    const updated: AgentRunRecord = {
+      ...existing,
+      status: params.status ?? existing.status,
+      hopCount: params.hopCount ?? existing.hopCount,
+      stepCount: params.stepCount ?? existing.stepCount,
+      errorMessage: params.errorMessage ?? existing.errorMessage,
+      startedAt: params.startedAt !== undefined ? params.startedAt : existing.startedAt,
+      completedAt: params.completedAt !== undefined ? params.completedAt : existing.completedAt,
+      updatedAt: params.now,
+    };
+    this.runs.set(updated.id, updated);
+    return updated;
+  }
+
+  async createMessage(params: CreateAgentMessageRecordParams): Promise<AgentMessageRecord> {
+    const thread = this.threads.get(params.threadId);
+    if (thread?.ownerId !== params.ownerId) {
+      throw new AgentThreadNotFoundError();
+    }
+    const record: AgentMessageRecord = {
+      id: params.id,
+      threadId: params.threadId,
+      runId: params.runId,
+      ownerId: params.ownerId,
+      role: params.role,
+      agentId: params.agentId,
+      targetAgentId: params.targetAgentId,
+      agentHandle: params.agentHandle,
+      targetAgentHandle: params.targetAgentHandle,
+      content: params.content,
+      metadataJson: { ...params.metadataJson },
+      createdAt: params.now,
+    };
+    this.messages.set(record.id, record);
+    return record;
+  }
+
+  async listMessagesByThread(params: ListThreadMessagesParams): Promise<AgentMessageRecord[]> {
+    return [...this.messages.values()]
+      .filter((msg) => msg.ownerId === params.ownerId && msg.threadId === params.threadId)
+      .toSorted((a, b) => {
+        const diff = a.createdAt.getTime() - b.createdAt.getTime();
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
+  }
+
+  async listMessagesByRun(params: ListRunChildrenParams): Promise<AgentMessageRecord[]> {
+    return [...this.messages.values()]
+      .filter((msg) => msg.ownerId === params.ownerId && msg.runId === params.runId)
+      .toSorted((a, b) => {
+        const diff = a.createdAt.getTime() - b.createdAt.getTime();
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
+  }
+
+  async createRunStep(params: CreateAgentRunStepRecordParams): Promise<AgentRunStepRecord> {
+    const run = this.runs.get(params.runId);
+    if (run?.ownerId !== params.ownerId) {
+      throw new AgentRunNotFoundError();
+    }
+    const record: AgentRunStepRecord = {
+      id: params.id,
+      runId: params.runId,
+      ownerId: params.ownerId,
+      sequence: params.sequence,
+      stepType: params.stepType,
+      agentId: params.agentId,
+      targetAgentId: params.targetAgentId,
+      agentHandle: params.agentHandle,
+      targetAgentHandle: params.targetAgentHandle,
+      connectorId: params.connectorId,
+      toolName: params.toolName,
+      inputJson: { ...params.inputJson },
+      outputJson: { ...params.outputJson },
+      latencyMs: params.latencyMs,
+      tokenCount: params.tokenCount,
+      status: params.status,
+      createdAt: params.now,
+    };
+    this.steps.set(record.id, record);
+    return record;
+  }
+
+  async listRunStepsByRun(params: ListRunChildrenParams): Promise<AgentRunStepRecord[]> {
+    return [...this.steps.values()]
+      .filter((step) => step.ownerId === params.ownerId && step.runId === params.runId)
+      .toSorted((a, b) => {
+        const diff = a.sequence - b.sequence;
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
+  }
+
+  async createSubAgentSpan(params: CreateSubAgentSpanRecordParams): Promise<SubAgentSpanRecord> {
+    const run = this.runs.get(params.runId);
+    if (run?.ownerId !== params.ownerId) {
+      throw new AgentRunNotFoundError();
+    }
+    const record: SubAgentSpanRecord = {
+      id: params.id,
+      runId: params.runId,
+      ownerId: params.ownerId,
+      parentAgentId: params.parentAgentId,
+      parentAgentHandle: params.parentAgentHandle,
+      label: params.label,
+      task: params.task,
+      status: params.status,
+      resultText: '',
+      metadataJson: { ...params.metadataJson },
+      startedAt: null,
+      completedAt: null,
+      createdAt: params.now,
+    };
+    this.subAgentSpans.set(record.id, record);
+    return record;
+  }
+
+  async updateSubAgentSpan(params: UpdateSubAgentSpanRecordParams): Promise<SubAgentSpanRecord> {
+    const existing = this.subAgentSpans.get(params.spanId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new AgentRunNotFoundError();
+    }
+    const updated: SubAgentSpanRecord = {
+      ...existing,
+      status: params.status ?? existing.status,
+      resultText: params.resultText ?? existing.resultText,
+      metadataJson:
+        params.metadataJson !== undefined ? { ...params.metadataJson } : existing.metadataJson,
+      startedAt: params.startedAt !== undefined ? params.startedAt : existing.startedAt,
+      completedAt: params.completedAt !== undefined ? params.completedAt : existing.completedAt,
+    };
+    this.subAgentSpans.set(updated.id, updated);
+    return updated;
+  }
+
+  async listSubAgentSpansByRun(params: ListRunChildrenParams): Promise<SubAgentSpanRecord[]> {
+    return [...this.subAgentSpans.values()]
+      .filter((span) => span.ownerId === params.ownerId && span.runId === params.runId)
+      .toSorted((a, b) => {
+        const diff = a.createdAt.getTime() - b.createdAt.getTime();
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
+  }
+
+  async listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]> {
+    return [...this.toolApprovals.values()]
+      .filter((approval) => approval.ownerId === params.ownerId && approval.runId === params.runId)
+      .toSorted((a, b) => {
+        const diff = a.createdAt.getTime() - b.createdAt.getTime();
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
   }
 }

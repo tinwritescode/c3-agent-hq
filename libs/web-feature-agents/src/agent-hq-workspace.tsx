@@ -5,14 +5,22 @@ import type {
   SkillListResponseDto,
 } from '@c3/api-contract';
 import {
+  cancelAgentRunMutation,
   createAgentMutation,
+  createAgentThreadMutation,
   deleteAgentMutation,
+  deleteAgentThreadMutation,
+  getAgentThreadOptions,
+  getAgentThreadQueryKey,
   getOwnerLlmSettingsOptions,
   getOwnerLlmSettingsQueryKey,
   listAgentsOptions,
   listAgentsQueryKey,
+  listAgentThreadsOptions,
+  listAgentThreadsQueryKey,
   listConnectorsOptions,
   listSkillsOptions,
+  startAgentRunMutation,
   updateAgentMutation,
   updateOwnerLlmSettingsMutation,
 } from '@c3/api-contract/react-query';
@@ -34,6 +42,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 
 import { formatAgentHqError, type FormattedAgentHqError } from './agent-hq-error';
+import { LiveTracePanel } from './live-trace-panel';
+import { MissionChatPanel } from './mission-chat-panel';
+import { useAgentRunStream } from './use-agent-run-stream';
 
 type SkillItem = SkillListResponseDto['items'][number];
 type ConnectorItem = ConnectorListResponseDto['items'][number];
@@ -620,11 +631,104 @@ export default function AgentHqWorkspace() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agentForm, setAgentForm] = useState<AgentFormState | undefined>(undefined);
   const [deleteError, setDeleteError] = useState<FormattedAgentHqError | undefined>(undefined);
+  const [chatError, setChatError] = useState<FormattedAgentHqError | undefined>(undefined);
+  const [selectedThreadId, setSelectedThreadId] = useState<string | undefined>(undefined);
+  const [streamingRunId, setStreamingRunId] = useState<string | undefined>(undefined);
 
   const agentsQuery = useQuery(listAgentsOptions({ client }));
   const skillsQuery = useQuery(listSkillsOptions({ client }));
   const connectorsQuery = useQuery(listConnectorsOptions({ client }));
   const llmQuery = useQuery(getOwnerLlmSettingsOptions({ client }));
+  const threadsQuery = useQuery(listAgentThreadsOptions({ client }));
+
+  const threads = threadsQuery.data?.items ?? [];
+  const activeThreadId =
+    selectedThreadId !== undefined && threads.some((t) => t.id === selectedThreadId)
+      ? selectedThreadId
+      : threads[0]?.id;
+
+  const threadDetailQuery = useQuery({
+    ...getAgentThreadOptions({
+      client,
+      path: { threadId: activeThreadId ?? '' },
+    }),
+    // Only fetch thread detail when an Agent Thread exists and is selected.
+    enabled: activeThreadId !== undefined,
+  });
+
+  const latestPersistedRun = threadDetailQuery.data?.runs[0];
+  const activeRunId =
+    streamingRunId ??
+    (latestPersistedRun !== undefined &&
+    (latestPersistedRun.status === 'queued' || latestPersistedRun.status === 'running')
+      ? latestPersistedRun.id
+      : undefined);
+
+  const liveRun = useAgentRunStream({
+    threadId: activeThreadId,
+    threadDetail: threadDetailQuery.data,
+    activeRunId,
+    onRunSettled: () => {
+      setStreamingRunId(undefined);
+      void queryClient.invalidateQueries({ queryKey: listAgentThreadsQueryKey({ client }) });
+      if (activeThreadId !== undefined) {
+        void queryClient.invalidateQueries({
+          queryKey: getAgentThreadQueryKey({ client, path: { threadId: activeThreadId } }),
+        });
+      }
+    },
+  });
+
+  const createThreadMutation = useMutation({
+    ...createAgentThreadMutation({ client }),
+    onSuccess: async (created) => {
+      setChatError(undefined);
+      setStreamingRunId(undefined);
+      setSelectedThreadId(created.id);
+      await queryClient.invalidateQueries({ queryKey: listAgentThreadsQueryKey({ client }) });
+    },
+    onError: (err) => {
+      setChatError(formatAgentHqError(err));
+    },
+  });
+
+  const deleteThreadMutation = useMutation({
+    ...deleteAgentThreadMutation({ client }),
+    onSuccess: async () => {
+      setChatError(undefined);
+      setStreamingRunId(undefined);
+      setSelectedThreadId(undefined);
+      await queryClient.invalidateQueries({ queryKey: listAgentThreadsQueryKey({ client }) });
+    },
+    onError: (err) => {
+      setChatError(formatAgentHqError(err));
+    },
+  });
+
+  const startRunMutation = useMutation({
+    ...startAgentRunMutation({ client }),
+    onError: (err) => {
+      setChatError(formatAgentHqError(err));
+    },
+  });
+
+  const cancelRunMutation = useMutation({
+    ...cancelAgentRunMutation({ client }),
+    onSuccess: async (cancelled) => {
+      setChatError(undefined);
+      setStreamingRunId(undefined);
+      liveRun.recordRunUpdated(cancelled);
+      await queryClient.invalidateQueries({ queryKey: listAgentThreadsQueryKey({ client }) });
+      if (activeThreadId !== undefined) {
+        await queryClient.invalidateQueries({
+          queryKey: getAgentThreadQueryKey({ client, path: { threadId: activeThreadId } }),
+        });
+      }
+    },
+    onError: (err) => {
+      setChatError(formatAgentHqError(err));
+    },
+  });
 
   const deleteMutation = useMutation({
     ...deleteAgentMutation({ client }),
@@ -637,14 +741,55 @@ export default function AgentHqWorkspace() {
     },
   });
 
+  async function handleSendMessage(content: string): Promise<void> {
+    setChatError(undefined);
+    try {
+      let threadId = activeThreadId;
+      if (threadId === undefined) {
+        const created = await createThreadMutation.mutateAsync({
+          client,
+          body: {},
+        });
+        threadId = created.id;
+        setSelectedThreadId(threadId);
+      }
+      const started = await startRunMutation.mutateAsync({
+        client,
+        path: { threadId },
+        body: { content },
+      });
+      liveRun.recordRunStarted(started.run, started.owner_message);
+      setStreamingRunId(started.run.id);
+      void queryClient.invalidateQueries({ queryKey: listAgentThreadsQueryKey({ client }) });
+    } catch (err) {
+      setChatError(formatAgentHqError(err));
+    }
+  }
+
+  function handleCancelRun(): void {
+    const runId = liveRun.run?.id ?? activeRunId;
+    if (runId === undefined) {
+      return;
+    }
+    cancelRunMutation.mutate({
+      client,
+      path: { runId },
+    });
+  }
+
   const isLoading =
     agentsQuery.isPending ||
     skillsQuery.isPending ||
     connectorsQuery.isPending ||
-    llmQuery.isPending;
+    llmQuery.isPending ||
+    threadsQuery.isPending;
 
   const firstError =
-    agentsQuery.error ?? skillsQuery.error ?? connectorsQuery.error ?? llmQuery.error;
+    agentsQuery.error ??
+    skillsQuery.error ??
+    connectorsQuery.error ??
+    llmQuery.error ??
+    threadsQuery.error;
 
   if (isLoading) {
     return (
@@ -725,6 +870,48 @@ export default function AgentHqWorkspace() {
           onSaved={() => {}}
         />
       ) : null}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <MissionChatPanel
+          agents={agents}
+          threads={threads}
+          activeThreadId={activeThreadId}
+          messages={liveRun.messages}
+          streamingMessage={liveRun.streamingMessage}
+          isStreaming={liveRun.isStreaming}
+          isStartingRun={startRunMutation.isPending || createThreadMutation.isPending}
+          isCancellingRun={cancelRunMutation.isPending}
+          activeAgentHandle={liveRun.activeAgentHandle}
+          activeAgentStatus={
+            liveRun.activeAgentHandle !== undefined
+              ? liveRun.agentStates[liveRun.activeAgentHandle]
+              : undefined
+          }
+          activeHandoff={liveRun.activeHandoff}
+          error={chatError ?? liveRun.streamError}
+          onSelectThread={(threadId) => {
+            setChatError(undefined);
+            setStreamingRunId(undefined);
+            setSelectedThreadId(threadId);
+          }}
+          onCreateThread={() => {
+            createThreadMutation.mutate({ client, body: {} });
+          }}
+          onDeleteThread={(threadId) => {
+            deleteThreadMutation.mutate({ client, path: { threadId } });
+          }}
+          onSendMessage={(content) => {
+            void handleSendMessage(content);
+          }}
+          onCancelRun={handleCancelRun}
+        />
+
+        <LiveTracePanel
+          run={liveRun.run}
+          steps={liveRun.steps}
+          subAgentSpans={liveRun.subAgentSpans}
+        />
+      </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="agent-roster-heading" className="flex flex-col gap-4">
