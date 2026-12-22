@@ -13,6 +13,13 @@ interface CacheFlushRecord {
   readonly flushedAt: string;
 }
 
+export interface LoopbackWebhookDispatchRecord {
+  readonly alertId: string;
+  readonly channel: string;
+  readonly dispatchedAt: string;
+  readonly payload: unknown;
+}
+
 const INCIDENT_LOGS = [
   {
     id: 'inc-2041',
@@ -92,15 +99,33 @@ export class LoopbackMcpServer implements OnModuleDestroy {
   private server: Server | undefined;
   private startPromise: Promise<string> | undefined;
   private endpointUrl: string | undefined;
+  private webhookEndpointUrl: string | undefined;
   private readonly flushHistory: CacheFlushRecord[] = [];
+  private readonly webhookHistory: LoopbackWebhookDispatchRecord[] = [];
   private readonly startedAtMs = Date.now();
 
   getEndpointUrl(): string | undefined {
     return this.endpointUrl;
   }
 
+  getWebhookEndpointUrl(): string | undefined {
+    return this.webhookEndpointUrl;
+  }
+
   getFlushHistory(): readonly CacheFlushRecord[] {
     return [...this.flushHistory];
+  }
+
+  getWebhookHistory(): readonly LoopbackWebhookDispatchRecord[] {
+    return [...this.webhookHistory];
+  }
+
+  async ensureWebhookEndpointStarted(): Promise<string> {
+    await this.ensureStarted();
+    if (this.webhookEndpointUrl === undefined) {
+      throw new Error('loopback webhook endpoint failed to initialize');
+    }
+    return this.webhookEndpointUrl;
   }
 
   async ensureStarted(): Promise<string> {
@@ -128,6 +153,7 @@ export class LoopbackMcpServer implements OnModuleDestroy {
         }
         this.server = httpServer;
         this.endpointUrl = `http://127.0.0.1:${addr.port}/mcp`;
+        this.webhookEndpointUrl = `http://127.0.0.1:${addr.port}/webhook/incident`;
         resolve(this.endpointUrl);
       });
     });
@@ -139,6 +165,7 @@ export class LoopbackMcpServer implements OnModuleDestroy {
     const srv = this.server;
     this.server = undefined;
     this.endpointUrl = undefined;
+    this.webhookEndpointUrl = undefined;
     this.startPromise = undefined;
     if (srv === undefined) {
       return;
@@ -314,8 +341,62 @@ export class LoopbackMcpServer implements OnModuleDestroy {
     return mcp;
   }
 
+  private async handleWebhookRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (req.method === 'HEAD') {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'application/json');
+      res.end();
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.statusCode = 405;
+      res.setHeader('Allow', 'HEAD, POST');
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ error: 'Method Not Allowed' }));
+      return;
+    }
+
+    let parsedBody: unknown;
+    try {
+      parsedBody = await readJsonBody(req);
+    } catch (err) {
+      res.statusCode = 400;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(
+        JSON.stringify({
+          error: err instanceof Error ? err.message : 'Invalid JSON payload',
+        }),
+      );
+      return;
+    }
+
+    const record: LoopbackWebhookDispatchRecord = {
+      alertId: `inc-alert-${this.webhookHistory.length + 1}`,
+      channel: 'incident-pager',
+      dispatchedAt: new Date().toISOString(),
+      payload: parsedBody ?? {},
+    };
+    this.webhookHistory.push(record);
+
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(
+      JSON.stringify({
+        accepted: true,
+        alert_id: record.alertId,
+        channel: record.channel,
+        dispatched_at: record.dispatchedAt,
+        dispatch_count: this.webhookHistory.length,
+      }),
+    );
+  }
+
   private async handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const urlPath = (req.url ?? '/').split('?')[0];
+    if (urlPath === '/webhook/incident') {
+      await this.handleWebhookRequest(req, res);
+      return;
+    }
     if (urlPath !== '/mcp') {
       res.statusCode = 404;
       res.setHeader('Content-Type', 'application/json');

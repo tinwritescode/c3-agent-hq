@@ -1,5 +1,6 @@
 import type {
   AgentResponseDto,
+  ConnectorListResponseDto,
   OwnerLlmSettingsResponseDto,
   SkillListResponseDto,
 } from '@c3/api-contract';
@@ -18,6 +19,7 @@ import {
   listAgentThreadsOptions,
   listAgentThreadsQueryKey,
   listConnectorsOptions,
+  listNotesQueryKey,
   listSkillsOptions,
   startAgentRunMutation,
   updateAgentMutation,
@@ -41,6 +43,7 @@ import { lazy, Suspense, useId, useState } from 'react';
 
 import { formatAgentHqError, type FormattedAgentHqError } from './agent-hq-error';
 import { ConnectorDrawer } from './connector-drawer';
+import { type DemoScenario, type DemoScenarioId, getDemoScenarios } from './demo-scenarios';
 import { LiveTracePanel } from './live-trace-panel';
 import { type MissionChatMentionPrefill, MissionChatPanel } from './mission-chat-panel';
 import type { ConnectorStationKind } from './pixel-hq/office-map';
@@ -51,6 +54,7 @@ import { type ToolApprovalItem, useAgentRunStream } from './use-agent-run-stream
 const SkillShelfDrawer = lazy(() => import('./skill-shelf-drawer'));
 
 type SkillItem = SkillListResponseDto['items'][number];
+type ConnectorItem = ConnectorListResponseDto['items'][number];
 type AvatarKey = AgentResponseDto['avatar_key'];
 type LlmProvider = OwnerLlmSettingsResponseDto['provider'];
 
@@ -118,12 +122,38 @@ function providerLabel(provider: LlmProvider): string {
   }
 }
 
-function isAvatarKey(value: string): value is AvatarKey {
-  return AVATAR_KEYS.some((key) => key === value);
-}
-
 function isLlmProvider(value: string): value is LlmProvider {
   return value === 'mock' || value === 'openai_compatible';
+}
+
+function PixelAvatarGlyph({ avatarKey }: { readonly avatarKey: AvatarKey }) {
+  const palette: Record<AvatarKey, { readonly shirt: string; readonly accent: string }> = {
+    lead: { shirt: '#2563eb', accent: '#f59e0b' },
+    researcher: { shirt: '#059669', accent: '#38bdf8' },
+    builder: { shirt: '#d97706', accent: '#fde047' },
+    reviewer: { shirt: '#7c3aed', accent: '#f472b6' },
+    operator: { shirt: '#0f766e', accent: '#5eead4' },
+    architect: { shirt: '#334155', accent: '#cbd5e1' },
+  };
+  const colors = palette[avatarKey];
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 12 12"
+      width="24"
+      height="24"
+      shapeRendering="crispEdges"
+      className="size-6 shrink-0"
+    >
+      <rect x="3" y="1" width="6" height="2" fill={colors.accent} />
+      <rect x="3" y="3" width="6" height="3" fill="#f1c27d" />
+      <rect x="4" y="4" width="1" height="1" fill="#0f172a" />
+      <rect x="7" y="4" width="1" height="1" fill="#0f172a" />
+      <rect x="2" y="6" width="8" height="4" fill={colors.shirt} />
+      <rect x="3" y="10" width="2" height="2" fill="#1e293b" />
+      <rect x="7" y="10" width="2" height="2" fill="#1e293b" />
+    </svg>
+  );
 }
 
 interface AgentFormState {
@@ -134,6 +164,8 @@ interface AgentFormState {
   readonly role: string;
   readonly instructions: string;
   readonly avatarKey: AvatarKey;
+  readonly skillIds: readonly string[];
+  readonly connectorIds: readonly string[];
 }
 
 function emptyCreateForm(): AgentFormState {
@@ -144,10 +176,18 @@ function emptyCreateForm(): AgentFormState {
     role: '',
     instructions: '',
     avatarKey: 'operator',
+    skillIds: [],
+    connectorIds: [],
   };
 }
 
-function editFormFromAgent(agent: AgentResponseDto): AgentFormState {
+function editFormFromAgent(
+  agent: AgentResponseDto,
+  connectors: readonly ConnectorItem[],
+): AgentFormState {
+  const connectorIds = connectors
+    .filter((connector) => agent.connector_slugs.includes(connector.slug))
+    .map((connector) => connector.id);
   return {
     mode: 'edit',
     agentId: agent.id,
@@ -156,6 +196,8 @@ function editFormFromAgent(agent: AgentResponseDto): AgentFormState {
     role: agent.role,
     instructions: agent.instructions,
     avatarKey: agent.avatar_key,
+    skillIds: [...agent.skill_ids],
+    connectorIds,
   };
 }
 
@@ -314,6 +356,7 @@ function LlmSettingsPanel({
               placeholder={m.agents_llm_api_key_placeholder()}
             />
           </div>
+          <p className="text-muted-foreground text-xs">{m.agents_llm_live_hint()}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? m.agents_form_saving() : m.agents_llm_save()}
@@ -337,10 +380,14 @@ function LlmSettingsPanel({
 
 function AgentEditorCard({
   form,
+  skills,
+  connectors,
   onChange,
   onClose,
 }: {
   readonly form: AgentFormState;
+  readonly skills: readonly SkillItem[];
+  readonly connectors: readonly ConnectorItem[];
   readonly onChange: (next: AgentFormState) => void;
   readonly onClose: () => void;
 }) {
@@ -349,7 +396,7 @@ function AgentEditorCard({
   const handleId = useId();
   const nameId = useId();
   const roleId = useId();
-  const avatarId = useId();
+  const avatarGroupId = useId();
   const instructionsId = useId();
   const [formError, setFormError] = useState<FormattedAgentHqError | undefined>(undefined);
 
@@ -357,7 +404,10 @@ function AgentEditorCard({
     ...createAgentMutation({ client }),
     onSuccess: async () => {
       setFormError(undefined);
-      await queryClient.invalidateQueries({ queryKey: listAgentsQueryKey({ client }) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: listAgentsQueryKey({ client }) }),
+        queryClient.invalidateQueries({ queryKey: listSkillsOptions({ client }).queryKey }),
+      ]);
       onClose();
     },
     onError: (err) => {
@@ -369,7 +419,10 @@ function AgentEditorCard({
     ...updateAgentMutation({ client }),
     onSuccess: async () => {
       setFormError(undefined);
-      await queryClient.invalidateQueries({ queryKey: listAgentsQueryKey({ client }) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: listAgentsQueryKey({ client }) }),
+        queryClient.invalidateQueries({ queryKey: listSkillsOptions({ client }).queryKey }),
+      ]);
       onClose();
     },
     onError: (err) => {
@@ -378,6 +431,20 @@ function AgentEditorCard({
   });
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+
+  function toggleSkillId(skillId: string): void {
+    const next = form.skillIds.includes(skillId)
+      ? form.skillIds.filter((id) => id !== skillId)
+      : [...form.skillIds, skillId];
+    onChange({ ...form, skillIds: next });
+  }
+
+  function toggleConnectorId(connectorId: string): void {
+    const next = form.connectorIds.includes(connectorId)
+      ? form.connectorIds.filter((id) => id !== connectorId)
+      : [...form.connectorIds, connectorId];
+    onChange({ ...form, connectorIds: next });
+  }
 
   function submitAgent() {
     setFormError(undefined);
@@ -390,6 +457,8 @@ function AgentEditorCard({
           role: form.role.trim(),
           instructions: form.instructions.trim(),
           avatar_key: form.avatarKey,
+          ...(form.skillIds.length > 0 ? { skill_ids: [...form.skillIds] } : {}),
+          ...(form.connectorIds.length > 0 ? { connector_ids: [...form.connectorIds] } : {}),
         },
       });
     } else if (form.agentId) {
@@ -402,6 +471,8 @@ function AgentEditorCard({
           role: form.role.trim(),
           instructions: form.instructions.trim(),
           avatar_key: form.avatarKey,
+          skill_ids: [...form.skillIds],
+          connector_ids: [...form.connectorIds],
         },
       });
     }
@@ -447,37 +518,118 @@ function AgentEditorCard({
               />
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={roleId}>{m.agents_form_role_label()}</Label>
-              <Input
-                id={roleId}
-                value={form.role}
-                onChange={(e) => onChange({ ...form, role: e.target.value })}
-                placeholder={m.agents_form_role_placeholder()}
-                required
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={avatarId}>{m.agents_form_avatar_label()}</Label>
-              <Select
-                id={avatarId}
-                value={form.avatarKey}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (isAvatarKey(next)) {
-                    onChange({ ...form, avatarKey: next });
-                  }
-                }}
-              >
-                {AVATAR_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {avatarLabel(key)}
-                  </option>
-                ))}
-              </Select>
-            </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={roleId}>{m.agents_form_role_label()}</Label>
+            <Input
+              id={roleId}
+              value={form.role}
+              onChange={(e) => onChange({ ...form, role: e.target.value })}
+              placeholder={m.agents_form_role_placeholder()}
+              required
+            />
           </div>
+
+          <fieldset className="flex flex-col gap-2">
+            <legend id={avatarGroupId} className="text-sm font-medium">
+              {m.agents_form_avatar_label()}
+            </legend>
+            <p className="text-muted-foreground text-xs">{m.agents_form_avatar_hint()}</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {AVATAR_KEYS.map((key) => {
+                const selected = form.avatarKey === key;
+                const radioId = `${avatarGroupId}-${key}`;
+                return (
+                  <label
+                    key={key}
+                    htmlFor={radioId}
+                    className={`focus-within:ring-ring flex cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-medium transition-colors focus-within:ring-2 ${
+                      selected
+                        ? 'border-primary bg-primary/10 text-foreground ring-primary/40 ring-1'
+                        : 'border-border/70 hover:bg-muted/50 text-muted-foreground'
+                    }`}
+                  >
+                    <input
+                      id={radioId}
+                      type="radio"
+                      name={avatarGroupId}
+                      value={key}
+                      checked={selected}
+                      onChange={() => onChange({ ...form, avatarKey: key })}
+                      className="accent-primary size-3.5 shrink-0"
+                    />
+                    <span
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${avatarSwatchClass(key)}`}
+                    >
+                      <PixelAvatarGlyph avatarKey={key} />
+                    </span>
+                    <span className="truncate">{avatarLabel(key)}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <fieldset className="border-border/70 flex flex-col gap-2 rounded-xl border p-3">
+              <legend className="px-1 text-xs font-semibold">{m.agents_form_skills_label()}</legend>
+              <p className="text-muted-foreground text-xs">{m.agents_form_skills_hint()}</p>
+              <div className="flex flex-col gap-2">
+                {skills.map((skill) => {
+                  const checkboxId = `${handleId}-skill-${skill.id}`;
+                  const checked = form.skillIds.includes(skill.id);
+                  return (
+                    <label
+                      key={skill.id}
+                      htmlFor={checkboxId}
+                      className="flex cursor-pointer items-center gap-2 text-xs"
+                    >
+                      <input
+                        id={checkboxId}
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSkillId(skill.id)}
+                        className="accent-primary size-4 rounded"
+                      />
+                      <span className="font-mono font-semibold">/{skill.handle}</span>
+                      <span className="text-muted-foreground truncate">{skill.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <fieldset className="border-border/70 flex flex-col gap-2 rounded-xl border p-3">
+              <legend className="px-1 text-xs font-semibold">
+                {m.agents_form_connectors_label()}
+              </legend>
+              <p className="text-muted-foreground text-xs">{m.agents_form_connectors_hint()}</p>
+              <div className="flex flex-col gap-2">
+                {connectors.map((connector) => {
+                  const checkboxId = `${handleId}-connector-${connector.id}`;
+                  const checked = form.connectorIds.includes(connector.id);
+                  return (
+                    <label
+                      key={connector.id}
+                      htmlFor={checkboxId}
+                      className="flex cursor-pointer items-center gap-2 text-xs"
+                    >
+                      <input
+                        id={checkboxId}
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleConnectorId(connector.id)}
+                        className="accent-primary size-4 rounded"
+                      />
+                      <span className="font-medium">{connector.name}</span>
+                      <span className="text-muted-foreground font-mono">{connector.slug}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
+
           <div className="flex flex-col gap-2">
             <Label htmlFor={instructionsId}>{m.agents_form_instructions_label()}</Label>
             <Textarea
@@ -594,6 +746,9 @@ export default function AgentHqWorkspace({
   const [chatError, setChatError] = useState<FormattedAgentHqError | undefined>(undefined);
   const [selectedThreadId, setSelectedThreadId] = useState<string | undefined>(undefined);
   const [streamingRunId, setStreamingRunId] = useState<string | undefined>(undefined);
+  const [launchingScenarioId, setLaunchingScenarioId] = useState<DemoScenarioId | undefined>(
+    undefined,
+  );
   const [selectedEntity, setSelectedEntity] = useState<PixelHqSelection | undefined>(undefined);
   const [connectorFocusNonce, setConnectorFocusNonce] = useState(0);
   const [prefillMention, setPrefillMention] = useState<MissionChatMentionPrefill | undefined>(
@@ -638,6 +793,7 @@ export default function AgentHqWorkspace({
     onRunSettled: () => {
       setStreamingRunId(undefined);
       void queryClient.invalidateQueries({ queryKey: listAgentThreadsQueryKey({ client }) });
+      void queryClient.invalidateQueries({ queryKey: listNotesQueryKey({ client }) });
       if (activeThreadId !== undefined) {
         void queryClient.invalidateQueries({
           queryKey: getAgentThreadQueryKey({ client, path: { threadId: activeThreadId } }),
@@ -733,6 +889,30 @@ export default function AgentHqWorkspace({
     }
   }
 
+  async function handleLaunchDemoScenario(scenario: DemoScenario): Promise<void> {
+    setChatError(undefined);
+    setLaunchingScenarioId(scenario.id);
+    try {
+      const created = await createThreadMutation.mutateAsync({
+        client,
+        body: { title: scenario.title },
+      });
+      setSelectedThreadId(created.id);
+      const started = await startRunMutation.mutateAsync({
+        client,
+        path: { threadId: created.id },
+        body: { content: scenario.prompt },
+      });
+      liveRun.recordRunStarted(started.run, started.owner_message);
+      setStreamingRunId(started.run.id);
+      void queryClient.invalidateQueries({ queryKey: listAgentThreadsQueryKey({ client }) });
+    } catch (err) {
+      setChatError(formatAgentHqError(err));
+    } finally {
+      setLaunchingScenarioId(undefined);
+    }
+  }
+
   function handleCancelRun(): void {
     const runId = liveRun.run?.id ?? activeRunId;
     if (runId === undefined) {
@@ -747,6 +927,9 @@ export default function AgentHqWorkspace({
   function handleApprovalResolved(approval: ToolApprovalItem): void {
     liveRun.recordApprovalResolved(approval);
     setStreamingRunId(approval.run_id);
+    if (approval.status === 'approved') {
+      void queryClient.invalidateQueries({ queryKey: listNotesQueryKey({ client }) });
+    }
     if (activeThreadId !== undefined) {
       void queryClient.invalidateQueries({
         queryKey: getAgentThreadQueryKey({ client, path: { threadId: activeThreadId } }),
@@ -807,6 +990,12 @@ export default function AgentHqWorkspace({
     ...(extraActiveSkillHandles ?? []),
   ];
 
+  const demoScenarios = getDemoScenarios();
+  const isStartingAnyRun =
+    startRunMutation.isPending ||
+    createThreadMutation.isPending ||
+    launchingScenarioId !== undefined;
+
   function handleSelectAgentFromStage(agent: AgentResponseDto): void {
     setSelectedEntity({ kind: 'agent', handle: agent.handle, agentId: agent.id });
     setPrefillMention((prev) => ({
@@ -865,11 +1054,57 @@ export default function AgentHqWorkspace({
         </div>
       </div>
 
+      <section
+        aria-label={m.agents_demo_heading()}
+        className="border-border/80 bg-card/70 flex flex-col gap-3 rounded-2xl border p-4"
+      >
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-sm font-semibold tracking-tight">{m.agents_demo_heading()}</h2>
+          <p className="text-muted-foreground text-xs">{m.agents_demo_description()}</p>
+        </div>
+        <div className="grid gap-2.5 md:grid-cols-3">
+          {demoScenarios.map((scenario) => {
+            const isLaunching = launchingScenarioId === scenario.id;
+            return (
+              <div
+                key={scenario.id}
+                className="bg-background border-border/70 flex flex-col justify-between gap-2.5 rounded-xl border p-3"
+              >
+                <div className="flex flex-col gap-1">
+                  <Badge variant="secondary" className="w-fit text-xs">
+                    {scenario.badge}
+                  </Badge>
+                  <span className="text-sm font-semibold">{scenario.title}</span>
+                  <p className="text-muted-foreground text-xs leading-relaxed">
+                    {scenario.summary}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={liveRun.isStreaming || isStartingAnyRun}
+                  onClick={() => {
+                    void handleLaunchDemoScenario(scenario);
+                  }}
+                >
+                  {isLaunching
+                    ? m.agents_demo_launching()
+                    : m.agents_demo_run_scenario({ title: scenario.title })}
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       {deleteError ? <ErrorBanner error={deleteError} /> : null}
 
       {agentForm ? (
         <AgentEditorCard
           form={agentForm}
+          skills={skills}
+          connectors={connectors}
           onChange={setAgentForm}
           onClose={() => setAgentForm(undefined)}
         />
@@ -931,7 +1166,7 @@ export default function AgentHqWorkspace({
           toolApprovals={mergedToolApprovals}
           streamingMessage={liveRun.streamingMessage}
           isStreaming={liveRun.isStreaming}
-          isStartingRun={startRunMutation.isPending || createThreadMutation.isPending}
+          isStartingRun={isStartingAnyRun}
           isCancellingRun={cancelRunMutation.isPending}
           activeAgentHandle={liveRun.activeAgentHandle}
           activeAgentStatus={
@@ -956,6 +1191,10 @@ export default function AgentHqWorkspace({
           onSendMessage={(content) => {
             void handleSendMessage(content);
           }}
+          onLaunchScenario={(scenario) => {
+            void handleLaunchDemoScenario(scenario);
+          }}
+          launchingScenarioId={launchingScenarioId}
           onCancelRun={handleCancelRun}
           onApprovalResolved={handleApprovalResolved}
         />
@@ -1046,7 +1285,7 @@ export default function AgentHqWorkspace({
                               variant="ghost"
                               size="sm"
                               aria-label={m.agents_agent_edit_label({ name: agent.name })}
-                              onClick={() => setAgentForm(editFormFromAgent(agent))}
+                              onClick={() => setAgentForm(editFormFromAgent(agent, connectors))}
                             >
                               <PencilIcon />
                               {m.agents_agent_edit_button()}

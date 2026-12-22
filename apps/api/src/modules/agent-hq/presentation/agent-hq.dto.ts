@@ -8,6 +8,7 @@ import {
   CONNECTOR_KINDS,
   isAgentHandle,
   isAgentId,
+  isConnectorId,
   isSkillId,
   LLM_PROVIDERS,
   MAX_AGENT_HANDLE_LENGTH,
@@ -137,6 +138,14 @@ export const createAgentBodySchema = z.strictObject({
       description: 'Optional Skill UUIDs to persistently equip onto the newly created Agent',
       example: ['660e8400-e29b-41d4-a716-446655440000'],
     }),
+  connector_ids: z
+    .array(z.uuid().refine(isConnectorId, { error: 'Invalid Connector UUID' }))
+    .max(32)
+    .optional()
+    .meta({
+      description: 'Optional Connector UUIDs allowed for the newly created Agent',
+      example: ['770e8400-e29b-41d4-a716-446655440000'],
+    }),
 });
 
 export class CreateAgentDto extends createZodDto(createAgentBodySchema) {}
@@ -209,6 +218,14 @@ export const updateAgentBodySchema = z
         description: 'Optional replacement list of Skill UUIDs persistently equipped on this Agent',
         example: ['660e8400-e29b-41d4-a716-446655440000'],
       }),
+    connector_ids: z
+      .array(z.uuid().refine(isConnectorId, { error: 'Invalid Connector UUID' }))
+      .max(32)
+      .optional()
+      .meta({
+        description: 'Optional replacement list of Connector UUIDs allowed for this Agent',
+        example: ['770e8400-e29b-41d4-a716-446655440000'],
+      }),
   })
   .refine(
     (body) =>
@@ -218,7 +235,8 @@ export const updateAgentBodySchema = z
       body.instructions !== undefined ||
       body.avatar_key !== undefined ||
       body.desk_slot !== undefined ||
-      body.skill_ids !== undefined,
+      body.skill_ids !== undefined ||
+      body.connector_ids !== undefined,
     { error: 'At least one field must be provided to update' },
   );
 

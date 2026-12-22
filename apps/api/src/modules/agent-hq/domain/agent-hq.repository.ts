@@ -81,6 +81,7 @@ export interface CreateAgentRecordParams extends OwnerQueryParams {
   readonly avatarKey: AgentAvatarKey;
   readonly deskSlot: number;
   readonly skillIds?: readonly SkillId[] | undefined;
+  readonly connectorIds?: readonly ConnectorId[] | undefined;
   readonly now: Date;
 }
 
@@ -93,6 +94,7 @@ export interface UpdateAgentRecordParams extends OwnerQueryParams {
   readonly avatarKey?: AgentAvatarKey | undefined;
   readonly deskSlot?: number | undefined;
   readonly skillIds?: readonly SkillId[] | undefined;
+  readonly connectorIds?: readonly ConnectorId[] | undefined;
   readonly now: Date;
 }
 
@@ -563,6 +565,21 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
     return validated;
   }
 
+  private validateOwnerConnectorIds(
+    ownerId: OwnerId,
+    connectorIds: readonly ConnectorId[],
+  ): Set<ConnectorId> {
+    const validated = new Set<ConnectorId>();
+    for (const connectorId of connectorIds) {
+      const found = this.connectors.get(connectorId);
+      if (found?.ownerId !== ownerId) {
+        throw new ConnectorNotFoundError();
+      }
+      validated.add(connectorId);
+    }
+    return validated;
+  }
+
   async listAgents(params: OwnerQueryParams): Promise<AgentRecord[]> {
     return [...this.agents.values()]
       .filter((agent) => agent.ownerId === params.ownerId)
@@ -591,6 +608,10 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       params.skillIds !== undefined
         ? this.validateOwnerSkillIds(params.ownerId, params.skillIds)
         : new Set<SkillId>();
+    const connectorIds =
+      params.connectorIds !== undefined
+        ? this.validateOwnerConnectorIds(params.ownerId, params.connectorIds)
+        : new Set<ConnectorId>();
     const stored: StoredAgent = {
       id: params.id,
       ownerId: params.ownerId,
@@ -602,7 +623,7 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       deskSlot: params.deskSlot,
       isSeeded: false,
       skillIds,
-      connectorIds: new Set<ConnectorId>(),
+      connectorIds,
       createdAt: params.now,
       updatedAt: params.now,
     };
@@ -631,6 +652,10 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       params.skillIds !== undefined
         ? this.validateOwnerSkillIds(params.ownerId, params.skillIds)
         : existing.skillIds;
+    const nextConnectorIds =
+      params.connectorIds !== undefined
+        ? this.validateOwnerConnectorIds(params.ownerId, params.connectorIds)
+        : existing.connectorIds;
     const updated: StoredAgent = {
       ...existing,
       handle: nextHandle,
@@ -640,6 +665,7 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       avatarKey: params.avatarKey ?? existing.avatarKey,
       deskSlot: params.deskSlot ?? existing.deskSlot,
       skillIds: nextSkillIds,
+      connectorIds: nextConnectorIds,
       updatedAt: params.now,
     };
     this.agents.set(updated.id, updated);

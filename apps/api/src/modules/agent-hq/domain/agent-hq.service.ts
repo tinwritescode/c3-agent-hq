@@ -22,6 +22,7 @@ import {
   type OwnerLlmSettingsRecord,
   type OwnerLlmSettingsSummary,
   parseAgentId,
+  parseConnectorId,
   parseSkillId,
   type SkillHandle,
   type SkillId,
@@ -73,6 +74,7 @@ export interface CreateAgentCommand extends AgentHqCancellation {
   readonly avatarKey?: string | undefined;
   readonly deskSlot?: number | undefined;
   readonly skillIds?: readonly string[] | undefined;
+  readonly connectorIds?: readonly string[] | undefined;
 }
 
 export interface UpdateAgentCommand extends AgentHqCancellation {
@@ -85,6 +87,7 @@ export interface UpdateAgentCommand extends AgentHqCancellation {
   readonly avatarKey?: string | undefined;
   readonly deskSlot?: number | undefined;
   readonly skillIds?: readonly string[] | undefined;
+  readonly connectorIds?: readonly string[] | undefined;
 }
 
 export interface DeleteAgentCommand extends AgentHqCancellation {
@@ -239,6 +242,10 @@ export class AgentHqService {
 
     const parsedSkillIds =
       cmd.skillIds !== undefined ? cmd.skillIds.map((raw) => parseSkillId(raw)) : undefined;
+    const parsedConnectorIds =
+      cmd.connectorIds !== undefined
+        ? cmd.connectorIds.map((raw) => parseConnectorId(raw))
+        : undefined;
 
     const created = await this.repo.createAgent({
       ownerId: cmd.ownerId,
@@ -250,6 +257,7 @@ export class AgentHqService {
       avatarKey,
       deskSlot,
       skillIds: parsedSkillIds,
+      connectorIds: parsedConnectorIds,
       now: this.now(),
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,
@@ -267,7 +275,8 @@ export class AgentHqService {
       cmd.instructions !== undefined ||
       cmd.avatarKey !== undefined ||
       cmd.deskSlot !== undefined ||
-      cmd.skillIds !== undefined;
+      cmd.skillIds !== undefined ||
+      cmd.connectorIds !== undefined;
     if (!hasChanges) {
       throw new EmptyAgentUpdateError();
     }
@@ -289,6 +298,10 @@ export class AgentHqService {
     const deskSlot = cmd.deskSlot !== undefined ? validateDeskSlot(cmd.deskSlot) : undefined;
     const parsedSkillIds =
       cmd.skillIds !== undefined ? cmd.skillIds.map((raw) => parseSkillId(raw)) : undefined;
+    const parsedConnectorIds =
+      cmd.connectorIds !== undefined
+        ? cmd.connectorIds.map((raw) => parseConnectorId(raw))
+        : undefined;
 
     const updated = await this.repo.updateAgent({
       ownerId: cmd.ownerId,
@@ -300,6 +313,7 @@ export class AgentHqService {
       avatarKey,
       deskSlot,
       skillIds: parsedSkillIds,
+      connectorIds: parsedConnectorIds,
       now: this.now(),
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,

@@ -848,6 +848,7 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
       avatarKey,
       deskSlot,
       skillIds,
+      connectorIds,
       now,
       signal,
       timeoutMs,
@@ -864,6 +865,20 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
           `;
           if (idRowsSchema.parse(foundRaw).length !== uniqueSkillIds.length) {
             throw new SkillNotFoundError();
+          }
+        }
+
+        const uniqueConnectorIds =
+          connectorIds !== undefined ? [...new Set(connectorIds)] : undefined;
+        if (uniqueConnectorIds !== undefined && uniqueConnectorIds.length > 0) {
+          const foundRaw: unknown = await db.$queryRaw`
+            SELECT id
+            FROM connectors
+            WHERE owner_id = ${ownerId}
+              AND id = ANY(${uniqueConnectorIds}::uuid[])
+          `;
+          if (idRowsSchema.parse(foundRaw).length !== uniqueConnectorIds.length) {
+            throw new ConnectorNotFoundError();
           }
         }
 
@@ -897,6 +912,16 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
           }
         }
 
+        if (uniqueConnectorIds !== undefined && uniqueConnectorIds.length > 0) {
+          for (const connectorId of uniqueConnectorIds) {
+            await db.$executeRaw`
+              INSERT INTO agent_connectors (agent_id, connector_id)
+              VALUES (${id}::uuid, ${connectorId}::uuid)
+              ON CONFLICT (agent_id, connector_id) DO NOTHING
+            `;
+          }
+        }
+
         const rawRows: unknown = await db.$queryRaw`
           SELECT ${AGENT_SELECT_COLUMNS}
           FROM agents a
@@ -925,6 +950,7 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
       avatarKey,
       deskSlot,
       skillIds,
+      connectorIds,
       now,
       signal,
       timeoutMs,
@@ -952,6 +978,20 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
           `;
           if (idRowsSchema.parse(foundRaw).length !== uniqueSkillIds.length) {
             throw new SkillNotFoundError();
+          }
+        }
+
+        const uniqueConnectorIds =
+          connectorIds !== undefined ? [...new Set(connectorIds)] : undefined;
+        if (uniqueConnectorIds !== undefined && uniqueConnectorIds.length > 0) {
+          const foundRaw: unknown = await db.$queryRaw`
+            SELECT id
+            FROM connectors
+            WHERE owner_id = ${ownerId}
+              AND id = ANY(${uniqueConnectorIds}::uuid[])
+          `;
+          if (idRowsSchema.parse(foundRaw).length !== uniqueConnectorIds.length) {
+            throw new ConnectorNotFoundError();
           }
         }
 
@@ -985,6 +1025,20 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
               INSERT INTO agent_skills (agent_id, skill_id)
               VALUES (${agentId}::uuid, ${skillId}::uuid)
               ON CONFLICT (agent_id, skill_id) DO NOTHING
+            `;
+          }
+        }
+
+        if (uniqueConnectorIds !== undefined) {
+          await db.$executeRaw`
+            DELETE FROM agent_connectors
+            WHERE agent_id = ${agentId}::uuid
+          `;
+          for (const connectorId of uniqueConnectorIds) {
+            await db.$executeRaw`
+              INSERT INTO agent_connectors (agent_id, connector_id)
+              VALUES (${agentId}::uuid, ${connectorId}::uuid)
+              ON CONFLICT (agent_id, connector_id) DO NOTHING
             `;
           }
         }

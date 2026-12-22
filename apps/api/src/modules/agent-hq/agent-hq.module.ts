@@ -114,9 +114,10 @@ export class AgentHqModule {
         },
         {
           provide: HTTP_WEBHOOK_CONNECTOR_TOKEN,
-          inject: [SECRET_VAULT_TOKEN, APP_LOGGER_TOKEN],
-          useFactory: (vault: SecretVault, log: AppLogger) =>
+          inject: [LoopbackMcpServer, SECRET_VAULT_TOKEN, APP_LOGGER_TOKEN],
+          useFactory: (server: LoopbackMcpServer, vault: SecretVault, log: AppLogger) =>
             new HttpWebhookConnectorAdapter({
+              loopbackServer: server,
               vault,
               log: log.child({ module: 'agent-hq-webhook' }),
               ssrfOptions: options.connectorSsrfOptions,

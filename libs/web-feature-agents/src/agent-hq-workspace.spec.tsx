@@ -34,6 +34,7 @@ import {
 } from '@c3/api-contract/msw';
 import {
   zCreateAgentBody,
+  zCreateAgentThreadBody,
   zCreateSkillBody,
   zStartAgentRunBody,
   zUpdateOwnerLlmSettingsBody,
@@ -239,7 +240,10 @@ test('renders seeded Agent Roster, Skill Shelf, Connector Stations, and handles 
   await expect.element(screen.getByText('@security-auditor').first()).toBeVisible();
 
   // Clicking an Agent in the Pixel HQ HUD targets it and pre-fills @handle in Mission Chat.
-  await screen.getByRole('button', { name: 'Target @researcher in Mission Chat' }).click();
+  await screen
+    .getByRole('region', { name: 'Agent stations' })
+    .getByRole('button', { name: /@researcher/i })
+    .click();
   await expect.element(screen.getByLabelText('Mission prompt')).toHaveValue('@researcher ');
 });
 
@@ -1152,4 +1156,209 @@ test('supports /skill slash autocomplete in Mission Chat and displays active Ski
     .toBeVisible();
   await expect.element(screen.getByText('Active Skills')).toBeVisible();
   await expect.element(screen.getByText('/deep-research').first()).toBeVisible();
+});
+
+test('launches one-click Interview Demo Scenarios and hires custom Agents with visual avatar, Skills, and Connectors', async ({
+  api,
+}) => {
+  setTestLocale('en');
+  let agents = seedAgents();
+  const skills = seedSkills();
+  const connectors = seedConnectors();
+  let createdAgentPayload: ReturnType<typeof zCreateAgentBody.parse> | undefined;
+  let launchedPrompt = '';
+  let createdThreadTitle = '';
+
+  const demoThread: AgentThreadResponseDto = {
+    id: THREAD_B_ID,
+    owner_id: 'demo',
+    title: 'Parallel Sub-Agent Architecture Audit',
+    created_at: NOW,
+    updated_at: NOW,
+  };
+  let threads: AgentThreadResponseDto[] = [];
+
+  const completedRun: AgentRunResponseDto = {
+    id: RUN_ID,
+    thread_id: THREAD_B_ID,
+    owner_id: 'demo',
+    root_agent_id: '11111111-1111-4111-8111-111111111111',
+    status: 'completed',
+    active_skill_handles: ['architecture-review'],
+    max_hops: 3,
+    max_steps: 12,
+    hop_count: 0,
+    step_count: 2,
+    error_message: '',
+    started_at: NOW,
+    completed_at: NOW,
+    created_at: NOW,
+    updated_at: NOW,
+  };
+
+  let detail: AgentThreadDetailResponseDto = {
+    thread: demoThread,
+    messages: [],
+    runs: [],
+    steps: [],
+    sub_agent_spans: [],
+    tool_approvals: [],
+  };
+
+  api.use(
+    handleListAgents(() => HttpResponse.json({ items: agents })),
+    handleListSkills(() => HttpResponse.json({ items: skills })),
+    handleListConnectors(() => HttpResponse.json({ items: connectors })),
+    handleGetOwnerLlmSettings({ body: seedLlmSettings() }),
+    handleListAgentThreads(() => HttpResponse.json({ items: threads })),
+    handleCreateAgent(async ({ request }) => {
+      const payload = zCreateAgentBody.parse(await request.json());
+      createdAgentPayload = payload;
+      const created: AgentResponseDto = {
+        id: '66666666-6666-4666-8666-666666666666',
+        owner_id: 'demo',
+        handle: payload.handle,
+        name: payload.name,
+        role: payload.role,
+        instructions: payload.instructions ?? '',
+        avatar_key: payload.avatar_key ?? 'operator',
+        desk_slot: 2,
+        is_seeded: false,
+        skill_ids: payload.skill_ids ?? [],
+        skill_handles: skills
+          .filter((s) => (payload.skill_ids ?? []).includes(s.id))
+          .map((s) => s.handle),
+        connector_slugs: connectors
+          .filter((c) => (payload.connector_ids ?? []).includes(c.id))
+          .map((c) => c.slug),
+        created_at: NOW,
+        updated_at: NOW,
+      };
+      agents = [...agents, created];
+      return HttpResponse.json(created, { status: 201 });
+    }),
+    handleCreateAgentThread(async ({ request }) => {
+      const body = zCreateAgentThreadBody.parse(await request.json());
+      createdThreadTitle = body.title ?? '';
+      const created: AgentThreadResponseDto = { ...demoThread, title: createdThreadTitle };
+      threads = [created];
+      detail = { ...detail, thread: created };
+      return HttpResponse.json(created, { status: 201 });
+    }),
+    handleGetAgentThread(() => HttpResponse.json(detail)),
+    handleStartAgentRun(async ({ params, request }) => {
+      const payload = zStartAgentRunBody.parse(await request.json());
+      launchedPrompt = payload.content;
+      const ownerMsg: AgentThreadDetailResponseDto['messages'][number] = {
+        id: OWNER_MSG_ID,
+        thread_id: params.threadId,
+        run_id: RUN_ID,
+        owner_id: 'demo',
+        role: 'owner',
+        agent_id: null,
+        target_agent_id: '11111111-1111-4111-8111-111111111111',
+        agent_handle: null,
+        target_agent_handle: 'lead',
+        content: payload.content,
+        metadata: { skills: ['architecture-review'] },
+        created_at: NOW,
+      };
+      const agentMsg: AgentThreadDetailResponseDto['messages'][number] = {
+        id: AGENT_MSG_ID,
+        thread_id: params.threadId,
+        run_id: RUN_ID,
+        owner_id: 'demo',
+        role: 'agent',
+        agent_id: '11111111-1111-4111-8111-111111111111',
+        target_agent_id: null,
+        agent_handle: 'lead',
+        target_agent_handle: null,
+        content: 'Consolidated 3 parallel Sub-Agent audit reports.',
+        metadata: { active_skills: ['architecture-review'] },
+        created_at: NOW,
+      };
+      detail = { ...detail, messages: [ownerMsg, agentMsg], runs: [completedRun] };
+      return HttpResponse.json(
+        { run: { ...completedRun, status: 'queued' }, owner_message: ownerMsg },
+        { status: 201 },
+      );
+    }),
+    handleStreamAgentRunEvents(() => {
+      const sseBody = encodeSse([
+        {
+          seq: 1,
+          run_id: RUN_ID,
+          thread_id: THREAD_B_ID,
+          timestamp: NOW,
+          type: 'run_started',
+          root_agent_handle: 'lead',
+          active_skill_handles: ['architecture-review'],
+          max_hops: 3,
+          max_steps: 12,
+        },
+        {
+          seq: 2,
+          run_id: RUN_ID,
+          thread_id: THREAD_B_ID,
+          timestamp: NOW,
+          type: 'message_created',
+          message: {
+            id: AGENT_MSG_ID,
+            thread_id: THREAD_B_ID,
+            run_id: RUN_ID,
+            owner_id: 'demo',
+            role: 'agent',
+            agent_id: '11111111-1111-4111-8111-111111111111',
+            target_agent_id: null,
+            agent_handle: 'lead',
+            target_agent_handle: null,
+            content: 'Consolidated 3 parallel Sub-Agent audit reports.',
+            metadata: { active_skills: ['architecture-review'] },
+            created_at: NOW,
+          },
+        },
+        {
+          seq: 3,
+          run_id: RUN_ID,
+          thread_id: THREAD_B_ID,
+          timestamp: NOW,
+          type: 'run_completed',
+          run: completedRun,
+        },
+      ]);
+      return new HttpResponse(sseBody, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      });
+    }),
+  );
+
+  const screen = await renderWithApi(<AgentHqWorkspaceHost />);
+
+  // Hire a custom Agent picking the Architect pixel avatar, equipping Deep Research, and allowing Ops MCP.
+  await screen.getByRole('button', { name: 'New Agent' }).click();
+  await screen.getByLabelText('Handle').fill('release-captain');
+  await screen.getByLabelText('Name').fill('Release Captain');
+  await screen.getByLabelText('Role').fill('Coordinates zero-downtime releases.');
+  await screen.getByRole('radio', { name: 'Architect' }).click();
+  await screen.getByRole('checkbox', { name: /\/deep-research/i }).click();
+  await screen.getByRole('checkbox', { name: /Ops MCP Server/i }).click();
+  await screen.getByRole('button', { name: 'Create Agent' }).click();
+
+  await expect.element(screen.getByText('Release Captain')).toBeVisible();
+  expect(createdAgentPayload?.avatar_key).toBe('architect');
+  expect(createdAgentPayload?.skill_ids).toEqual(['33333333-3333-4333-8333-333333333333']);
+  expect(createdAgentPayload?.connector_ids).toEqual(['55555555-5555-4555-8555-555555555555']);
+
+  // Launch Scenario 2 in one click from the Interview Demo Scenarios toolbar.
+  await screen
+    .getByRole('button', { name: 'Run Parallel Sub-Agent Architecture Audit' })
+    .first()
+    .click();
+
+  await expect
+    .element(screen.getByText('Consolidated 3 parallel Sub-Agent audit reports.'))
+    .toBeVisible();
+  expect(createdThreadTitle).toBe('Parallel Sub-Agent Architecture Audit');
+  expect(launchedPrompt).toContain('/architecture-review');
 });

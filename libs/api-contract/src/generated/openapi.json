@@ -11099,6 +11099,19 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          "connector_ids": {
+            "description": "Optional Connector UUIDs allowed for the newly created Agent",
+            "example": [
+              "770e8400-e29b-41d4-a716-446655440000"
+            ],
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         },
         "required": [
@@ -11282,6 +11295,19 @@
             "description": "Optional replacement list of Skill UUIDs persistently equipped on this Agent",
             "example": [
               "660e8400-e29b-41d4-a716-446655440000"
+            ],
+            "maxItems": 32,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "connector_ids": {
+            "description": "Optional replacement list of Connector UUIDs allowed for this Agent",
+            "example": [
+              "770e8400-e29b-41d4-a716-446655440000"
             ],
             "maxItems": 32,
             "type": "array",

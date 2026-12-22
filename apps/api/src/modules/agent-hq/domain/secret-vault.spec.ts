@@ -38,7 +38,7 @@ describe('SecretVault (AES-256-GCM)', () => {
 
     const parts = encrypted.split(':');
     const lastPart = parts[3] ?? '';
-    const flipped = `${lastPart.slice(0, -1)}${lastPart.endsWith('A') ? 'B' : 'A'}`;
+    const flipped = `${lastPart.startsWith('A') ? 'B' : 'A'}${lastPart.slice(1)}`;
     const tampered = [parts[0], parts[1], parts[2], flipped].join(':');
     expect(() => vaultA.decrypt(tampered, 'owner-alice')).toThrow(SecretVaultError);
 
@@ -92,7 +92,11 @@ describe('AgentHqService domain rules', () => {
     ]);
 
     const connectors = await service.listConnectors({ ownerId: alice });
-    expect(connectors.map((c) => String(c.connector.slug))).toEqual(['c3-workspace', 'ops-mcp']);
+    expect(connectors.map((c) => String(c.connector.slug))).toEqual([
+      'c3-workspace',
+      'ops-mcp',
+      'incident-webhook',
+    ]);
 
     // Deleting a seeded agent must not trigger re-seeding on subsequent reads.
     const reviewer = firstList.find((a) => String(a.handle) === 'reviewer');

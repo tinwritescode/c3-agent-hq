@@ -161,7 +161,10 @@ describe('PixelHqStageHost', () => {
     await expect.element(screen.getByText('Waiting approval')).toBeVisible();
     await expect.element(screen.getByText('1/3')).toBeVisible();
 
-    await screen.getByRole('button', { name: 'Target @researcher in Mission Chat' }).click();
+    await screen
+      .getByRole('region', { name: 'Agent stations' })
+      .getByRole('button', { name: /@researcher/i })
+      .click();
     expect(onSelectAgent).toHaveBeenCalledWith(AGENTS[1]);
 
     await screen.getByRole('button', { name: 'Parallel Audit Worker' }).click();

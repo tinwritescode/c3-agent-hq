@@ -60,6 +60,7 @@ export interface SeedAgentBlueprint {
 
 const C3_WORKSPACE_SLUG = mustConnectorSlug('c3-workspace');
 const OPS_MCP_SLUG = mustConnectorSlug('ops-mcp');
+const INCIDENT_WEBHOOK_SLUG = mustConnectorSlug('incident-webhook');
 
 const DEEP_RESEARCH_HANDLE = mustSkillHandle('deep-research');
 const ARCHITECTURE_REVIEW_HANDLE = mustSkillHandle('architecture-review');
@@ -84,6 +85,21 @@ export const SEED_CONNECTORS: readonly SeedConnectorBlueprint[] = [
       'Built-in loopback Streamable HTTP MCP server providing live service health and incident diagnostics.',
     configJson: { transport: 'streamable_http', mode: 'loopback' },
     approvalPolicy: 'auto',
+  },
+  {
+    slug: INCIDENT_WEBHOOK_SLUG,
+    name: 'Incident Webhook',
+    kind: 'http_webhook',
+    description:
+      'Built-in loopback HTTP Webhook endpoint for incident escalation alerts; pauses for Owner Tool Approval before dispatch.',
+    configJson: {
+      mode: 'loopback',
+      method: 'POST',
+      tool_name: 'webhook_incident_webhook',
+      tool_description:
+        'Dispatch an incident escalation alert to the Incident Webhook endpoint (requires Owner Tool Approval).',
+    },
+    approvalPolicy: 'require_approval',
   },
 ];
 
@@ -143,11 +159,12 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
       '2. Determine blast radius, probable root cause, and immediate rollback or mitigation.',
       '3. Document the incident brief and follow-up actions in C3 Notes.',
     ].join('\n'),
-    allowedConnectors: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
+    allowedConnectors: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG, INCIDENT_WEBHOOK_SLUG],
     allowedTools: [
       'service_health_check',
       'inspect_incident_logs',
       'trigger_cache_flush',
+      'webhook_incident_webhook',
       'notes_create',
     ],
   },
@@ -163,7 +180,7 @@ export const SEED_AGENTS: readonly SeedAgentBlueprint[] = [
     avatarKey: 'lead',
     deskSlot: 0,
     skillHandles: [ARCHITECTURE_REVIEW_HANDLE, INCIDENT_TRIAGE_HANDLE],
-    connectorSlugs: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
+    connectorSlugs: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG, INCIDENT_WEBHOOK_SLUG],
   },
   {
     handle: mustAgentHandle('researcher'),
@@ -185,7 +202,7 @@ export const SEED_AGENTS: readonly SeedAgentBlueprint[] = [
     avatarKey: 'builder',
     deskSlot: 2,
     skillHandles: [NOTE_SYNTHESIZER_HANDLE, INCIDENT_TRIAGE_HANDLE],
-    connectorSlugs: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
+    connectorSlugs: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG, INCIDENT_WEBHOOK_SLUG],
   },
   {
     handle: mustAgentHandle('reviewer'),

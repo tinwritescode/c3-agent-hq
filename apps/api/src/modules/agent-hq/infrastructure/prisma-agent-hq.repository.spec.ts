@@ -74,7 +74,7 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
         log: createSilentLogger(),
       });
 
-      // 1. Concurrent first reads idempotently seed exactly 4 Agents, 4 Skills, 2 Connectors.
+      // 1. Concurrent first reads idempotently seed exactly 4 Agents, 4 Skills, 3 Connectors.
       const [listA, listB] = await Promise.all([
         service.listAgents({ ownerId: alice }),
         service.listAgents({ ownerId: alice }),
@@ -92,12 +92,12 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
         'reviewer',
       ]);
       expect(listA[0]?.skillHandles).toEqual(['architecture-review', 'incident-triage']);
-      expect(listA[0]?.connectorSlugs).toEqual(['c3-workspace', 'ops-mcp']);
+      expect(listA[0]?.connectorSlugs).toEqual(['c3-workspace', 'incident-webhook', 'ops-mcp']);
 
       const skills = await service.listSkills({ ownerId: alice });
       expect(skills).toHaveLength(4);
       const connectors = await service.listConnectors({ ownerId: alice });
-      expect(connectors).toHaveLength(2);
+      expect(connectors).toHaveLength(3);
 
       // 2. Agent CRUD + duplicate handle conflict + strict Owner isolation.
       const created = await service.createAgent({

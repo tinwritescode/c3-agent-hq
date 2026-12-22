@@ -12,16 +12,23 @@ import type {
 import type { SecretVault } from '../domain/secret-vault';
 import { assertSsrfSafeUrl, SsrfBlockedError, type SsrfGuardOptions } from '../domain/ssrf-guard';
 
+import type { LoopbackMcpServer } from './loopback-mcp.server';
+
 export const MAX_WEBHOOK_RESPONSE_BYTES = 64 * 1024;
 const DEFAULT_WEBHOOK_TIMEOUT_MS = 10_000;
 const MAX_REDIRECT_HOPS = 3;
 
 export interface HttpWebhookConnectorAdapterDeps {
+  readonly loopbackServer?: LoopbackMcpServer | undefined;
   readonly vault: SecretVault;
   readonly log: AppLogger;
   readonly ssrfOptions?: SsrfGuardOptions | undefined;
   readonly fetchImpl?: typeof fetch | undefined;
   readonly maxResponseBytes?: number | undefined;
+}
+
+function isBuiltInLoopbackWebhook(connector: ConnectorRecord): boolean {
+  return connector.isBuiltin && connector.configJson['mode'] === 'loopback';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -150,6 +157,7 @@ function isRedirectStatus(status: number): boolean {
  */
 @Injectable()
 export class HttpWebhookConnectorAdapter implements HttpWebhookConnectorPort {
+  private readonly loopbackServer: LoopbackMcpServer | undefined;
   private readonly vault: SecretVault;
   private readonly log: AppLogger;
   private readonly ssrfOptions: SsrfGuardOptions | undefined;
@@ -157,6 +165,7 @@ export class HttpWebhookConnectorAdapter implements HttpWebhookConnectorPort {
   private readonly maxResponseBytes: number;
 
   constructor(deps: HttpWebhookConnectorAdapterDeps) {
+    this.loopbackServer = deps.loopbackServer;
     this.vault = deps.vault;
     this.log = deps.log;
     this.ssrfOptions = deps.ssrfOptions;
@@ -202,6 +211,29 @@ export class HttpWebhookConnectorAdapter implements HttpWebhookConnectorPort {
     const startMs = Date.now();
     const tools = this.listTools(params.connector);
     try {
+      if (isBuiltInLoopbackWebhook(params.connector)) {
+        if (this.loopbackServer === undefined) {
+          throw new Error('Loopback webhook receiver is not configured');
+        }
+        const loopbackUrl = await this.loopbackServer.ensureWebhookEndpointStarted();
+        const response = await this.fetchImpl(loopbackUrl, {
+          method: 'HEAD',
+          ...(params.signal !== undefined ? { signal: params.signal } : {}),
+        });
+        await readBoundedResponseText(response, 4096);
+        const ok = response.status >= 200 && response.status < 400;
+        return {
+          ok,
+          connectorId: params.connector.id,
+          statusCode: response.status,
+          latencyMs: Math.max(1, Date.now() - startMs),
+          message: ok
+            ? `Built-in loopback HTTP Webhook reachable (HTTP ${response.status}).`
+            : `Built-in loopback HTTP Webhook responded with HTTP ${response.status}.`,
+          tools,
+        };
+      }
+
       const cfg = readWebhookConfig(params.connector);
       const headers = decryptWebhookHeaders(params.connector, params.ownerId, this.vault, this.log);
       const response = await this.fetchWithSsrfGuard({
@@ -251,41 +283,59 @@ export class HttpWebhookConnectorAdapter implements HttpWebhookConnectorPort {
     readonly signal?: AbortSignal | undefined;
   }): Promise<ConnectorToolInvocationResult> {
     try {
-      const cfg = readWebhookConfig(params.connector);
-      const decryptedHeaders = decryptWebhookHeaders(
-        params.connector,
-        params.ownerId,
-        this.vault,
-        this.log,
-      );
-
-      const targetUrl = new URL(cfg.url);
-      if (isRecord(params.args['query'])) {
-        for (const [k, v] of Object.entries(params.args['query'])) {
-          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-            targetUrl.searchParams.set(k, String(v));
-          }
-        }
-      }
-
       const bodyPayload =
         params.args['payload'] !== undefined ? params.args['payload'] : params.args;
-      const sendBody = cfg.method !== 'GET' && cfg.method !== 'HEAD';
 
-      const requestHeaders: Record<string, string> = {
-        Accept: 'application/json, text/plain;q=0.9',
-        ...(sendBody ? { 'Content-Type': 'application/json' } : {}),
-        ...decryptedHeaders,
-      };
+      let response: Response;
+      if (isBuiltInLoopbackWebhook(params.connector)) {
+        if (this.loopbackServer === undefined) {
+          throw new Error('Loopback webhook receiver is not configured');
+        }
+        const loopbackUrl = await this.loopbackServer.ensureWebhookEndpointStarted();
+        response = await this.fetchImpl(loopbackUrl, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(bodyPayload),
+          ...(params.signal !== undefined ? { signal: params.signal } : {}),
+        });
+      } else {
+        const cfg = readWebhookConfig(params.connector);
+        const decryptedHeaders = decryptWebhookHeaders(
+          params.connector,
+          params.ownerId,
+          this.vault,
+          this.log,
+        );
 
-      const response = await this.fetchWithSsrfGuard({
-        url: targetUrl.toString(),
-        method: cfg.method,
-        headers: requestHeaders,
-        body: sendBody ? JSON.stringify(bodyPayload) : undefined,
-        timeoutMs: cfg.timeoutMs,
-        signal: params.signal,
-      });
+        const targetUrl = new URL(cfg.url);
+        if (isRecord(params.args['query'])) {
+          for (const [k, v] of Object.entries(params.args['query'])) {
+            if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+              targetUrl.searchParams.set(k, String(v));
+            }
+          }
+        }
+
+        const sendBody = cfg.method !== 'GET' && cfg.method !== 'HEAD';
+
+        const requestHeaders: Record<string, string> = {
+          Accept: 'application/json, text/plain;q=0.9',
+          ...(sendBody ? { 'Content-Type': 'application/json' } : {}),
+          ...decryptedHeaders,
+        };
+
+        response = await this.fetchWithSsrfGuard({
+          url: targetUrl.toString(),
+          method: cfg.method,
+          headers: requestHeaders,
+          body: sendBody ? JSON.stringify(bodyPayload) : undefined,
+          timeoutMs: cfg.timeoutMs,
+          signal: params.signal,
+        });
+      }
 
       const { text, bytesRead, truncated } = await readBoundedResponseText(
         response,

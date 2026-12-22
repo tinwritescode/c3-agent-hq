@@ -49,7 +49,7 @@ describe('Agent HQ HTTP endpoints', () => {
     return { baseUrl: server.baseUrl, aliceToken, bobToken };
   }
 
-  test('idempotently seeds 4 specialist Agents, 4 starter Skills, and 2 built-in Connectors with strict Owner isolation', async () => {
+  test('idempotently seeds 4 specialist Agents, 4 starter Skills, and 3 built-in Connectors with strict Owner isolation', async () => {
     const { baseUrl, aliceToken, bobToken } = await bootWithUsers();
 
     // Unauthenticated requests are rejected with 401.
@@ -68,7 +68,11 @@ describe('Agent HQ HTTP endpoints', () => {
       'reviewer',
     ]);
     expect(agents.items[0]?.skill_handles).toEqual(['architecture-review', 'incident-triage']);
-    expect(agents.items[0]?.connector_slugs).toEqual(['c3-workspace', 'ops-mcp']);
+    expect(agents.items[0]?.connector_slugs).toEqual([
+      'c3-workspace',
+      'incident-webhook',
+      'ops-mcp',
+    ]);
 
     const skillsRes = await fetch(`${baseUrl}/api/v1/skills`, {
       headers: { Authorization: aliceToken },
@@ -87,9 +91,14 @@ describe('Agent HQ HTTP endpoints', () => {
     });
     expect(connectorsRes.status).toBe(200);
     const connectors = await parseJsonResponse(connectorsRes, connectorListResponseSchema);
-    expect(connectors.items.map((c) => c.slug)).toEqual(['c3-workspace', 'ops-mcp']);
+    expect(connectors.items.map((c) => c.slug)).toEqual([
+      'c3-workspace',
+      'ops-mcp',
+      'incident-webhook',
+    ]);
     expect(connectors.items[0]?.approval_policy).toBe('require_approval');
     expect(connectors.items[1]?.approval_policy).toBe('auto');
+    expect(connectors.items[2]?.approval_policy).toBe('require_approval');
     expect(connectors.items[0]?.header_keys).toEqual([]);
 
     // Alice creates a custom Agent; Bob cannot see, update, or delete it, and Bob can reuse the same handle.

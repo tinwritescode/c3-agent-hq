@@ -28,6 +28,16 @@ test('every page meets WCAG 2.2 AA in light and dark mode', async ({ owner, open
     await expect(page.getByRole('heading', { name: 'Ghi chú', exact: true })).toBeVisible();
     await expectNoA11yViolations(page);
 
+    await page.goto('/agents');
+    await expect(page.getByRole('heading', { name: 'Agent HQ', exact: true })).toBeVisible();
+    await expect(page.getByText('Live Agent HQ Floor')).toBeVisible();
+    await expectNoA11yViolations(page);
+
+    await page.goto('/vi/agents');
+    await expect(page.getByRole('heading', { name: 'Agent HQ', exact: true })).toBeVisible();
+    await expect(page.getByText('Sàn văn phòng Agent HQ trực tiếp')).toBeVisible();
+    await expectNoA11yViolations(page);
+
     const visitor = await openDevice({ owner: null, colorScheme });
     await visitor.goto('/sign-in');
     await expect(visitor.getByRole('heading', { name: 'Sign in to C3' })).toBeVisible();

@@ -92,12 +92,26 @@ function shouldTriggerParallelSubAgents(req: LlmStreamTurnRequest, prompt: strin
   }
   const lower = prompt.toLowerCase();
   const invokedSkills = parseSkillInvocations(prompt);
-  const hasParallelCue =
-    /\b(parallel|sub-?agents?|fan-?out|audit|architecture\s+audit|architecture\s+review|deep\s+research|investigate)\b/i.test(
-      lower,
-    );
+  const explicitParallelCue = /\b(parallel|sub-?agents?|fan-?out)\b/i.test(lower);
   const invokedArchReview = invokedSkills.includes('architecture-review');
   const invokedDeepResearch = invokedSkills.includes('deep-research');
+  // Do not hijack explicit C3 Workspace / Connector tool pipelines into Sub-Agent fan-out
+  // unless the Owner explicitly asked for parallel Sub-Agents or /architecture-review.
+  if (
+    !explicitParallelCue &&
+    !invokedArchReview &&
+    (/\b(notes_list|notes_search|notes_create|notes_update|service_health_check|incident-webhook)\b/i.test(
+      lower,
+    ) ||
+      /\b(list|read|inspect|search)\s+(?:(?:my|owner|existing|c3)\s+)*notes?\b/i.test(lower))
+  ) {
+    return false;
+  }
+  const hasParallelCue =
+    explicitParallelCue ||
+    /\b(audit|architecture\s+audit|architecture\s+review|deep\s+research|investigate)\b/i.test(
+      lower,
+    );
   if (!hasParallelCue && !invokedArchReview && !invokedDeepResearch) {
     return false;
   }
@@ -242,53 +256,173 @@ function extractUuid(prompt: string): string | undefined {
   return match?.[0];
 }
 
-function detectDeterministicToolCall(
+function extractNoteTitlesFromOutput(output: Readonly<Record<string, unknown>>): string[] {
+  const rawNotes = output['notes'];
+  if (!Array.isArray(rawNotes)) {
+    return [];
+  }
+  const titles: string[] = [];
+  for (const item of rawNotes) {
+    if (typeof item === 'object' && item !== null) {
+      const descriptor = Object.getOwnPropertyDescriptor(item, 'title');
+      const title: unknown = descriptor?.value;
+      if (typeof title === 'string' && title.trim() !== '') {
+        titles.push(title.trim());
+      }
+    }
+  }
+  return titles;
+}
+
+function detectDeterministicToolCalls(
   req: LlmStreamTurnRequest,
   prompt: string,
-): LlmToolCallRequest | undefined {
+): readonly LlmToolCallRequest[] {
   const tools = req.externalTools;
   if (tools === undefined || tools.length === 0) {
-    return undefined;
+    return [];
   }
+  const currentHandle = String(req.agent.handle);
   const lower = prompt.toLowerCase();
 
-  // Explicit custom webhook invocation
-  const webhookTool = tools.find(
+  // When @lead is coordinating a multi-agent mission that explicitly mentions another
+  // specialist (e.g. @researcher or @builder), let @lead delegate first rather than
+  // greedily executing downstream specialist tools on turn 1.
+  if (currentHandle === 'lead' && req.allowHandoff) {
+    const mentioned = parseAgentMentions(prompt);
+    const nextSpecialist = pickNextUnvisitedHandle(
+      mentioned,
+      currentHandle,
+      req.visitedHandles,
+      req.availableAgents,
+    );
+    if (nextSpecialist !== undefined) {
+      return [];
+    }
+  }
+
+  // Combined Ops MCP diagnostics + HTTP Webhook escalation (e.g. Incident Triage Scenario 3):
+  // execute the read-only MCP diagnostic first, then pause on the Webhook HITL gate.
+  const matchingWebhook = tools.find(
     (t) =>
       t.name.startsWith('webhook_') &&
       (lower.includes(t.name.toLowerCase()) ||
         (t.connectorSlug !== undefined && lower.includes(t.connectorSlug.toLowerCase())) ||
-        /\b(call|invoke|trigger|send)\s+(the\s+)?webhook\b/i.test(lower)),
+        /\b(call|invoke|trigger|send|dispatch)\s+(the\s+|an?\s+)?([\w-]+\s+)?webhook\b/i.test(
+          lower,
+        )),
   );
-  if (webhookTool !== undefined) {
-    return {
-      toolName: webhookTool.name,
+  const wantsServiceHealth =
+    hasExternalTool(tools, 'service_health_check') &&
+    (/\bservice_health_check\b/i.test(lower) ||
+      /\b(service\s+health|health\s+check|ops\s+mcp)\b/i.test(lower));
+  const wantsIncidentLogs =
+    hasExternalTool(tools, 'inspect_incident_logs') &&
+    (/\binspect_incident_logs\b/i.test(lower) || /\bincident\s+logs?\b/i.test(lower));
+
+  if (matchingWebhook !== undefined && (wantsServiceHealth || wantsIncidentLogs)) {
+    const planned: LlmToolCallRequest[] = [];
+    if (wantsServiceHealth) {
+      planned.push({ toolName: 'service_health_check', args: { service: 'all' } });
+    } else if (wantsIncidentLogs) {
+      planned.push({ toolName: 'inspect_incident_logs', args: {} });
+    }
+    planned.push({
+      toolName: matchingWebhook.name,
       args: {
         payload: {
-          agent: String(req.agent.handle),
-          prompt: prompt.slice(0, 200),
+          severity: 'sev2',
+          source: 'incident-triage',
+          agent: currentHandle,
+          summary: prompt.slice(0, 200),
         },
       },
-    };
+    });
+    return planned;
+  }
+
+  // Explicit custom or built-in webhook invocation
+  if (matchingWebhook !== undefined) {
+    return [
+      {
+        toolName: matchingWebhook.name,
+        args: {
+          payload: {
+            agent: currentHandle,
+            prompt: prompt.slice(0, 200),
+          },
+        },
+      },
+    ];
+  }
+
+  // When @researcher is part of a multi-agent research -> synthesis pipeline, inspect
+  // existing C3 Notes first and let @reviewer or @builder perform the mutating notes_create.
+  const hasDownstreamWriter =
+    currentHandle === 'researcher' &&
+    req.allowHandoff &&
+    pickNextUnvisitedHandle(
+      parseAgentMentions(prompt),
+      currentHandle,
+      req.visitedHandles,
+      req.availableAgents,
+    ) !== undefined;
+
+  if (hasDownstreamWriter) {
+    if (
+      hasExternalTool(tools, 'notes_search') &&
+      (/\bnotes_search\b/i.test(lower) ||
+        /\b(search|find)\s+(my\s+|owner\s+)?notes?\b/i.test(lower))
+    ) {
+      return [
+        {
+          toolName: 'notes_search',
+          args: { query: extractQuotedText(prompt, ''), limit: 20 },
+        },
+      ];
+    }
+    if (
+      hasExternalTool(tools, 'notes_list') &&
+      (/\bnotes_list\b/i.test(lower) ||
+        /\b(list|read|show|inspect)\s+(?:(?:my|owner|existing|c3)\s+)*notes?\b/i.test(lower))
+    ) {
+      return [{ toolName: 'notes_list', args: { limit: 20 } }];
+    }
   }
 
   // Tier 1: C3 Workspace Notes & Attachments
   if (
     hasExternalTool(tools, 'notes_create') &&
     (/\bnotes_create\b/i.test(lower) ||
-      /\b(create|save|write)\s+(a\s+)?(new\s+)?(c3\s+)?note\b/i.test(lower))
+      /\b(create|save|write)\s+(a\s+)?(new\s+|synthesized\s+)?(c3\s+)?note\b/i.test(lower))
   ) {
     const titleMatch = /(?:titled?|title[:=])\s*["“]([^"”]{1,120})["”]/i.exec(prompt);
     const bodyMatch = /(?:with\s+body|body[:=])\s*["“]([^"”]{1,1000})["”]/i.exec(prompt);
     const title =
-      titleMatch?.[1]?.trim() ?? extractQuotedText(prompt, `Agent HQ Note by @${req.agent.handle}`);
-    const body =
-      bodyMatch?.[1]?.trim() ??
-      `Created by @${req.agent.handle} in C3 Agent HQ for request: ${prompt.slice(0, 300)}`;
-    return {
-      toolName: 'notes_create',
-      args: { title, body },
-    };
+      titleMatch?.[1]?.trim() ?? extractQuotedText(prompt, `Agent HQ Note by @${currentHandle}`);
+    const priorResearchNote = req.conversation
+      .toReversed()
+      .find(
+        (msg) =>
+          msg.role === 'assistant' &&
+          (msg.agentHandle === 'researcher' || msg.content.includes('Connector Report')),
+      );
+    const defaultBody =
+      priorResearchNote !== undefined
+        ? [
+            `Synthesized by @${currentHandle} after multi-agent research and audit.`,
+            '',
+            'Key findings:',
+            priorResearchNote.content.slice(0, 420),
+          ].join('\n')
+        : `Created by @${currentHandle} in C3 Agent HQ for request: ${prompt.slice(0, 300)}`;
+    const body = bodyMatch?.[1]?.trim() ?? defaultBody;
+    return [
+      {
+        toolName: 'notes_create',
+        args: { title, body },
+      },
+    ];
   }
 
   if (
@@ -297,15 +431,17 @@ function detectDeterministicToolCall(
   ) {
     const noteId = extractUuid(prompt);
     if (noteId !== undefined) {
-      const title = extractQuotedText(prompt, `Updated by @${req.agent.handle}`);
-      return {
-        toolName: 'notes_update',
-        args: {
-          note_id: noteId,
-          title,
-          body: `Updated by @${req.agent.handle} via C3 Workspace Connector.`,
+      const title = extractQuotedText(prompt, `Updated by @${currentHandle}`);
+      return [
+        {
+          toolName: 'notes_update',
+          args: {
+            note_id: noteId,
+            title,
+            body: `Updated by @${currentHandle} via C3 Workspace Connector.`,
+          },
         },
-      };
+      ];
     }
   }
 
@@ -314,10 +450,12 @@ function detectDeterministicToolCall(
     (/\bnotes_search\b/i.test(lower) || /\b(search|find)\s+(my\s+|owner\s+)?notes?\b/i.test(lower))
   ) {
     const query = extractQuotedText(prompt, '');
-    return {
-      toolName: 'notes_search',
-      args: { query, limit: 20 },
-    };
+    return [
+      {
+        toolName: 'notes_search',
+        args: { query, limit: 20 },
+      },
+    ];
   }
 
   if (
@@ -326,22 +464,26 @@ function detectDeterministicToolCall(
   ) {
     const noteId = extractUuid(prompt);
     if (noteId !== undefined) {
-      return {
-        toolName: 'notes_get',
-        args: { note_id: noteId },
-      };
+      return [
+        {
+          toolName: 'notes_get',
+          args: { note_id: noteId },
+        },
+      ];
     }
   }
 
   if (
     hasExternalTool(tools, 'notes_list') &&
     (/\bnotes_list\b/i.test(lower) ||
-      /\b(list|read|show|inspect)\s+(my\s+|owner\s+|c3\s+)?notes?\b/i.test(lower))
+      /\b(list|read|show|inspect)\s+(?:(?:my|owner|existing|c3)\s+)*notes?\b/i.test(lower))
   ) {
-    return {
-      toolName: 'notes_list',
-      args: { limit: 20 },
-    };
+    return [
+      {
+        toolName: 'notes_list',
+        args: { limit: 20 },
+      },
+    ];
   }
 
   if (
@@ -351,10 +493,12 @@ function detectDeterministicToolCall(
   ) {
     const noteId = extractUuid(prompt);
     if (noteId !== undefined) {
-      return {
-        toolName: 'attachments_list',
-        args: { note_id: noteId },
-      };
+      return [
+        {
+          toolName: 'attachments_list',
+          args: { note_id: noteId },
+        },
+      ];
     }
   }
 
@@ -369,44 +513,45 @@ function detectDeterministicToolCall(
       : lower.includes('mcp-tools')
         ? 'mcp-tools'
         : 'edge-notes';
-    return {
-      toolName: 'trigger_cache_flush',
-      args: { region, reason: `Requested by @${req.agent.handle}` },
-    };
+    return [
+      {
+        toolName: 'trigger_cache_flush',
+        args: { region, reason: `Requested by @${currentHandle}` },
+      },
+    ];
   }
 
-  if (
-    hasExternalTool(tools, 'inspect_incident_logs') &&
-    (/\binspect_incident_logs\b/i.test(lower) || /\bincident\s+logs?\b/i.test(lower))
-  ) {
-    return {
-      toolName: 'inspect_incident_logs',
-      args: {},
-    };
+  if (wantsIncidentLogs) {
+    return [
+      {
+        toolName: 'inspect_incident_logs',
+        args: {},
+      },
+    ];
   }
 
   if (
     hasExternalTool(tools, 'list_deployment_metrics') &&
     (/\blist_deployment_metrics\b/i.test(lower) || /\bdeployment\s+metrics?\b/i.test(lower))
   ) {
-    return {
-      toolName: 'list_deployment_metrics',
-      args: { window_minutes: 60 },
-    };
+    return [
+      {
+        toolName: 'list_deployment_metrics',
+        args: { window_minutes: 60 },
+      },
+    ];
   }
 
-  if (
-    hasExternalTool(tools, 'service_health_check') &&
-    (/\bservice_health_check\b/i.test(lower) ||
-      /\b(service\s+health|health\s+check|ops\s+mcp)\b/i.test(lower))
-  ) {
-    return {
-      toolName: 'service_health_check',
-      args: { service: 'all' },
-    };
+  if (wantsServiceHealth) {
+    return [
+      {
+        toolName: 'service_health_check',
+        args: { service: 'all' },
+      },
+    ];
   }
 
-  return undefined;
+  return [];
 }
 
 function pickNextUnvisitedHandle(
@@ -462,12 +607,46 @@ export class MockLlmProvider implements LlmProviderPort {
         if (result.status === 'failed') {
           return `- **${result.connectorSlug}.${result.toolName}** (failed): ${result.summary}`;
         }
-        return `- **${result.connectorSlug}.${result.toolName}** (completed): ${result.summary}`;
+        const titles = extractNoteTitlesFromOutput(result.output);
+        const titleSuffix =
+          titles.length > 0 ? ` — Notes reviewed: ${titles.slice(0, 5).join(', ')}` : '';
+        return `- **${result.connectorSlug}.${result.toolName}** (completed): ${result.summary}${titleSuffix}`;
       });
       const anyRejected = req.toolResults.some((r) => r.status === 'rejected');
+      const allReadOnlyCompleted =
+        !anyRejected &&
+        req.toolResults.every(
+          (r) =>
+            r.status === 'completed' &&
+            (r.toolName === 'notes_list' ||
+              r.toolName === 'notes_search' ||
+              r.toolName === 'notes_get' ||
+              r.toolName === 'service_health_check' ||
+              r.toolName === 'inspect_incident_logs'),
+        );
+
+      let handoff: LlmHandoffDirective | undefined;
+      if (req.allowHandoff && allReadOnlyCompleted) {
+        const nextMentioned = pickNextUnvisitedHandle(
+          parseAgentMentions(prompt),
+          currentHandle,
+          req.visitedHandles,
+          req.availableAgents,
+        );
+        if (nextMentioned !== undefined) {
+          handoff = {
+            targetHandle: nextMentioned,
+            reason: `Pass verified Connector findings to @${nextMentioned} for audit and synthesis`,
+            briefing: prompt,
+          };
+        }
+      }
+
       const closing = anyRejected
         ? 'Respected Owner decision — no declined tool call was executed. Let me know if you want an alternative approach.'
-        : 'Connector execution completed and all outputs have been recorded in the Live Trace.';
+        : handoff !== undefined
+          ? `Handing off verified Connector findings to @${handoff.targetHandle} to audit and complete the next step.`
+          : 'Connector execution completed and all outputs have been recorded in the Live Trace.';
 
       const text = [
         `${skillBanner}**@${currentHandle} Connector Report**:`,
@@ -481,6 +660,7 @@ export class MockLlmProvider implements LlmProviderPort {
       return {
         text,
         tokenCount: estimateTokens(text),
+        handoff,
       };
     }
 
@@ -575,15 +755,16 @@ export class MockLlmProvider implements LlmProviderPort {
       };
     }
 
-    // Case 3.5: Deterministic Connector tool invocation when the prompt requests a real tool.
-    const plannedToolCall = detectDeterministicToolCall(req, prompt);
-    if (plannedToolCall !== undefined) {
-      const intro = `${skillBanner}@${currentHandle} is invoking \`${plannedToolCall.toolName}\` via Connector.`;
+    // Case 3.5: Deterministic Connector tool invocation(s) when the prompt requests real tools.
+    const plannedToolCalls = detectDeterministicToolCalls(req, prompt);
+    if (plannedToolCalls.length > 0) {
+      const toolLabel = plannedToolCalls.map((call) => `\`${call.toolName}\``).join(' → ');
+      const intro = `${skillBanner}@${currentHandle} is invoking ${toolLabel} via Connector.`;
       await this.streamChunks(intro, effectiveChunkDelayMs, req.signal, req.onTokenDelta);
       return {
         text: intro,
         tokenCount: estimateTokens(intro),
-        toolCalls: [plannedToolCall],
+        toolCalls: plannedToolCalls,
       };
     }
 

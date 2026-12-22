@@ -10,6 +10,7 @@ import { Textarea } from '@c3/web-ui/textarea';
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
 
 import type { FormattedAgentHqError } from './agent-hq-error';
+import { type DemoScenario, type DemoScenarioId, getDemoScenarios } from './demo-scenarios';
 import { ToolApprovalCard } from './tool-approval-card';
 import type {
   AgentLiveHandoff,
@@ -44,6 +45,8 @@ export interface MissionChatPanelProps {
   readonly onCreateThread: () => void;
   readonly onDeleteThread: (threadId: string) => void;
   readonly onSendMessage: (content: string) => void;
+  readonly onLaunchScenario?: ((scenario: DemoScenario) => void) | undefined;
+  readonly launchingScenarioId?: DemoScenarioId | undefined;
   readonly onCancelRun: () => void;
   readonly onApprovalResolved?: ((approval: ToolApprovalItem) => void) | undefined;
 }
@@ -176,6 +179,8 @@ export function MissionChatPanel({
   onCreateThread,
   onDeleteThread,
   onSendMessage,
+  onLaunchScenario,
+  launchingScenarioId,
   onCancelRun,
   onApprovalResolved,
 }: MissionChatPanelProps) {
@@ -315,6 +320,8 @@ export function MissionChatPanel({
       ? formatLiveStateText(activeAgentHandle, activeAgentStatus)
       : undefined;
 
+  const demoScenarios = getDemoScenarios();
+
   return (
     <Card className="flex flex-col">
       <CardHeader className="gap-3">
@@ -402,9 +409,51 @@ export function MissionChatPanel({
           className="border-border/70 bg-muted/20 flex max-h-[28rem] min-h-56 flex-col gap-3 overflow-y-auto rounded-xl border p-4"
         >
           {messages.length === 0 && streamingMessage === undefined ? (
-            <p className="text-muted-foreground my-auto text-center text-sm">
-              {m.agents_chat_empty_messages()}
-            </p>
+            <div className="my-auto flex flex-col gap-4 py-2">
+              <p className="text-muted-foreground text-center text-sm">
+                {m.agents_chat_empty_messages()}
+              </p>
+              {onLaunchScenario !== undefined ? (
+                <div className="flex flex-col gap-2.5">
+                  <p className="text-muted-foreground text-center text-xs font-semibold tracking-wide uppercase">
+                    {m.agents_demo_empty_heading()}
+                  </p>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    {demoScenarios.map((scenario) => {
+                      const isLaunching = launchingScenarioId === scenario.id;
+                      return (
+                        <div
+                          key={scenario.id}
+                          className="bg-background border-border/80 flex flex-col justify-between gap-2.5 rounded-xl border p-3"
+                        >
+                          <div className="flex flex-col gap-1.5">
+                            <Badge variant="secondary" className="w-fit text-xs">
+                              {scenario.badge}
+                            </Badge>
+                            <p className="text-xs font-semibold">{scenario.title}</p>
+                            <p className="text-muted-foreground text-xs leading-relaxed">
+                              {scenario.summary}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={isStreaming || isStartingRun}
+                            onClick={() => onLaunchScenario(scenario)}
+                            className="w-full"
+                          >
+                            {isLaunching
+                              ? m.agents_demo_launching()
+                              : m.agents_demo_run_scenario({ title: scenario.title })}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           ) : null}
 
           {messages.map((msg) => {

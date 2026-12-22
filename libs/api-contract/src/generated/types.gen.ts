@@ -679,6 +679,10 @@ export type CreateAgentDto = {
      * Optional Skill UUIDs to persistently equip onto the newly created Agent
      */
     skill_ids?: Array<string>;
+    /**
+     * Optional Connector UUIDs allowed for the newly created Agent
+     */
+    connector_ids?: Array<string>;
 };
 
 export type AgentResponseDto = {
@@ -769,6 +773,10 @@ export type UpdateAgentDto = {
      * Optional replacement list of Skill UUIDs persistently equipped on this Agent
      */
     skill_ids?: Array<string>;
+    /**
+     * Optional replacement list of Connector UUIDs allowed for this Agent
+     */
+    connector_ids?: Array<string>;
 };
 
 export type SetAgentSkillsDto = {

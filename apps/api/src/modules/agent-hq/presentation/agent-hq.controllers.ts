@@ -203,6 +203,7 @@ export class AgentsController {
         avatarKey: body.avatar_key,
         deskSlot: body.desk_slot,
         skillIds: body.skill_ids,
+        connectorIds: body.connector_ids,
         signal: cancellation.signal,
         timeoutMs: cancellation.timeoutMs,
       });
@@ -246,6 +247,7 @@ export class AgentsController {
         avatarKey: body.avatar_key,
         deskSlot: body.desk_slot,
         skillIds: body.skill_ids,
+        connectorIds: body.connector_ids,
         signal: cancellation.signal,
         timeoutMs: cancellation.timeoutMs,
       });

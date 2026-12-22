@@ -409,7 +409,7 @@ export default function PixelHqStage({
                     size="sm"
                     variant={isSelected ? 'secondary' : 'outline'}
                     aria-pressed={isSelected}
-                    aria-label={m.agents_hq_hud_target_agent_hint({ handle: simAgent.handle })}
+                    title={m.agents_hq_hud_target_agent_hint({ handle: simAgent.handle })}
                     onClick={() => {
                       setInternalSelection({
                         kind: 'agent',

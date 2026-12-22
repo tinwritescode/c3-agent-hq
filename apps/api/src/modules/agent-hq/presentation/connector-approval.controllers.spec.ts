@@ -518,4 +518,162 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
       ).status,
     ).toBe(204);
   });
+
+  test('executes all 3 Interview Demo Scenarios end-to-end (Research & Note Synthesis, Parallel Sub-Agent Audit, Live MCP + Webhook Incident Triage)', async () => {
+    const { baseUrl, aliceToken } = await bootServer();
+
+    // Seed an Owner C3 Note for Scenario 1 to discover via @researcher -> notes_list.
+    const seedRes = await fetch(`${baseUrl}/api/v1/notes`, {
+      method: 'POST',
+      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'API Gateway Latency Baseline',
+        body: 'p95 sits at 38ms across PostgreSQL 16 and Bun API.',
+      }),
+    });
+    expect(seedRes.status).toBe(201);
+
+    // Scenario 1: @lead -> @researcher (notes_list) -> @reviewer (notes_create HITL -> real Note persisted)
+    const t1 = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Research & Note Synthesis' }),
+      }),
+      agentThreadResponseSchema,
+    );
+    const s1Run = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads/${t1.id}/runs`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content:
+            '@lead Delegate to @researcher to list my C3 Notes and gather findings, then hand off to @reviewer to audit findings and save a synthesized C3 Note titled "Agent HQ Architecture Synthesis" via notes_create.',
+        }),
+      }),
+      startAgentRunResponseSchema,
+    );
+
+    const s1Approval = await waitForPendingApproval(baseUrl, aliceToken, s1Run.run.id);
+    expect(s1Approval.tool_name).toBe('notes_create');
+    expect(s1Approval.agent_handle).toBe('reviewer');
+    expect(s1Approval.connector_slug).toBe('c3-workspace');
+
+    const s1ApproveRes = await fetch(`${baseUrl}/api/v1/tool-approvals/${s1Approval.id}/approve`, {
+      method: 'POST',
+      headers: {
+        Authorization: aliceToken,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'demo-scenario-1-approve',
+      },
+      body: JSON.stringify({ note: 'Approved synthesis note' }),
+    });
+    expect(s1ApproveRes.status).toBe(200);
+
+    const s1Detail = await waitForTerminalRun(baseUrl, aliceToken, s1Run.run.id);
+    expect(s1Detail.run.status).toBe('completed');
+    expect(
+      s1Detail.steps.some((s) => s.step_type === 'tool_call' && s.tool_name === 'notes_list'),
+    ).toBe(true);
+    expect(
+      s1Detail.steps.some(
+        (s) => s.step_type === 'handoff' && s.target_agent_handle === 'researcher',
+      ),
+    ).toBe(true);
+    expect(
+      s1Detail.steps.some((s) => s.step_type === 'handoff' && s.target_agent_handle === 'reviewer'),
+    ).toBe(true);
+
+    const notesAfterS1 = z
+      .object({ items: z.array(z.object({ title: z.string(), body: z.string() })) })
+      .parse(
+        await (
+          await fetch(`${baseUrl}/api/v1/notes`, { headers: { Authorization: aliceToken } })
+        ).json(),
+      );
+    const synthesized = notesAfterS1.items.find(
+      (n) => n.title === 'Agent HQ Architecture Synthesis',
+    );
+    expect(synthesized).toBeDefined();
+    expect(synthesized?.body).toContain('API Gateway Latency Baseline');
+
+    // Scenario 2: /architecture-review @lead spawns 3 parallel ephemeral Sub-Agents and consolidates
+    const t2 = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Parallel Architecture Audit' }),
+      }),
+      agentThreadResponseSchema,
+    );
+    const s2Run = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads/${t2.id}/runs`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content:
+            '/architecture-review @lead Run a parallel Sub-Agent architecture audit covering Owner isolation, SSE resilience, and bundle budgets, then roll up a consolidated report.',
+        }),
+      }),
+      startAgentRunResponseSchema,
+    );
+    const s2Detail = await waitForTerminalRun(baseUrl, aliceToken, s2Run.run.id);
+    expect(s2Detail.run.status).toBe('completed');
+    expect(s2Detail.run.active_skill_handles).toContain('architecture-review');
+    expect(s2Detail.sub_agent_spans).toHaveLength(3);
+    expect(s2Detail.sub_agent_spans.every((span) => span.status === 'completed')).toBe(true);
+
+    // Scenario 3: /incident-triage @lead -> @builder -> loopback ops-mcp + loopback incident-webhook HITL
+    const t3 = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'MCP + Webhook Incident Triage' }),
+      }),
+      agentThreadResponseSchema,
+    );
+    const s3Run = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads/${t3.id}/runs`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content:
+            '/incident-triage @lead Hand off to @builder to run Ops MCP service_health_check diagnostics and dispatch an incident-webhook escalation alert for approval.',
+        }),
+      }),
+      startAgentRunResponseSchema,
+    );
+    const s3Approval = await waitForPendingApproval(baseUrl, aliceToken, s3Run.run.id);
+    expect(s3Approval.tool_name).toBe('webhook_incident_webhook');
+    expect(s3Approval.connector_slug).toBe('incident-webhook');
+    expect(s3Approval.agent_handle).toBe('builder');
+
+    // Approve hits built-in loopback /webhook/incident cleanly without internet dependency!
+    const s3ApproveRes = await fetch(`${baseUrl}/api/v1/tool-approvals/${s3Approval.id}/approve`, {
+      method: 'POST',
+      headers: {
+        Authorization: aliceToken,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'demo-scenario-3-approve',
+      },
+      body: JSON.stringify({ note: 'Dispatch incident alert' }),
+    });
+    expect(s3ApproveRes.status).toBe(200);
+    const s3Approved = await parseJsonResponse(s3ApproveRes, toolApprovalResponseSchema);
+    expect(s3Approved.result['ok']).toBe(true);
+
+    const s3Detail = await waitForTerminalRun(baseUrl, aliceToken, s3Run.run.id);
+    expect(s3Detail.run.status).toBe('completed');
+    expect(s3Detail.run.active_skill_handles).toContain('incident-triage');
+    expect(
+      s3Detail.steps.some(
+        (s) => s.step_type === 'tool_call' && s.tool_name === 'service_health_check',
+      ),
+    ).toBe(true);
+    expect(
+      s3Detail.steps.some(
+        (s) => s.step_type === 'tool_call' && s.tool_name === 'webhook_incident_webhook',
+      ),
+    ).toBe(true);
+  });
 });
