@@ -5,11 +5,15 @@ import type { z } from 'zod';
 
 import { AppModule, type AppModuleOptions } from '../app.module';
 import {
+  AI_PROVIDER_MOCK,
   type AppConfig,
   AUTH_PROVIDER_LOCAL,
+  DEFAULT_AGENT_ENCRYPTION_KEY,
+  DEFAULT_AI_MODEL,
   DEFAULT_GO_ENGINE_INTERNAL_SECRET,
   DEFAULT_JWT_SECRET,
 } from '../config/config';
+import { InMemoryAgentHqRepository } from '../modules/agent-hq/domain/agent-hq.repository';
 import { MemoryNoteRepository } from '../modules/note/domain/note.repository';
 import { createOpenFeatureFlags } from '../platform/feature-flags/feature-flags.service';
 import { assertHttpServer, bootstrapHttpApp } from '../platform/httpserver/http-setup';
@@ -79,6 +83,12 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     attachmentPendingTtlMs: 24 * 60 * 60 * 1000,
     attachmentCleanupIntervalMs: 0,
 
+    aiProvider: AI_PROVIDER_MOCK,
+    aiBaseUrl: '',
+    aiModel: DEFAULT_AI_MODEL,
+    aiApiKey: '',
+    agentEncryptionKey: DEFAULT_AGENT_ENCRYPTION_KEY,
+
     featureFlags: {},
     ...overrides,
   };
@@ -146,6 +156,8 @@ export async function startTestServer(
       noteEventBus: options.noteEventBus,
       attachmentRepository: options.attachmentRepository,
       objectStorage: options.objectStorage,
+      agentHqRepository: options.agentHqRepository ?? new InMemoryAgentHqRepository(),
+      secretVault: options.secretVault,
       idempotencyStore: options.idempotencyStore ?? new MemoryIdempotencyStore(),
       verifier: options.verifier,
       tokenManager: options.tokenManager,

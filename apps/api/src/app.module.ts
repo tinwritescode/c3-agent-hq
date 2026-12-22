@@ -1,6 +1,9 @@
 import { type DynamicModule, Global, Module, type Provider } from '@nestjs/common';
 
 import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
+import { AgentHqModule } from './modules/agent-hq/agent-hq.module';
+import type { AgentHqRepository } from './modules/agent-hq/domain/agent-hq.repository';
+import { SecretVault } from './modules/agent-hq/domain/secret-vault';
 import { AttachmentModule } from './modules/attachment/attachment.module';
 import {
   type AttachmentRepository,
@@ -51,6 +54,8 @@ export interface AppModuleOptions {
   readonly noteEventBus?: NoteEventBus | undefined;
   readonly attachmentRepository?: AttachmentRepository | undefined;
   readonly objectStorage?: ObjectStoragePort | undefined;
+  readonly agentHqRepository?: AgentHqRepository | undefined;
+  readonly secretVault?: SecretVault | undefined;
   readonly idempotencyStore: IdempotencyStore;
   readonly prismaService?: PrismaService | undefined;
   readonly verifier?: AuthVerifier | undefined;
@@ -102,6 +107,7 @@ export class AppModule {
       objectCleanup,
       log: options.log.child({ module: 'attachment' }),
     });
+    const secretVault = options.secretVault ?? new SecretVault(options.cfg.agentEncryptionKey);
 
     return {
       module: AppModule,
@@ -130,6 +136,16 @@ export class AppModule {
           objectCleanup,
           pendingTtlMs: options.cfg.attachmentPendingTtlMs,
           cleanupIntervalMs: options.cfg.attachmentCleanupIntervalMs,
+        }),
+        AgentHqModule.register({
+          repository: options.agentHqRepository,
+          secretVault,
+          defaultLlm: {
+            provider: options.cfg.aiProvider,
+            baseUrl: options.cfg.aiBaseUrl,
+            model: options.cfg.aiModel,
+            apiKey: options.cfg.aiApiKey,
+          },
         }),
       ],
       controllers: [HealthController],

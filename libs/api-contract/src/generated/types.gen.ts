@@ -586,6 +586,339 @@ export type AttachmentDownloadUrlResponseDto = {
     expires_in_seconds: number;
 };
 
+export type AgentListResponseDto = {
+    /**
+     * Owner-scoped Agents ordered oldest first
+     */
+    items: Array<{
+        /**
+         * Unique Agent UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Unique @handle without the leading @ symbol
+         */
+        handle: string;
+        /**
+         * Display name of the Agent
+         */
+        name: string;
+        /**
+         * Short role summary for the Agent
+         */
+        role: string;
+        /**
+         * System instructions guiding this Agent
+         */
+        instructions: string;
+        /**
+         * Pixel avatar sprite key for Agent HQ
+         */
+        avatar_key: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+        /**
+         * Desk slot index in Agent HQ
+         */
+        desk_slot: number;
+        /**
+         * Whether this Agent was part of the initial seeded specialist roster
+         */
+        is_seeded: boolean;
+        /**
+         * Handles of Skills currently equipped onto this Agent
+         */
+        skill_handles: Array<string>;
+        /**
+         * Slugs of Connectors currently allowed for this Agent
+         */
+        connector_slugs: Array<string>;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type CreateAgentDto = {
+    /**
+     * Unique Agent @handle per Owner (leading @ optional)
+     */
+    handle: string;
+    /**
+     * Display name of the Agent
+     */
+    name: string;
+    /**
+     * Short role summary for the Agent
+     */
+    role: string;
+    /**
+     * System prompt instructions guiding this Agent
+     */
+    instructions?: string;
+    /**
+     * Pixel avatar sprite key for Agent HQ
+     */
+    avatar_key?: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+    /**
+     * Preferred desk slot index in Agent HQ
+     */
+    desk_slot?: number;
+};
+
+export type AgentResponseDto = {
+    /**
+     * Unique Agent UUID
+     */
+    id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Unique @handle without the leading @ symbol
+     */
+    handle: string;
+    /**
+     * Display name of the Agent
+     */
+    name: string;
+    /**
+     * Short role summary for the Agent
+     */
+    role: string;
+    /**
+     * System instructions guiding this Agent
+     */
+    instructions: string;
+    /**
+     * Pixel avatar sprite key for Agent HQ
+     */
+    avatar_key: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+    /**
+     * Desk slot index in Agent HQ
+     */
+    desk_slot: number;
+    /**
+     * Whether this Agent was part of the initial seeded specialist roster
+     */
+    is_seeded: boolean;
+    /**
+     * Handles of Skills currently equipped onto this Agent
+     */
+    skill_handles: Array<string>;
+    /**
+     * Slugs of Connectors currently allowed for this Agent
+     */
+    connector_slugs: Array<string>;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateAgentDto = {
+    /**
+     * Updated unique Agent @handle per Owner
+     */
+    handle?: string;
+    /**
+     * Updated display name of the Agent
+     */
+    name?: string;
+    /**
+     * Updated role summary
+     */
+    role?: string;
+    /**
+     * Updated system instructions
+     */
+    instructions?: string;
+    /**
+     * Updated pixel avatar sprite key
+     */
+    avatar_key?: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+    /**
+     * Updated desk slot index
+     */
+    desk_slot?: number;
+};
+
+export type SkillListResponseDto = {
+    /**
+     * Owner-scoped Skills ordered oldest first
+     */
+    items: Array<{
+        /**
+         * Unique Skill UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Unique /skill handle per Owner
+         */
+        handle: string;
+        /**
+         * Human-readable Skill name
+         */
+        name: string;
+        /**
+         * Short summary of when to use this Skill
+         */
+        description: string;
+        /**
+         * SKILL.md Markdown body with frontmatter and step-by-step instructions
+         */
+        instructions: string;
+        /**
+         * Connector slugs permitted when this Skill is active
+         */
+        allowed_connectors: Array<string>;
+        /**
+         * Tool names permitted when this Skill is active
+         */
+        allowed_tools: Array<string>;
+        /**
+         * Whether this Skill was seeded as a curated starter Skill
+         */
+        is_starter: boolean;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type ConnectorListResponseDto = {
+    /**
+     * Owner-scoped Connectors ordered oldest first
+     */
+    items: Array<{
+        /**
+         * Unique Connector UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Unique Connector slug per Owner
+         */
+        slug: string;
+        /**
+         * Display name of the Connector
+         */
+        name: string;
+        /**
+         * Connector transport tier
+         */
+        kind: 'c3_workspace' | 'mcp_http' | 'http_webhook';
+        /**
+         * Short description of the tools this Connector provides
+         */
+        description: string;
+        /**
+         * Non-secret Connector configuration metadata
+         */
+        config: {
+            [key: string]: unknown;
+        };
+        /**
+         * Names of encrypted auth headers configured on this Connector (values are never returned)
+         */
+        header_keys: Array<string>;
+        /**
+         * Tool Approval policy governing tool calls on this Connector
+         */
+        approval_policy: 'auto' | 'require_approval';
+        /**
+         * Whether this Connector is currently active
+         */
+        enabled: boolean;
+        /**
+         * Whether this Connector was seeded as a built-in station
+         */
+        is_builtin: boolean;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type OwnerLlmSettingsResponseDto = {
+    /**
+     * Active LLM provider for this Owner
+     */
+    provider: 'mock' | 'openai_compatible';
+    /**
+     * Configured OpenAI-compatible base URL (empty for provider default)
+     */
+    base_url: string;
+    /**
+     * Active model identifier
+     */
+    model: string;
+    /**
+     * Whether a BYOK or server API key is configured (plaintext is never returned)
+     */
+    has_api_key: boolean;
+    /**
+     * Non-reversible masked suffix of the configured API key, or null when unset
+     */
+    masked_api_key: string | null;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateOwnerLlmSettingsDto = {
+    /**
+     * LLM provider mode: deterministic mock or live OpenAI-compatible endpoint
+     */
+    provider: 'mock' | 'openai_compatible';
+    /**
+     * Optional OpenAI-compatible base URL (e.g. OpenAI, OpenRouter, or Ollama)
+     */
+    base_url?: string;
+    /**
+     * Model identifier to use for Agent Runs
+     */
+    model: string;
+    /**
+     * Write-only BYOK API key encrypted at rest with AES-256-GCM; omit to keep the current stored key
+     */
+    api_key?: string;
+    /**
+     * Set true to remove the stored encrypted BYOK API key
+     */
+    clear_api_key?: boolean;
+};
+
 export type BadRequestProblem = {
     /**
      * HTTP status phrase
@@ -1873,3 +2206,356 @@ export type DeleteNoteAttachmentResponses = {
 };
 
 export type DeleteNoteAttachmentResponse = DeleteNoteAttachmentResponses[keyof DeleteNoteAttachmentResponses];
+
+export type ListAgentsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agents';
+};
+
+export type ListAgentsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListAgentsError = ListAgentsErrors[keyof ListAgentsErrors];
+
+export type ListAgentsResponses = {
+    200: AgentListResponseDto;
+};
+
+export type ListAgentsResponse = ListAgentsResponses[keyof ListAgentsResponses];
+
+export type CreateAgentData = {
+    body: CreateAgentDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agents';
+};
+
+export type CreateAgentErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CreateAgentError = CreateAgentErrors[keyof CreateAgentErrors];
+
+export type CreateAgentResponses = {
+    201: AgentResponseDto;
+};
+
+export type CreateAgentResponse = CreateAgentResponses[keyof CreateAgentResponses];
+
+export type DeleteAgentData = {
+    body?: never;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}';
+};
+
+export type DeleteAgentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteAgentError = DeleteAgentErrors[keyof DeleteAgentErrors];
+
+export type DeleteAgentResponses = {
+    /**
+     * Agent deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteAgentResponse = DeleteAgentResponses[keyof DeleteAgentResponses];
+
+export type UpdateAgentData = {
+    body: UpdateAgentDto;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}';
+};
+
+export type UpdateAgentErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateAgentError = UpdateAgentErrors[keyof UpdateAgentErrors];
+
+export type UpdateAgentResponses = {
+    200: AgentResponseDto;
+};
+
+export type UpdateAgentResponse = UpdateAgentResponses[keyof UpdateAgentResponses];
+
+export type ListSkillsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/skills';
+};
+
+export type ListSkillsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListSkillsError = ListSkillsErrors[keyof ListSkillsErrors];
+
+export type ListSkillsResponses = {
+    200: SkillListResponseDto;
+};
+
+export type ListSkillsResponse = ListSkillsResponses[keyof ListSkillsResponses];
+
+export type ListConnectorsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/connectors';
+};
+
+export type ListConnectorsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListConnectorsError = ListConnectorsErrors[keyof ListConnectorsErrors];
+
+export type ListConnectorsResponses = {
+    200: ConnectorListResponseDto;
+};
+
+export type ListConnectorsResponse = ListConnectorsResponses[keyof ListConnectorsResponses];
+
+export type GetOwnerLlmSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agent-settings/llm';
+};
+
+export type GetOwnerLlmSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type GetOwnerLlmSettingsError = GetOwnerLlmSettingsErrors[keyof GetOwnerLlmSettingsErrors];
+
+export type GetOwnerLlmSettingsResponses = {
+    200: OwnerLlmSettingsResponseDto;
+};
+
+export type GetOwnerLlmSettingsResponse = GetOwnerLlmSettingsResponses[keyof GetOwnerLlmSettingsResponses];
+
+export type UpdateOwnerLlmSettingsData = {
+    body: UpdateOwnerLlmSettingsDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agent-settings/llm';
+};
+
+export type UpdateOwnerLlmSettingsErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateOwnerLlmSettingsError = UpdateOwnerLlmSettingsErrors[keyof UpdateOwnerLlmSettingsErrors];
+
+export type UpdateOwnerLlmSettingsResponses = {
+    200: OwnerLlmSettingsResponseDto;
+};
+
+export type UpdateOwnerLlmSettingsResponse = UpdateOwnerLlmSettingsResponses[keyof UpdateOwnerLlmSettingsResponses];

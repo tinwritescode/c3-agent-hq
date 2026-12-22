@@ -507,3 +507,214 @@ export type DeleteNoteAttachmentResponseHeaders = {
         'X-Request-Id': string;
     };
 };
+
+export type ListAgentsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type CreateAgentResponseHeaders = {
+    201: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type UpdateAgentResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type DeleteAgentResponseHeaders = {
+    204: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type ListSkillsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type ListConnectorsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type GetOwnerLlmSettingsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type UpdateOwnerLlmSettingsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthMeData, AuthMeErrors, AuthMeResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses } from './types.gen';
+import type { AuthMeData, AuthMeErrors, AuthMeResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -218,4 +218,104 @@ export const deleteNoteAttachment = <ThrowOnError extends boolean = false>(optio
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/notes/{noteId}/attachments/{attachmentId}',
     ...options
+});
+
+/**
+ * List Agents in the Owner workspace
+ *
+ * Idempotently seeds the four specialist Agents (@lead, @researcher, @builder, @reviewer), starter Skills, and built-in Connectors on first access, then returns all Agents belonging to the authenticated Owner.
+ */
+export const listAgents = <ThrowOnError extends boolean = false>(options?: Options<ListAgentsData, ThrowOnError>): RequestResult<ListAgentsResponses, ListAgentsErrors, ThrowOnError> => (options?.client ?? client).get<ListAgentsResponses, ListAgentsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents',
+    ...options
+});
+
+/**
+ * Create a custom Agent
+ *
+ * Creates a new Owner-scoped Agent with a unique @handle, role, instructions, pixel avatar, and desk slot.
+ */
+export const createAgent = <ThrowOnError extends boolean = false>(options: Options<CreateAgentData, ThrowOnError>): RequestResult<CreateAgentResponses, CreateAgentErrors, ThrowOnError> => (options.client ?? client).post<CreateAgentResponses, CreateAgentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an Agent
+ *
+ * Deletes an Agent owned by the authenticated principal.
+ */
+export const deleteAgent = <ThrowOnError extends boolean = false>(options: Options<DeleteAgentData, ThrowOnError>): RequestResult<DeleteAgentResponses, DeleteAgentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAgentResponses, DeleteAgentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}',
+    ...options
+});
+
+/**
+ * Update an Agent
+ *
+ * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints.
+ */
+export const updateAgent = <ThrowOnError extends boolean = false>(options: Options<UpdateAgentData, ThrowOnError>): RequestResult<UpdateAgentResponses, UpdateAgentErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAgentResponses, UpdateAgentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Skills in the Owner workspace
+ *
+ * Idempotently seeds starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
+ */
+export const listSkills = <ThrowOnError extends boolean = false>(options?: Options<ListSkillsData, ThrowOnError>): RequestResult<ListSkillsResponses, ListSkillsErrors, ThrowOnError> => (options?.client ?? client).get<ListSkillsResponses, ListSkillsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills',
+    ...options
+});
+
+/**
+ * List Connectors in the Owner workspace
+ *
+ * Idempotently seeds built-in Connectors (C3 Workspace and Ops MCP Server) on first access and returns all Connectors with masked auth header keys only.
+ */
+export const listConnectors = <ThrowOnError extends boolean = false>(options?: Options<ListConnectorsData, ThrowOnError>): RequestResult<ListConnectorsResponses, ListConnectorsErrors, ThrowOnError> => (options?.client ?? client).get<ListConnectorsResponses, ListConnectorsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors',
+    ...options
+});
+
+/**
+ * Get Owner LLM provider settings
+ *
+ * Returns the active LLM provider, base URL, model, and masked API key summary for the authenticated Owner without ever exposing plaintext secrets.
+ */
+export const getOwnerLlmSettings = <ThrowOnError extends boolean = false>(options?: Options<GetOwnerLlmSettingsData, ThrowOnError>): RequestResult<GetOwnerLlmSettingsResponses, GetOwnerLlmSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetOwnerLlmSettingsResponses, GetOwnerLlmSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-settings/llm',
+    ...options
+});
+
+/**
+ * Update Owner LLM provider settings
+ *
+ * Switches between deterministic mock and OpenAI-compatible models and encrypts any supplied BYOK API key at rest using AES-256-GCM.
+ */
+export const updateOwnerLlmSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateOwnerLlmSettingsData, ThrowOnError>): RequestResult<UpdateOwnerLlmSettingsResponses, UpdateOwnerLlmSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateOwnerLlmSettingsResponses, UpdateOwnerLlmSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-settings/llm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

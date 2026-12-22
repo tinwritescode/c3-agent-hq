@@ -327,6 +327,88 @@ describe('live responses match the document', () => {
 
     await expectCase('delete-note', 204, await call('DELETE', note));
     await expectCase('delete-note', 404, await call('DELETE', note));
+
+    // Agent HQ operations (C3 TS Extension)
+    await expectCase('list-agents', 200, await call('GET', '/api/v1/agents'));
+    await expectCase('list-agents', 401, await fetch(`${server.baseUrl}/api/v1/agents`));
+    const createdAgentRes = await call('POST', '/api/v1/agents', {
+      handle: 'qa-specialist',
+      name: 'QA Specialist',
+      role: 'Verifies end-to-end flows and edge cases.',
+      instructions: 'Check edge cases carefully.',
+      avatar_key: 'operator',
+    });
+    const createdAgentId = z
+      .object({ id: z.string() })
+      .parse(await createdAgentRes.clone().json()).id;
+    await expectCase('create-agent', 201, createdAgentRes);
+    await expectCase(
+      'create-agent',
+      409,
+      await call('POST', '/api/v1/agents', {
+        handle: 'qa-specialist',
+        name: 'Duplicate',
+        role: 'Duplicate handle test',
+      }),
+    );
+    await expectCase(
+      'create-agent',
+      422,
+      await call('POST', '/api/v1/agents', {
+        handle: 'Bad Handle!',
+        name: '',
+        role: '',
+      }),
+    );
+    await expectCase(
+      'update-agent',
+      200,
+      await call('PATCH', `/api/v1/agents/${createdAgentId}`, {
+        name: 'Principal QA Specialist',
+      }),
+    );
+    await expectCase(
+      'update-agent',
+      409,
+      await call('PATCH', `/api/v1/agents/${createdAgentId}`, {
+        handle: 'lead',
+      }),
+    );
+    await expectCase(
+      'update-agent',
+      404,
+      await call('PATCH', `/api/v1/agents/${missingId}`, {
+        name: 'Missing',
+      }),
+    );
+    await expectCase('delete-agent', 204, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
+    await expectCase('delete-agent', 404, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
+    await expectCase('list-skills', 200, await call('GET', '/api/v1/skills'));
+    await expectCase('list-connectors', 200, await call('GET', '/api/v1/connectors'));
+    await expectCase(
+      'get-owner-llm-settings',
+      200,
+      await call('GET', '/api/v1/agent-settings/llm'),
+    );
+    await expectCase(
+      'update-owner-llm-settings',
+      200,
+      await call('PUT', '/api/v1/agent-settings/llm', {
+        provider: 'openai_compatible',
+        base_url: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        api_key: 'sk-test-secret-key-9876',
+      }),
+    );
+    await expectCase(
+      'update-owner-llm-settings',
+      422,
+      await call('PUT', '/api/v1/agent-settings/llm', {
+        provider: 'unknown',
+        model: '',
+      }),
+    );
+
     await expectCase('auth-me', 200, await call('GET', '/api/v1/auth/me'));
     await expectCase('auth-me', 401, await fetch(`${server.baseUrl}/api/v1/auth/me`));
     await expectCase(

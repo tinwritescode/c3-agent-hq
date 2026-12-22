@@ -205,4 +205,29 @@ describe('config', () => {
     expect(cfg.attachmentPendingTtlMs).toBe(12 * 60 * 60 * 1000);
     expect(cfg.attachmentCleanupIntervalMs).toBe(30 * 60 * 1000);
   });
+
+  test('validates Agent HQ AI_PROVIDER and AI_BASE_URL settings', () => {
+    const defaultCfg = loadConfig({});
+    expect(defaultCfg.aiProvider).toBe('mock');
+    expect(defaultCfg.aiBaseUrl).toBe('');
+    expect(defaultCfg.aiModel).toBe('gpt-4o-mini');
+    expect(defaultCfg.agentEncryptionKey.length).toBeGreaterThan(0);
+
+    expect(() => loadConfig({ AI_PROVIDER: 'unsupported' })).toThrow('AI_PROVIDER');
+    expect(() => loadConfig({ AI_BASE_URL: 'ftp://llm.local' })).toThrow('http or https');
+    expect(() => loadConfig({ AI_BASE_URL: 'not-a-url' })).toThrow('AI_BASE_URL');
+
+    const liveCfg = loadConfig({
+      AI_PROVIDER: 'OPENAI_COMPATIBLE',
+      AI_BASE_URL: 'https://api.openai.com/v1///',
+      AI_MODEL: 'gpt-4.1-mini',
+      AI_API_KEY: 'sk-test-1234',
+      AGENT_ENCRYPTION_KEY: 'custom-secret-master-key-32bytes!',
+    });
+    expect(liveCfg.aiProvider).toBe('openai_compatible');
+    expect(liveCfg.aiBaseUrl).toBe('https://api.openai.com/v1');
+    expect(liveCfg.aiModel).toBe('gpt-4.1-mini');
+    expect(liveCfg.aiApiKey).toBe('sk-test-1234');
+    expect(liveCfg.agentEncryptionKey).toBe('custom-secret-master-key-32bytes!');
+  });
 });

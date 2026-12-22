@@ -1,5 +1,8 @@
 {
   "layout_title": "Ghi chú C3",
   "layout_description": "Lưu giữ ghi chú riêng tư và đọc mọi lúc mọi nơi.",
-  "layout_language": "Ngôn ngữ"
+  "layout_language": "Ngôn ngữ",
+  "layout_nav_label": "Điều hướng chính",
+  "layout_notes_nav": "Ghi chú",
+  "layout_agents_nav": "Agent HQ"
 }

@@ -1,0 +1,464 @@
+import { formatRfc3339Utc } from '../../../platform/pagination/pagination';
+import {
+  countCodePoints,
+  isUuid,
+  type OperationCancellation,
+  type OwnerId,
+} from '../../note/domain/note.model';
+
+export const MIN_AGENT_HANDLE_LENGTH = 2;
+export const MAX_AGENT_HANDLE_LENGTH = 32;
+export const MAX_AGENT_NAME_RUNES = 80;
+export const MAX_AGENT_ROLE_RUNES = 120;
+export const MAX_AGENT_INSTRUCTIONS_RUNES = 8000;
+export const MAX_DESK_SLOT = 32;
+export const MAX_LLM_MODEL_RUNES = 120;
+export const MAX_LLM_BASE_URL_RUNES = 500;
+export const MAX_LLM_API_KEY_RUNES = 512;
+
+export const AGENT_AVATAR_KEYS = [
+  'lead',
+  'researcher',
+  'builder',
+  'reviewer',
+  'operator',
+  'architect',
+] as const;
+
+export type AgentAvatarKey = (typeof AGENT_AVATAR_KEYS)[number];
+
+export const CONNECTOR_KINDS = ['c3_workspace', 'mcp_http', 'http_webhook'] as const;
+export type ConnectorKind = (typeof CONNECTOR_KINDS)[number];
+
+export const APPROVAL_POLICIES = ['auto', 'require_approval'] as const;
+export type ApprovalPolicy = (typeof APPROVAL_POLICIES)[number];
+
+export const LLM_PROVIDERS = ['mock', 'openai_compatible'] as const;
+export type LlmProvider = (typeof LLM_PROVIDERS)[number];
+
+const HANDLE_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
+
+export type AgentId = string & { readonly __brand: 'AgentId' };
+export type SkillId = string & { readonly __brand: 'SkillId' };
+export type ConnectorId = string & { readonly __brand: 'ConnectorId' };
+export type AgentHandle = string & { readonly __brand: 'AgentHandle' };
+export type SkillHandle = string & { readonly __brand: 'SkillHandle' };
+export type ConnectorSlug = string & { readonly __brand: 'ConnectorSlug' };
+
+export function isAgentId(value: string): value is AgentId {
+  return isUuid(value);
+}
+
+export function isSkillId(value: string): value is SkillId {
+  return isUuid(value);
+}
+
+export function isConnectorId(value: string): value is ConnectorId {
+  return isUuid(value);
+}
+
+export function isAgentHandle(value: string): value is AgentHandle {
+  return HANDLE_PATTERN.test(value);
+}
+
+export function isSkillHandle(value: string): value is SkillHandle {
+  return HANDLE_PATTERN.test(value);
+}
+
+export function isConnectorSlug(value: string): value is ConnectorSlug {
+  return HANDLE_PATTERN.test(value);
+}
+
+export function isAgentAvatarKey(value: string): value is AgentAvatarKey {
+  return AGENT_AVATAR_KEYS.some((key) => key === value);
+}
+
+export function isConnectorKind(value: string): value is ConnectorKind {
+  return CONNECTOR_KINDS.some((kind) => kind === value);
+}
+
+export function isApprovalPolicy(value: string): value is ApprovalPolicy {
+  return APPROVAL_POLICIES.some((policy) => policy === value);
+}
+
+export function isLlmProvider(value: string): value is LlmProvider {
+  return LLM_PROVIDERS.some((provider) => provider === value);
+}
+
+export function parseAgentId(raw: string): AgentId {
+  const trimmed = raw.trim();
+  if (!isAgentId(trimmed)) {
+    throw new InvalidAgentFieldError('agent id must be a valid UUID');
+  }
+  return trimmed;
+}
+
+export function parseSkillId(raw: string): SkillId {
+  const trimmed = raw.trim();
+  if (!isSkillId(trimmed)) {
+    throw new InvalidAgentFieldError('skill id must be a valid UUID');
+  }
+  return trimmed;
+}
+
+export function parseConnectorId(raw: string): ConnectorId {
+  const trimmed = raw.trim();
+  if (!isConnectorId(trimmed)) {
+    throw new InvalidAgentFieldError('connector id must be a valid UUID');
+  }
+  return trimmed;
+}
+
+/**
+ * Normalizes and validates an Agent `@handle` (strips an optional leading `@` and lowercases).
+ */
+export function normalizeAgentHandle(raw: string): AgentHandle {
+  const cleaned = raw.trim().replace(/^@+/, '').toLowerCase();
+  if (!isAgentHandle(cleaned)) {
+    throw new InvalidAgentHandleError();
+  }
+  return cleaned;
+}
+
+export function validateAgentName(raw: string): string {
+  const trimmed = raw.trim();
+  const len = countCodePoints(trimmed);
+  if (len < 1 || len > MAX_AGENT_NAME_RUNES) {
+    throw new InvalidAgentFieldError(
+      `agent name must be between 1 and ${MAX_AGENT_NAME_RUNES} characters`,
+    );
+  }
+  return trimmed;
+}
+
+export function validateAgentRole(raw: string): string {
+  const trimmed = raw.trim();
+  const len = countCodePoints(trimmed);
+  if (len < 1 || len > MAX_AGENT_ROLE_RUNES) {
+    throw new InvalidAgentFieldError(
+      `agent role must be between 1 and ${MAX_AGENT_ROLE_RUNES} characters`,
+    );
+  }
+  return trimmed;
+}
+
+export function validateAgentInstructions(raw: string): string {
+  const trimmed = raw.trim();
+  const len = countCodePoints(trimmed);
+  if (len > MAX_AGENT_INSTRUCTIONS_RUNES) {
+    throw new InvalidAgentFieldError(
+      `agent instructions must be at most ${MAX_AGENT_INSTRUCTIONS_RUNES} characters`,
+    );
+  }
+  return trimmed;
+}
+
+export function validateDeskSlot(slot: number): number {
+  if (!Number.isInteger(slot) || slot < 0 || slot > MAX_DESK_SLOT) {
+    throw new InvalidAgentFieldError(`desk slot must be an integer between 0 and ${MAX_DESK_SLOT}`);
+  }
+  return slot;
+}
+
+export function validateLlmBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (trimmed === '') {
+    return '';
+  }
+  if (countCodePoints(trimmed) > MAX_LLM_BASE_URL_RUNES) {
+    throw new InvalidLlmSettingsError(
+      `LLM base URL must be at most ${MAX_LLM_BASE_URL_RUNES} characters`,
+    );
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new InvalidLlmSettingsError('LLM base URL must be a valid http or https URL');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new InvalidLlmSettingsError('LLM base URL must use http or https protocol');
+  }
+  return trimmed;
+}
+
+export function validateLlmModel(raw: string): string {
+  const trimmed = raw.trim();
+  const len = countCodePoints(trimmed);
+  if (len < 1 || len > MAX_LLM_MODEL_RUNES) {
+    throw new InvalidLlmSettingsError(
+      `LLM model must be between 1 and ${MAX_LLM_MODEL_RUNES} characters`,
+    );
+  }
+  return trimmed;
+}
+
+export type AgentHqDomainErrorKind =
+  | 'not_found'
+  | 'handle_conflict'
+  | 'invalid_handle'
+  | 'invalid_field'
+  | 'empty_update'
+  | 'invalid_llm_settings'
+  | 'aborted';
+
+export abstract class AgentHqDomainError extends Error {
+  abstract readonly kind: AgentHqDomainErrorKind;
+}
+
+export class AgentNotFoundError extends AgentHqDomainError {
+  readonly kind = 'not_found' as const;
+  constructor() {
+    super('agent not found');
+    this.name = 'AgentNotFoundError';
+  }
+}
+
+export class AgentHandleConflictError extends AgentHqDomainError {
+  readonly kind = 'handle_conflict' as const;
+  constructor(handle: string) {
+    super(`an agent with handle "@${handle}" already exists`);
+    this.name = 'AgentHandleConflictError';
+  }
+}
+
+export class InvalidAgentHandleError extends AgentHqDomainError {
+  readonly kind = 'invalid_handle' as const;
+  constructor() {
+    super(
+      `agent handle must be ${MIN_AGENT_HANDLE_LENGTH}–${MAX_AGENT_HANDLE_LENGTH} lowercase letters, numbers, or hyphens, starting with a letter`,
+    );
+    this.name = 'InvalidAgentHandleError';
+  }
+}
+
+export class InvalidAgentFieldError extends AgentHqDomainError {
+  readonly kind = 'invalid_field' as const;
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidAgentFieldError';
+  }
+}
+
+export class EmptyAgentUpdateError extends AgentHqDomainError {
+  readonly kind = 'empty_update' as const;
+  constructor() {
+    super('at least one agent field must be provided to update');
+    this.name = 'EmptyAgentUpdateError';
+  }
+}
+
+export class InvalidLlmSettingsError extends AgentHqDomainError {
+  readonly kind = 'invalid_llm_settings' as const;
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidLlmSettingsError';
+  }
+}
+
+export class AgentHqAbortedError extends AgentHqDomainError {
+  readonly kind = 'aborted' as const;
+  constructor(message = 'request timeout exceeded') {
+    super(message);
+    this.name = 'AgentHqAbortedError';
+  }
+}
+
+export type AgentHqCancellation = OperationCancellation;
+
+export interface AgentRecord {
+  readonly id: AgentId;
+  readonly ownerId: OwnerId;
+  readonly handle: AgentHandle;
+  readonly name: string;
+  readonly role: string;
+  readonly instructions: string;
+  readonly avatarKey: AgentAvatarKey;
+  readonly deskSlot: number;
+  readonly isSeeded: boolean;
+  readonly skillHandles: readonly string[];
+  readonly connectorSlugs: readonly string[];
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  readonly createdAtIso?: string | undefined;
+  readonly updatedAtIso?: string | undefined;
+}
+
+export interface AgentJson {
+  readonly id: string;
+  readonly owner_id: string;
+  readonly handle: string;
+  readonly name: string;
+  readonly role: string;
+  readonly instructions: string;
+  readonly avatar_key: AgentAvatarKey;
+  readonly desk_slot: number;
+  readonly is_seeded: boolean;
+  readonly skill_handles: string[];
+  readonly connector_slugs: string[];
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export function toAgentJson(agent: AgentRecord): AgentJson {
+  return {
+    id: agent.id,
+    owner_id: agent.ownerId,
+    handle: agent.handle,
+    name: agent.name,
+    role: agent.role,
+    instructions: agent.instructions,
+    avatar_key: agent.avatarKey,
+    desk_slot: agent.deskSlot,
+    is_seeded: agent.isSeeded,
+    skill_handles: [...agent.skillHandles],
+    connector_slugs: [...agent.connectorSlugs],
+    created_at: formatRfc3339Utc(agent.createdAtIso ?? agent.createdAt),
+    updated_at: formatRfc3339Utc(agent.updatedAtIso ?? agent.updatedAt),
+  };
+}
+
+export interface SkillRecord {
+  readonly id: SkillId;
+  readonly ownerId: OwnerId;
+  readonly handle: SkillHandle;
+  readonly name: string;
+  readonly description: string;
+  readonly instructions: string;
+  readonly allowedConnectors: readonly string[];
+  readonly allowedTools: readonly string[];
+  readonly isStarter: boolean;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  readonly createdAtIso?: string | undefined;
+  readonly updatedAtIso?: string | undefined;
+}
+
+export interface SkillJson {
+  readonly id: string;
+  readonly owner_id: string;
+  readonly handle: string;
+  readonly name: string;
+  readonly description: string;
+  readonly instructions: string;
+  readonly allowed_connectors: string[];
+  readonly allowed_tools: string[];
+  readonly is_starter: boolean;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export function toSkillJson(skill: SkillRecord): SkillJson {
+  return {
+    id: skill.id,
+    owner_id: skill.ownerId,
+    handle: skill.handle,
+    name: skill.name,
+    description: skill.description,
+    instructions: skill.instructions,
+    allowed_connectors: [...skill.allowedConnectors],
+    allowed_tools: [...skill.allowedTools],
+    is_starter: skill.isStarter,
+    created_at: formatRfc3339Utc(skill.createdAtIso ?? skill.createdAt),
+    updated_at: formatRfc3339Utc(skill.updatedAtIso ?? skill.updatedAt),
+  };
+}
+
+export interface ConnectorRecord {
+  readonly id: ConnectorId;
+  readonly ownerId: OwnerId;
+  readonly slug: ConnectorSlug;
+  readonly name: string;
+  readonly kind: ConnectorKind;
+  readonly description: string;
+  readonly configJson: Readonly<Record<string, unknown>>;
+  readonly encryptedHeaders: string | null;
+  readonly approvalPolicy: ApprovalPolicy;
+  readonly enabled: boolean;
+  readonly isBuiltin: boolean;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  readonly createdAtIso?: string | undefined;
+  readonly updatedAtIso?: string | undefined;
+}
+
+export interface ConnectorSummary {
+  readonly connector: ConnectorRecord;
+  readonly headerKeys: readonly string[];
+}
+
+export interface ConnectorJson {
+  readonly id: string;
+  readonly owner_id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly kind: ConnectorKind;
+  readonly description: string;
+  readonly config: Record<string, unknown>;
+  readonly header_keys: string[];
+  readonly approval_policy: ApprovalPolicy;
+  readonly enabled: boolean;
+  readonly is_builtin: boolean;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export function toConnectorJson(summary: ConnectorSummary): ConnectorJson {
+  const { connector, headerKeys } = summary;
+  return {
+    id: connector.id,
+    owner_id: connector.ownerId,
+    slug: connector.slug,
+    name: connector.name,
+    kind: connector.kind,
+    description: connector.description,
+    config: { ...connector.configJson },
+    header_keys: [...headerKeys],
+    approval_policy: connector.approvalPolicy,
+    enabled: connector.enabled,
+    is_builtin: connector.isBuiltin,
+    created_at: formatRfc3339Utc(connector.createdAtIso ?? connector.createdAt),
+    updated_at: formatRfc3339Utc(connector.updatedAtIso ?? connector.updatedAt),
+  };
+}
+
+export interface OwnerLlmSettingsRecord {
+  readonly ownerId: OwnerId;
+  readonly provider: LlmProvider;
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly encryptedApiKey: string | null;
+  readonly updatedAt: Date;
+  readonly updatedAtIso?: string | undefined;
+}
+
+export interface OwnerLlmSettingsSummary {
+  readonly ownerId: OwnerId;
+  readonly provider: LlmProvider;
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly hasApiKey: boolean;
+  readonly maskedApiKey: string | null;
+  readonly updatedAt: Date;
+  readonly updatedAtIso?: string | undefined;
+}
+
+export interface OwnerLlmSettingsJson {
+  readonly provider: LlmProvider;
+  readonly base_url: string;
+  readonly model: string;
+  readonly has_api_key: boolean;
+  readonly masked_api_key: string | null;
+  readonly updated_at: string;
+}
+
+export function toOwnerLlmSettingsJson(summary: OwnerLlmSettingsSummary): OwnerLlmSettingsJson {
+  return {
+    provider: summary.provider,
+    base_url: summary.baseUrl,
+    model: summary.model,
+    has_api_key: summary.hasApiKey,
+    masked_api_key: summary.maskedApiKey,
+    updated_at: formatRfc3339Utc(summary.updatedAtIso ?? summary.updatedAt),
+  };
+}

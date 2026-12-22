@@ -1,0 +1,181 @@
+import { describe, expect, test } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
+
+import { runMigrations } from '../../../platform/database/migrator';
+import { PrismaService } from '../../../platform/database/prisma.service';
+import { createSilentLogger } from '../../../platform/logger/logger';
+import { parseOwnerId } from '../../note/domain/note.model';
+import { AgentHandleConflictError, AgentNotFoundError } from '../domain/agent-hq.model';
+import { AgentHqService } from '../domain/agent-hq.service';
+import { SecretVault } from '../domain/secret-vault';
+
+import { PrismaAgentHqRepository } from './prisma-agent-hq.repository';
+
+describe('PrismaAgentHqRepository PostgreSQL integration', () => {
+  test('idempotent concurrent seeding, Owner isolation, Agent CRUD, and encrypted secret persistence', async () => {
+    const dbUrl = process.env['TEST_DATABASE_URL'];
+    if (!dbUrl) {
+      return;
+    }
+
+    const prisma = new PrismaService({
+      databaseUrl: dbUrl,
+      dbMaxConns: 5,
+      dbMinConns: 0,
+      dbMaxConnLifetimeMs: 5 * 60 * 1000,
+      dbMaxConnIdleTimeMs: 60 * 1000,
+      dbConnectTimeoutMs: 5_000,
+    });
+    await prisma.connect();
+
+    const suffix = randomUUID().slice(0, 8);
+    const alice = parseOwnerId(`agent-hq-alice-${suffix}`);
+    const bob = parseOwnerId(`agent-hq-bob-${suffix}`);
+
+    try {
+      const migrationsDir = resolve(process.cwd(), 'prisma', 'migrations');
+      await runMigrations({ pool: prisma.pool, migrationsDir });
+
+      const repo = new PrismaAgentHqRepository(prisma);
+      const vault = new SecretVault('pg-integration-master-key-32bytes');
+      const service = new AgentHqService({
+        repo,
+        vault,
+        defaultLlm: { provider: 'mock', baseUrl: '', model: 'gpt-4o-mini', apiKey: '' },
+        log: createSilentLogger(),
+      });
+
+      // 1. Concurrent first reads idempotently seed exactly 4 Agents, 4 Skills, 2 Connectors.
+      const [listA, listB] = await Promise.all([
+        service.listAgents({ ownerId: alice }),
+        service.listAgents({ ownerId: alice }),
+      ]);
+      expect(listA.map((a) => String(a.handle))).toEqual([
+        'lead',
+        'researcher',
+        'builder',
+        'reviewer',
+      ]);
+      expect(listB.map((a) => String(a.handle))).toEqual([
+        'lead',
+        'researcher',
+        'builder',
+        'reviewer',
+      ]);
+      expect(listA[0]?.skillHandles).toEqual(['architecture-review', 'incident-triage']);
+      expect(listA[0]?.connectorSlugs).toEqual(['c3-workspace', 'ops-mcp']);
+
+      const skills = await service.listSkills({ ownerId: alice });
+      expect(skills).toHaveLength(4);
+      const connectors = await service.listConnectors({ ownerId: alice });
+      expect(connectors).toHaveLength(2);
+
+      // 2. Agent CRUD + duplicate handle conflict + strict Owner isolation.
+      const created = await service.createAgent({
+        ownerId: alice,
+        handle: 'pg-analyst',
+        name: 'PG Analyst',
+        role: 'Queries PostgreSQL safely.',
+        instructions: 'Always scope by owner_id.',
+        avatarKey: 'architect',
+      });
+      expect(String(created.handle)).toBe('pg-analyst');
+      expect(created.deskSlot).toBe(4);
+
+      await expect(
+        service.createAgent({
+          ownerId: alice,
+          handle: 'pg-analyst',
+          name: 'Dup',
+          role: 'Dup',
+        }),
+      ).rejects.toBeInstanceOf(AgentHandleConflictError);
+
+      // Bob cannot read, update, or delete Alice's Agent.
+      await expect(repo.getAgentById({ ownerId: bob, agentId: created.id })).rejects.toBeInstanceOf(
+        AgentNotFoundError,
+      );
+      await expect(
+        service.deleteAgent({ ownerId: bob, agentId: created.id }),
+      ).rejects.toBeInstanceOf(AgentNotFoundError);
+
+      // Bob can use the same handle in his own Owner scope.
+      const bobAgent = await service.createAgent({
+        ownerId: bob,
+        handle: 'pg-analyst',
+        name: 'Bob PG Analyst',
+        role: 'Bob scoped',
+      });
+      expect(bobAgent.ownerId).toBe(bob);
+
+      const updated = await service.updateAgent({
+        ownerId: alice,
+        agentId: created.id,
+        name: 'Senior PG Analyst',
+      });
+      expect(updated.name).toBe('Senior PG Analyst');
+
+      // 3. Encrypted BYOK API key persistence: DB stores ciphertext, never plaintext.
+      const plaintextKey = 'sk-pg-secret-token-4321';
+      const savedLlm = await service.updateOwnerLlmSettings({
+        ownerId: alice,
+        provider: 'openai_compatible',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        apiKey: plaintextKey,
+      });
+      expect(savedLlm.hasApiKey).toBe(true);
+      expect(savedLlm.maskedApiKey).toBe('••••4321');
+
+      const rawDbRow = await prisma.pool.query<{ encrypted_api_key: string | null }>(
+        `SELECT encrypted_api_key FROM owner_llm_settings WHERE owner_id = $1`,
+        [alice],
+      );
+      const storedCiphertext = rawDbRow.rows[0]?.encrypted_api_key ?? '';
+      expect(storedCiphertext).toStartWith('v1:');
+      expect(storedCiphertext).not.toContain(plaintextKey);
+      expect(vault.decrypt(storedCiphertext, alice)).toBe(plaintextKey);
+
+      // 4. Encrypted connector headers only expose header keys, never values.
+      const c3Connector = connectors[0]?.connector;
+      expect(c3Connector).toBeDefined();
+      if (c3Connector) {
+        const encryptedHeaders = vault.encrypt(
+          JSON.stringify({ 'X-Api-Token': 'super-secret-header', Authorization: 'Bearer xyz' }),
+          alice,
+        );
+        await prisma.pool.query(
+          `UPDATE connectors SET encrypted_headers = $1 WHERE id = $2::uuid AND owner_id = $3`,
+          [encryptedHeaders, c3Connector.id, alice],
+        );
+        const reloadedConnectors = await service.listConnectors({ ownerId: alice });
+        const reloadedC3 = reloadedConnectors.find((c) => c.connector.id === c3Connector.id);
+        expect(reloadedC3?.headerKeys).toEqual(['Authorization', 'X-Api-Token']);
+      }
+
+      // 5. Delete custom Agent cleanly.
+      await service.deleteAgent({ ownerId: alice, agentId: created.id });
+      await expect(
+        service.deleteAgent({ ownerId: alice, agentId: created.id }),
+      ).rejects.toBeInstanceOf(AgentNotFoundError);
+    } finally {
+      await prisma.pool
+        .query(`DELETE FROM agent_workspace_seeds WHERE owner_id IN ($1, $2)`, [alice, bob])
+        .catch(() => {});
+      await prisma.pool
+        .query(`DELETE FROM owner_llm_settings WHERE owner_id IN ($1, $2)`, [alice, bob])
+        .catch(() => {});
+      await prisma.pool
+        .query(`DELETE FROM agents WHERE owner_id IN ($1, $2)`, [alice, bob])
+        .catch(() => {});
+      await prisma.pool
+        .query(`DELETE FROM skills WHERE owner_id IN ($1, $2)`, [alice, bob])
+        .catch(() => {});
+      await prisma.pool
+        .query(`DELETE FROM connectors WHERE owner_id IN ($1, $2)`, [alice, bob])
+        .catch(() => {});
+      await prisma.disconnect();
+    }
+  });
+});

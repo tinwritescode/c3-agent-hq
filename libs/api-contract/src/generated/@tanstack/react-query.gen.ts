@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { authMe, confirmNoteAttachment, createNote, deleteNote, deleteNoteAttachment, enqueueNoteImport, exportNotesCsv, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, healthCheck, issueToken, listNoteAttachments, listNotes, type Options, presignNoteAttachment, updateNote } from '../sdk.gen';
-import type { AuthMeData, AuthMeError, AuthMeResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse } from '../types.gen';
+import { authMe, confirmNoteAttachment, createAgent, createNote, deleteAgent, deleteNote, deleteNoteAttachment, enqueueNoteImport, exportNotesCsv, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, healthCheck, issueToken, listAgents, listConnectors, listNoteAttachments, listNotes, listSkills, type Options, presignNoteAttachment, updateAgent, updateNote, updateOwnerLlmSettings } from '../sdk.gen';
+import type { AuthMeData, AuthMeError, AuthMeResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -341,6 +341,162 @@ export const deleteNoteAttachmentMutation = (options?: Partial<Options<DeleteNot
     const mutationOptions: UseMutationOptions<DeleteNoteAttachmentResponse, DeleteNoteAttachmentError, Options<DeleteNoteAttachmentData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await deleteNoteAttachment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listAgentsQueryKey = (options?: Options<ListAgentsData>) => createQueryKey('listAgents', options);
+
+/**
+ * List Agents in the Owner workspace
+ *
+ * Idempotently seeds the four specialist Agents (@lead, @researcher, @builder, @reviewer), starter Skills, and built-in Connectors on first access, then returns all Agents belonging to the authenticated Owner.
+ */
+export const listAgentsOptions = (options?: Options<ListAgentsData>) => queryOptions<ListAgentsResponse, ListAgentsError, ListAgentsResponse, ReturnType<typeof listAgentsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listAgents({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAgentsQueryKey(options)
+});
+
+/**
+ * Create a custom Agent
+ *
+ * Creates a new Owner-scoped Agent with a unique @handle, role, instructions, pixel avatar, and desk slot.
+ */
+export const createAgentMutation = (options?: Partial<Options<CreateAgentData>>): UseMutationOptions<CreateAgentResponse, CreateAgentError, Options<CreateAgentData>> => {
+    const mutationOptions: UseMutationOptions<CreateAgentResponse, CreateAgentError, Options<CreateAgentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createAgent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete an Agent
+ *
+ * Deletes an Agent owned by the authenticated principal.
+ */
+export const deleteAgentMutation = (options?: Partial<Options<DeleteAgentData>>): UseMutationOptions<DeleteAgentResponse, DeleteAgentError, Options<DeleteAgentData>> => {
+    const mutationOptions: UseMutationOptions<DeleteAgentResponse, DeleteAgentError, Options<DeleteAgentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAgent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update an Agent
+ *
+ * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints.
+ */
+export const updateAgentMutation = (options?: Partial<Options<UpdateAgentData>>): UseMutationOptions<UpdateAgentResponse, UpdateAgentError, Options<UpdateAgentData>> => {
+    const mutationOptions: UseMutationOptions<UpdateAgentResponse, UpdateAgentError, Options<UpdateAgentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateAgent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listSkillsQueryKey = (options?: Options<ListSkillsData>) => createQueryKey('listSkills', options);
+
+/**
+ * List Skills in the Owner workspace
+ *
+ * Idempotently seeds starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
+ */
+export const listSkillsOptions = (options?: Options<ListSkillsData>) => queryOptions<ListSkillsResponse, ListSkillsError, ListSkillsResponse, ReturnType<typeof listSkillsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSkills({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSkillsQueryKey(options)
+});
+
+export const listConnectorsQueryKey = (options?: Options<ListConnectorsData>) => createQueryKey('listConnectors', options);
+
+/**
+ * List Connectors in the Owner workspace
+ *
+ * Idempotently seeds built-in Connectors (C3 Workspace and Ops MCP Server) on first access and returns all Connectors with masked auth header keys only.
+ */
+export const listConnectorsOptions = (options?: Options<ListConnectorsData>) => queryOptions<ListConnectorsResponse, ListConnectorsError, ListConnectorsResponse, ReturnType<typeof listConnectorsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listConnectors({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listConnectorsQueryKey(options)
+});
+
+export const getOwnerLlmSettingsQueryKey = (options?: Options<GetOwnerLlmSettingsData>) => createQueryKey('getOwnerLlmSettings', options);
+
+/**
+ * Get Owner LLM provider settings
+ *
+ * Returns the active LLM provider, base URL, model, and masked API key summary for the authenticated Owner without ever exposing plaintext secrets.
+ */
+export const getOwnerLlmSettingsOptions = (options?: Options<GetOwnerLlmSettingsData>) => queryOptions<GetOwnerLlmSettingsResponse, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, ReturnType<typeof getOwnerLlmSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getOwnerLlmSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getOwnerLlmSettingsQueryKey(options)
+});
+
+/**
+ * Update Owner LLM provider settings
+ *
+ * Switches between deterministic mock and OpenAI-compatible models and encrypts any supplied BYOK API key at rest using AES-256-GCM.
+ */
+export const updateOwnerLlmSettingsMutation = (options?: Partial<Options<UpdateOwnerLlmSettingsData>>): UseMutationOptions<UpdateOwnerLlmSettingsResponse, UpdateOwnerLlmSettingsError, Options<UpdateOwnerLlmSettingsData>> => {
+    const mutationOptions: UseMutationOptions<UpdateOwnerLlmSettingsResponse, UpdateOwnerLlmSettingsError, Options<UpdateOwnerLlmSettingsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateOwnerLlmSettings({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

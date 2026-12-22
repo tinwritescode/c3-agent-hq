@@ -3470,6 +3470,1424 @@
           "C3 TS Extension"
         ]
       }
+    },
+    "/api/v1/agents": {
+      "get": {
+        "description": "Idempotently seeds the four specialist Agents (@lead, @researcher, @builder, @reviewer), starter Skills, and built-in Connectors on first access, then returns all Agents belonging to the authenticated Owner.",
+        "operationId": "list-agents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentListResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Agents in the Owner workspace",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      },
+      "post": {
+        "description": "Creates a new Owner-scoped Agent with a unique @handle, role, instructions, pixel avatar, and desk slot.",
+        "operationId": "create-agent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAgentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadTooLargeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a custom Agent",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/agents/{agentId}": {
+      "patch": {
+        "description": "Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints.",
+        "operationId": "update-agent",
+        "parameters": [
+          {
+            "name": "agentId",
+            "required": true,
+            "in": "path",
+            "description": "Agent UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAgentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadTooLargeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Update an Agent",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      },
+      "delete": {
+        "description": "Deletes an Agent owned by the authenticated principal.",
+        "operationId": "delete-agent",
+        "parameters": [
+          {
+            "name": "agentId",
+            "required": true,
+            "in": "path",
+            "description": "Agent UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Agent deleted successfully",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Delete an Agent",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/skills": {
+      "get": {
+        "description": "Idempotently seeds starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.",
+        "operationId": "list-skills",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillListResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Skills in the Owner workspace",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/connectors": {
+      "get": {
+        "description": "Idempotently seeds built-in Connectors (C3 Workspace and Ops MCP Server) on first access and returns all Connectors with masked auth header keys only.",
+        "operationId": "list-connectors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorListResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List Connectors in the Owner workspace",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/agent-settings/llm": {
+      "get": {
+        "description": "Returns the active LLM provider, base URL, model, and masked API key summary for the authenticated Owner without ever exposing plaintext secrets.",
+        "operationId": "get-owner-llm-settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerLlmSettingsResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Get Owner LLM provider settings",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      },
+      "put": {
+        "description": "Switches between deterministic mock and OpenAI-compatible models and encrypts any supplied BYOK API key at rest using AES-256-GCM.",
+        "operationId": "update-owner-llm-settings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOwnerLlmSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerLlmSettingsResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadTooLargeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Update Owner LLM provider settings",
+        "tags": [
+          "Agent HQ",
+          "C3 TS Extension"
+        ]
+      }
     }
   },
   "info": {
@@ -4671,6 +6089,646 @@
           "expires_at",
           "expires_in_seconds"
         ]
+      },
+      "AgentListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Agent UUID",
+                  "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier",
+                  "example": "demo"
+                },
+                "handle": {
+                  "type": "string",
+                  "description": "Unique @handle without the leading @ symbol",
+                  "example": "lead"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name of the Agent",
+                  "example": "Engineering Lead"
+                },
+                "role": {
+                  "type": "string",
+                  "description": "Short role summary for the Agent",
+                  "example": "Coordinates multi-agent missions and delegates specialist work."
+                },
+                "instructions": {
+                  "type": "string",
+                  "description": "System instructions guiding this Agent"
+                },
+                "avatar_key": {
+                  "type": "string",
+                  "enum": [
+                    "lead",
+                    "researcher",
+                    "builder",
+                    "reviewer",
+                    "operator",
+                    "architect"
+                  ],
+                  "description": "Pixel avatar sprite key for Agent HQ",
+                  "example": "lead"
+                },
+                "desk_slot": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Desk slot index in Agent HQ",
+                  "example": 0
+                },
+                "is_seeded": {
+                  "type": "boolean",
+                  "description": "Whether this Agent was part of the initial seeded specialist roster",
+                  "example": true
+                },
+                "skill_handles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Handles of Skills currently equipped onto this Agent",
+                  "example": [
+                    "architecture-review",
+                    "incident-triage"
+                  ]
+                },
+                "connector_slugs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Slugs of Connectors currently allowed for this Agent",
+                  "example": [
+                    "c3-workspace",
+                    "ops-mcp"
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp",
+                  "example": "2026-12-21T12:00:00Z"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "description": "UTC last update timestamp",
+                  "example": "2026-12-21T12:00:00Z"
+                }
+              },
+              "required": [
+                "id",
+                "owner_id",
+                "handle",
+                "name",
+                "role",
+                "instructions",
+                "avatar_key",
+                "desk_slot",
+                "is_seeded",
+                "skill_handles",
+                "connector_slugs",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            "description": "Owner-scoped Agents ordered oldest first"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CreateAgentDto": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Unique Agent @handle per Owner (leading @ optional)",
+            "example": "security-auditor",
+            "minLength": 2,
+            "maxLength": 32
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name of the Agent",
+            "example": "Security Auditor",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "role": {
+            "type": "string",
+            "description": "Short role summary for the Agent",
+            "example": "Reviews threat models, secrets handling, and authorization boundaries.",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "instructions": {
+            "description": "System prompt instructions guiding this Agent",
+            "example": "Audit every endpoint for Owner isolation and secret leakage.",
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "avatar_key": {
+            "description": "Pixel avatar sprite key for Agent HQ",
+            "example": "reviewer",
+            "type": "string",
+            "enum": [
+              "lead",
+              "researcher",
+              "builder",
+              "reviewer",
+              "operator",
+              "architect"
+            ]
+          },
+          "desk_slot": {
+            "description": "Preferred desk slot index in Agent HQ",
+            "example": 4,
+            "minimum": 0,
+            "maximum": 32,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "handle",
+          "name",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "AgentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Unique Agent UUID",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "owner_id": {
+            "type": "string",
+            "description": "Authenticated owner subject identifier",
+            "example": "demo"
+          },
+          "handle": {
+            "type": "string",
+            "description": "Unique @handle without the leading @ symbol",
+            "example": "lead"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name of the Agent",
+            "example": "Engineering Lead"
+          },
+          "role": {
+            "type": "string",
+            "description": "Short role summary for the Agent",
+            "example": "Coordinates multi-agent missions and delegates specialist work."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "System instructions guiding this Agent"
+          },
+          "avatar_key": {
+            "type": "string",
+            "enum": [
+              "lead",
+              "researcher",
+              "builder",
+              "reviewer",
+              "operator",
+              "architect"
+            ],
+            "description": "Pixel avatar sprite key for Agent HQ",
+            "example": "lead"
+          },
+          "desk_slot": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Desk slot index in Agent HQ",
+            "example": 0
+          },
+          "is_seeded": {
+            "type": "boolean",
+            "description": "Whether this Agent was part of the initial seeded specialist roster",
+            "example": true
+          },
+          "skill_handles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Handles of Skills currently equipped onto this Agent",
+            "example": [
+              "architecture-review",
+              "incident-triage"
+            ]
+          },
+          "connector_slugs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Slugs of Connectors currently allowed for this Agent",
+            "example": [
+              "c3-workspace",
+              "ops-mcp"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "UTC creation timestamp",
+            "example": "2026-12-21T12:00:00Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "UTC last update timestamp",
+            "example": "2026-12-21T12:00:00Z"
+          }
+        },
+        "required": [
+          "id",
+          "owner_id",
+          "handle",
+          "name",
+          "role",
+          "instructions",
+          "avatar_key",
+          "desk_slot",
+          "is_seeded",
+          "skill_handles",
+          "connector_slugs",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "UpdateAgentDto": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "description": "Updated unique Agent @handle per Owner",
+            "example": "sec-auditor",
+            "minLength": 2,
+            "maxLength": 32,
+            "type": "string"
+          },
+          "name": {
+            "description": "Updated display name of the Agent",
+            "example": "Principal Security Auditor",
+            "minLength": 1,
+            "maxLength": 80,
+            "type": "string"
+          },
+          "role": {
+            "description": "Updated role summary",
+            "example": "Leads security architecture reviews.",
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "instructions": {
+            "description": "Updated system instructions",
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "avatar_key": {
+            "description": "Updated pixel avatar sprite key",
+            "example": "architect",
+            "type": "string",
+            "enum": [
+              "lead",
+              "researcher",
+              "builder",
+              "reviewer",
+              "operator",
+              "architect"
+            ]
+          },
+          "desk_slot": {
+            "description": "Updated desk slot index",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 32,
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SkillListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Skill UUID",
+                  "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier",
+                  "example": "demo"
+                },
+                "handle": {
+                  "type": "string",
+                  "description": "Unique /skill handle per Owner",
+                  "example": "deep-research"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Human-readable Skill name",
+                  "example": "Deep Research"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Short summary of when to use this Skill"
+                },
+                "instructions": {
+                  "type": "string",
+                  "description": "SKILL.md Markdown body with frontmatter and step-by-step instructions"
+                },
+                "allowed_connectors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Connector slugs permitted when this Skill is active",
+                  "example": [
+                    "c3-workspace",
+                    "ops-mcp"
+                  ]
+                },
+                "allowed_tools": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Tool names permitted when this Skill is active",
+                  "example": [
+                    "list_notes",
+                    "get_note"
+                  ]
+                },
+                "is_starter": {
+                  "type": "boolean",
+                  "description": "Whether this Skill was seeded as a curated starter Skill",
+                  "example": true
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp",
+                  "example": "2026-12-21T12:00:00Z"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "description": "UTC last update timestamp",
+                  "example": "2026-12-21T12:00:00Z"
+                }
+              },
+              "required": [
+                "id",
+                "owner_id",
+                "handle",
+                "name",
+                "description",
+                "instructions",
+                "allowed_connectors",
+                "allowed_tools",
+                "is_starter",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            "description": "Owner-scoped Skills ordered oldest first"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ConnectorListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique Connector UUID",
+                  "example": "770e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier",
+                  "example": "demo"
+                },
+                "slug": {
+                  "type": "string",
+                  "description": "Unique Connector slug per Owner",
+                  "example": "c3-workspace"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Display name of the Connector",
+                  "example": "C3 Workspace"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "c3_workspace",
+                    "mcp_http",
+                    "http_webhook"
+                  ],
+                  "description": "Connector transport tier",
+                  "example": "c3_workspace"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Short description of the tools this Connector provides"
+                },
+                "config": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "Non-secret Connector configuration metadata"
+                },
+                "header_keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Names of encrypted auth headers configured on this Connector (values are never returned)",
+                  "example": []
+                },
+                "approval_policy": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "require_approval"
+                  ],
+                  "description": "Tool Approval policy governing tool calls on this Connector",
+                  "example": "require_approval"
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Whether this Connector is currently active",
+                  "example": true
+                },
+                "is_builtin": {
+                  "type": "boolean",
+                  "description": "Whether this Connector was seeded as a built-in station",
+                  "example": true
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC creation timestamp",
+                  "example": "2026-12-21T12:00:00Z"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "description": "UTC last update timestamp",
+                  "example": "2026-12-21T12:00:00Z"
+                }
+              },
+              "required": [
+                "id",
+                "owner_id",
+                "slug",
+                "name",
+                "kind",
+                "description",
+                "config",
+                "header_keys",
+                "approval_policy",
+                "enabled",
+                "is_builtin",
+                "created_at",
+                "updated_at"
+              ]
+            },
+            "description": "Owner-scoped Connectors ordered oldest first"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "OwnerLlmSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "openai_compatible"
+            ],
+            "description": "Active LLM provider for this Owner",
+            "example": "mock"
+          },
+          "base_url": {
+            "type": "string",
+            "description": "Configured OpenAI-compatible base URL (empty for provider default)",
+            "example": ""
+          },
+          "model": {
+            "type": "string",
+            "description": "Active model identifier",
+            "example": "gpt-4o-mini"
+          },
+          "has_api_key": {
+            "type": "boolean",
+            "description": "Whether a BYOK or server API key is configured (plaintext is never returned)",
+            "example": false
+          },
+          "masked_api_key": {
+            "description": "Non-reversible masked suffix of the configured API key, or null when unset",
+            "example": "••••abcd",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "UTC last update timestamp",
+            "example": "2026-12-21T12:00:00Z"
+          }
+        },
+        "required": [
+          "provider",
+          "base_url",
+          "model",
+          "has_api_key",
+          "masked_api_key",
+          "updated_at"
+        ]
+      },
+      "UpdateOwnerLlmSettingsDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "openai_compatible"
+            ],
+            "description": "LLM provider mode: deterministic mock or live OpenAI-compatible endpoint",
+            "example": "mock"
+          },
+          "base_url": {
+            "description": "Optional OpenAI-compatible base URL (e.g. OpenAI, OpenRouter, or Ollama)",
+            "example": "https://api.openai.com/v1",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model identifier to use for Agent Runs",
+            "example": "gpt-4o-mini",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "api_key": {
+            "description": "Write-only BYOK API key encrypted at rest with AES-256-GCM; omit to keep the current stored key",
+            "maxLength": 512,
+            "type": "string"
+          },
+          "clear_api_key": {
+            "description": "Set true to remove the stored encrypted BYOK API key",
+            "example": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "additionalProperties": false
       },
       "BadRequestProblem": {
         "type": "object",

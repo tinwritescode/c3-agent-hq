@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module';
 import { type AppConfig, isProduction, loadConfig } from './config/config';
+import { PrismaAgentHqRepository } from './modules/agent-hq/infrastructure/prisma-agent-hq.repository';
 import { AttachmentService } from './modules/attachment/domain/attachment.service';
 import {
   type ObjectStoragePort,
@@ -79,6 +80,7 @@ export async function createC3App(): Promise<C3AppContext> {
     const noteRepository = new PrismaNoteRepository(prismaService);
     const noteImportRepository = new PrismaNoteImportRepository(prismaService);
     const attachmentRepository = new PrismaAttachmentRepository(prismaService);
+    const agentHqRepository = new PrismaAgentHqRepository(prismaService);
 
     const objectStorage: ObjectStoragePort =
       cfg.s3Bucket !== ''
@@ -122,6 +124,7 @@ export async function createC3App(): Promise<C3AppContext> {
         noteImportEventSource,
         attachmentRepository,
         objectStorage,
+        agentHqRepository,
         idempotencyStore,
         prismaService,
       }),

@@ -3,7 +3,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AuthMeResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListNoteAttachmentsResponses, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteResponses } from './types.gen';
+import type { AuthMeResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentResponses, CreateNoteData, CreateNoteResponses, DeleteAgentResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListAgentsResponses, ListConnectorsResponses, ListNoteAttachmentsResponses, ListNotesResponses, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, StreamNoteEventsResponses, UpdateAgentData, UpdateAgentResponses, UpdateNoteData, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -511,6 +511,230 @@ export function handleDeleteNoteAttachment(response?: HandleDeleteNoteAttachment
     }, options);
 }
 
+export type HandleListAgentsResponse = {
+    body: ListAgentsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/agents` operation.
+ */
+export function handleListAgents(response?: HandleListAgentsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/v1/agents`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleCreateAgentResponse = {
+    body: CreateAgentResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/v1/agents` operation.
+ */
+export function handleCreateAgent(response?: HandleCreateAgentResponse | HttpResponseResolver<never, CreateAgentData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, CreateAgentData['body']>(`${options?.baseUrl ?? '*'}/api/v1/agents`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleDeleteAgentResponse = {
+    body: DeleteAgentResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `DELETE /api/v1/agents/{agentId}` operation.
+ */
+export function handleDeleteAgent(response?: HandleDeleteAgentResponse | HttpResponseResolver<{
+    agentId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.delete<{
+        agentId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/agents/:agentId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleUpdateAgentResponse = {
+    body: UpdateAgentResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `PATCH /api/v1/agents/{agentId}` operation.
+ */
+export function handleUpdateAgent(response?: HandleUpdateAgentResponse | HttpResponseResolver<{
+    agentId: string;
+}, UpdateAgentData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.patch<{
+        agentId: string;
+    }, UpdateAgentData['body']>(`${options?.baseUrl ?? '*'}/api/v1/agents/:agentId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleListSkillsResponse = {
+    body: ListSkillsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/skills` operation.
+ */
+export function handleListSkills(response?: HandleListSkillsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/v1/skills`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleListConnectorsResponse = {
+    body: ListConnectorsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/connectors` operation.
+ */
+export function handleListConnectors(response?: HandleListConnectorsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/v1/connectors`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleGetOwnerLlmSettingsResponse = {
+    body: GetOwnerLlmSettingsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/agent-settings/llm` operation.
+ */
+export function handleGetOwnerLlmSettings(response?: HandleGetOwnerLlmSettingsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/v1/agent-settings/llm`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleUpdateOwnerLlmSettingsResponse = {
+    body: UpdateOwnerLlmSettingsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `PUT /api/v1/agent-settings/llm` operation.
+ */
+export function handleUpdateOwnerLlmSettings(response?: HandleUpdateOwnerLlmSettingsResponse | HttpResponseResolver<never, UpdateOwnerLlmSettingsData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.put<never, UpdateOwnerLlmSettingsData['body']>(`${options?.baseUrl ?? '*'}/api/v1/agent-settings/llm`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `GET /healthz` operation.
@@ -580,6 +804,38 @@ export type MswHandlerFactories = {
      * Handler for the `DELETE /api/v1/notes/{noteId}/attachments/{attachmentId}` operation.
      */
     deleteNoteAttachment: typeof handleDeleteNoteAttachment;
+    /**
+     * Handler for the `GET /api/v1/agents` operation.
+     */
+    listAgents: typeof handleListAgents;
+    /**
+     * Handler for the `POST /api/v1/agents` operation.
+     */
+    createAgent: typeof handleCreateAgent;
+    /**
+     * Handler for the `DELETE /api/v1/agents/{agentId}` operation.
+     */
+    deleteAgent: typeof handleDeleteAgent;
+    /**
+     * Handler for the `PATCH /api/v1/agents/{agentId}` operation.
+     */
+    updateAgent: typeof handleUpdateAgent;
+    /**
+     * Handler for the `GET /api/v1/skills` operation.
+     */
+    listSkills: typeof handleListSkills;
+    /**
+     * Handler for the `GET /api/v1/connectors` operation.
+     */
+    listConnectors: typeof handleListConnectors;
+    /**
+     * Handler for the `GET /api/v1/agent-settings/llm` operation.
+     */
+    getOwnerLlmSettings: typeof handleGetOwnerLlmSettings;
+    /**
+     * Handler for the `PUT /api/v1/agent-settings/llm` operation.
+     */
+    updateOwnerLlmSettings: typeof handleUpdateOwnerLlmSettings;
 };
 
 export type CreateMswHandlersResult = {
@@ -613,7 +869,15 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         presignNoteAttachment: wrap(handlePresignNoteAttachment),
         confirmNoteAttachment: wrap(handleConfirmNoteAttachment),
         getNoteAttachmentDownloadUrl: wrap(handleGetNoteAttachmentDownloadUrl),
-        deleteNoteAttachment: wrap(handleDeleteNoteAttachment)
+        deleteNoteAttachment: wrap(handleDeleteNoteAttachment),
+        listAgents: wrap(handleListAgents),
+        createAgent: wrap(handleCreateAgent),
+        deleteAgent: wrap(handleDeleteAgent),
+        updateAgent: wrap(handleUpdateAgent),
+        listSkills: wrap(handleListSkills),
+        listConnectors: wrap(handleListConnectors),
+        getOwnerLlmSettings: wrap(handleGetOwnerLlmSettings),
+        updateOwnerLlmSettings: wrap(handleUpdateOwnerLlmSettings)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -636,11 +900,19 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.streamNoteEvents, overrides.streamNoteEvents),
             invoke(pick.exportNotesCsv, overrides.exportNotesCsv),
             invoke(pick.enqueueNoteImport, overrides.enqueueNoteImport),
+            invoke(pick.getOwnerLlmSettings, overrides.getOwnerLlmSettings),
+            invoke(pick.updateOwnerLlmSettings, overrides.updateOwnerLlmSettings),
             invoke(pick.deleteNote, overrides.deleteNote),
             invoke(pick.getNote, overrides.getNote),
             invoke(pick.updateNote, overrides.updateNote),
+            invoke(pick.deleteAgent, overrides.deleteAgent),
+            invoke(pick.updateAgent, overrides.updateAgent),
             invoke(pick.listNotes, overrides.listNotes),
             invoke(pick.createNote, overrides.createNote),
+            invoke(pick.listAgents, overrides.listAgents),
+            invoke(pick.createAgent, overrides.createAgent),
+            invoke(pick.listSkills, overrides.listSkills),
+            invoke(pick.listConnectors, overrides.listConnectors),
             invoke(pick.healthCheck, overrides.healthCheck)
         ];
     };

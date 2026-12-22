@@ -76,6 +76,239 @@ model Attachment {
   @@map("attachments")
 }
 
+model AgentWorkspaceSeed {
+  ownerId  String   @id @map("owner_id") @db.Text
+  seededAt DateTime @default(now()) @map("seeded_at") @db.Timestamptz
+
+  @@map("agent_workspace_seeds")
+}
+
+model Agent {
+  id           String   @id @db.Uuid
+  ownerId      String   @map("owner_id") @db.Text
+  handle       String   @db.Text
+  name         String   @db.Text
+  role         String   @db.Text
+  instructions String   @default("") @db.Text
+  avatarKey    String   @default("lead") @map("avatar_key") @db.Text
+  deskSlot     Int      @default(0) @map("desk_slot")
+  isSeeded     Boolean  @default(false) @map("is_seeded")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  skills     AgentSkill[]
+  connectors AgentConnector[]
+
+  @@unique([ownerId, handle], map: "uq_agents_owner_handle")
+  @@index([ownerId, createdAt, id], map: "idx_agents_owner_created")
+  @@map("agents")
+}
+
+model Skill {
+  id                String   @id @db.Uuid
+  ownerId           String   @map("owner_id") @db.Text
+  handle            String   @db.Text
+  name              String   @db.Text
+  description       String   @default("") @db.Text
+  instructions      String   @default("") @db.Text
+  allowedConnectors String[] @default([]) @map("allowed_connectors") @db.Text
+  allowedTools      String[] @default([]) @map("allowed_tools") @db.Text
+  isStarter         Boolean  @default(false) @map("is_starter")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  agents AgentSkill[]
+
+  @@unique([ownerId, handle], map: "uq_skills_owner_handle")
+  @@index([ownerId, createdAt, id], map: "idx_skills_owner_created")
+  @@map("skills")
+}
+
+model AgentSkill {
+  agentId String @map("agent_id") @db.Uuid
+  skillId String @map("skill_id") @db.Uuid
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, skillId])
+  @@index([skillId], map: "idx_agent_skills_skill_id")
+  @@map("agent_skills")
+}
+
+model Connector {
+  id               String   @id @db.Uuid
+  ownerId          String   @map("owner_id") @db.Text
+  slug             String   @db.Text
+  name             String   @db.Text
+  kind             String   @db.Text
+  description      String   @default("") @db.Text
+  configJson       Json     @default(dbgenerated("'{}'::jsonb")) @map("config_json") @db.JsonB
+  encryptedHeaders String?  @map("encrypted_headers") @db.Text
+  approvalPolicy   String   @default("require_approval") @map("approval_policy") @db.Text
+  enabled          Boolean  @default(true)
+  isBuiltin        Boolean  @default(false) @map("is_builtin")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  agents AgentConnector[]
+
+  @@unique([ownerId, slug], map: "uq_connectors_owner_slug")
+  @@index([ownerId, createdAt, id], map: "idx_connectors_owner_created")
+  @@map("connectors")
+}
+
+model AgentConnector {
+  agentId     String @map("agent_id") @db.Uuid
+  connectorId String @map("connector_id") @db.Uuid
+
+  agent     Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  connector Connector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, connectorId])
+  @@index([connectorId], map: "idx_agent_connectors_connector_id")
+  @@map("agent_connectors")
+}
+
+model OwnerLlmSetting {
+  ownerId         String   @id @map("owner_id") @db.Text
+  provider        String   @default("mock") @db.Text
+  baseUrl         String   @default("") @map("base_url") @db.Text
+  model           String   @default("gpt-4o-mini") @db.Text
+  encryptedApiKey String?  @map("encrypted_api_key") @db.Text
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("owner_llm_settings")
+}
+
+model AgentThread {
+  id        String   @id @db.Uuid
+  ownerId   String   @map("owner_id") @db.Text
+  title     String   @default("") @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  runs     AgentRun[]
+  messages AgentMessage[]
+
+  @@index([ownerId, updatedAt(sort: Desc), id(sort: Desc)], map: "idx_agent_threads_owner_updated")
+  @@map("agent_threads")
+}
+
+model AgentRun {
+  id                 String    @id @db.Uuid
+  threadId           String    @map("thread_id") @db.Uuid
+  ownerId            String    @map("owner_id") @db.Text
+  rootAgentId        String?   @map("root_agent_id") @db.Uuid
+  status             String    @default("queued") @db.Text
+  activeSkillHandles String[]  @default([]) @map("active_skill_handles") @db.Text
+  maxHops            Int       @default(6) @map("max_hops")
+  maxSteps           Int       @default(24) @map("max_steps")
+  hopCount           Int       @default(0) @map("hop_count")
+  stepCount          Int       @default(0) @map("step_count")
+  errorMessage       String    @default("") @map("error_message") @db.Text
+  startedAt          DateTime? @map("started_at") @db.Timestamptz
+  completedAt        DateTime? @map("completed_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  thread        AgentThread    @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  messages      AgentMessage[]
+  steps         AgentRunStep[]
+  subAgentSpans SubAgentSpan[]
+  toolApprovals ToolApproval[]
+
+  @@index([threadId, createdAt(sort: Desc), id(sort: Desc)], map: "idx_agent_runs_thread_created")
+  @@index([ownerId, createdAt(sort: Desc), id(sort: Desc)], map: "idx_agent_runs_owner_created")
+  @@map("agent_runs")
+}
+
+model AgentMessage {
+  id            String   @id @db.Uuid
+  threadId      String   @map("thread_id") @db.Uuid
+  runId         String?  @map("run_id") @db.Uuid
+  ownerId       String   @map("owner_id") @db.Text
+  role          String   @db.Text
+  agentId       String?  @map("agent_id") @db.Uuid
+  targetAgentId String?  @map("target_agent_id") @db.Uuid
+  content       String   @default("") @db.Text
+  metadataJson  Json     @default(dbgenerated("'{}'::jsonb")) @map("metadata_json") @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  thread AgentThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  run    AgentRun?   @relation(fields: [runId], references: [id], onDelete: SetNull)
+
+  @@index([threadId, createdAt, id], map: "idx_agent_messages_thread_created")
+  @@index([ownerId, threadId], map: "idx_agent_messages_owner_thread")
+  @@map("agent_messages")
+}
+
+model AgentRunStep {
+  id            String   @id @db.Uuid
+  runId         String   @map("run_id") @db.Uuid
+  ownerId       String   @map("owner_id") @db.Text
+  sequence      Int
+  stepType      String   @map("step_type") @db.Text
+  agentId       String?  @map("agent_id") @db.Uuid
+  targetAgentId String?  @map("target_agent_id") @db.Uuid
+  connectorId   String?  @map("connector_id") @db.Uuid
+  toolName      String   @default("") @map("tool_name") @db.Text
+  inputJson     Json     @default(dbgenerated("'{}'::jsonb")) @map("input_json") @db.JsonB
+  outputJson    Json     @default(dbgenerated("'{}'::jsonb")) @map("output_json") @db.JsonB
+  latencyMs     Int      @default(0) @map("latency_ms")
+  tokenCount    Int      @default(0) @map("token_count")
+  status        String   @default("running") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, sequence, id], map: "idx_agent_run_steps_run_seq")
+  @@index([ownerId, runId], map: "idx_agent_run_steps_owner_run")
+  @@map("agent_run_steps")
+}
+
+model SubAgentSpan {
+  id            String    @id @db.Uuid
+  runId         String    @map("run_id") @db.Uuid
+  ownerId       String    @map("owner_id") @db.Text
+  parentAgentId String?   @map("parent_agent_id") @db.Uuid
+  label         String    @db.Text
+  task          String    @db.Text
+  status        String    @default("running") @db.Text
+  resultText    String    @default("") @map("result_text") @db.Text
+  metadataJson  Json      @default(dbgenerated("'{}'::jsonb")) @map("metadata_json") @db.JsonB
+  startedAt     DateTime? @map("started_at") @db.Timestamptz
+  completedAt   DateTime? @map("completed_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt, id], map: "idx_sub_agent_spans_run_created")
+  @@index([ownerId, runId], map: "idx_sub_agent_spans_owner_run")
+  @@map("sub_agent_spans")
+}
+
+model ToolApproval {
+  id            String    @id @db.Uuid
+  runId         String    @map("run_id") @db.Uuid
+  ownerId       String    @map("owner_id") @db.Text
+  agentId       String?   @map("agent_id") @db.Uuid
+  connectorId   String?   @map("connector_id") @db.Uuid
+  toolName      String    @map("tool_name") @db.Text
+  argumentsJson Json      @default(dbgenerated("'{}'::jsonb")) @map("arguments_json") @db.JsonB
+  status        String    @default("pending") @db.Text
+  decisionNote  String    @default("") @map("decision_note") @db.Text
+  resultJson    Json      @default(dbgenerated("'{}'::jsonb")) @map("result_json") @db.JsonB
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt, id], map: "idx_tool_approvals_run_created")
+  @@index([ownerId, status, createdAt(sort: Desc)], map: "idx_tool_approvals_owner_status")
+  @@map("tool_approvals")
+}
+
 // ---------------------------------------------------------------------------
 // Phase 1 Deprecated Tables (Expand–Contract / Deprecate-before-Drop Policy)
 //

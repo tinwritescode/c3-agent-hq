@@ -251,6 +251,141 @@ export const zAttachmentDownloadUrlResponseDto = z.object({
     expires_in_seconds: z.int().gte(-9007199254740991).lte(9007199254740991)
 });
 
+export const zAgentListResponseDto = z.object({
+    items: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        handle: z.string(),
+        name: z.string(),
+        role: z.string(),
+        instructions: z.string(),
+        avatar_key: z.enum([
+            'lead',
+            'researcher',
+            'builder',
+            'reviewer',
+            'operator',
+            'architect'
+        ]),
+        desk_slot: z.int().gte(-9007199254740991).lte(9007199254740991),
+        is_seeded: z.boolean(),
+        skill_handles: z.array(z.string()),
+        connector_slugs: z.array(z.string()),
+        created_at: z.string(),
+        updated_at: z.string()
+    }))
+});
+
+export const zCreateAgentDto = z.object({
+    handle: z.string().min(2).check(maxCodePoints(32)),
+    name: z.string().min(1).check(maxCodePoints(80)),
+    role: z.string().min(1).check(maxCodePoints(120)),
+    instructions: z.string().check(maxCodePoints(8000)).optional(),
+    avatar_key: z.enum([
+        'lead',
+        'researcher',
+        'builder',
+        'reviewer',
+        'operator',
+        'architect'
+    ]).optional(),
+    desk_slot: z.int().gte(0).lte(32).optional()
+});
+
+export const zAgentResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    handle: z.string(),
+    name: z.string(),
+    role: z.string(),
+    instructions: z.string(),
+    avatar_key: z.enum([
+        'lead',
+        'researcher',
+        'builder',
+        'reviewer',
+        'operator',
+        'architect'
+    ]),
+    desk_slot: z.int().gte(-9007199254740991).lte(9007199254740991),
+    is_seeded: z.boolean(),
+    skill_handles: z.array(z.string()),
+    connector_slugs: z.array(z.string()),
+    created_at: z.string(),
+    updated_at: z.string()
+});
+
+export const zUpdateAgentDto = z.object({
+    handle: z.string().min(2).check(maxCodePoints(32)).optional(),
+    name: z.string().min(1).check(maxCodePoints(80)).optional(),
+    role: z.string().min(1).check(maxCodePoints(120)).optional(),
+    instructions: z.string().check(maxCodePoints(8000)).optional(),
+    avatar_key: z.enum([
+        'lead',
+        'researcher',
+        'builder',
+        'reviewer',
+        'operator',
+        'architect'
+    ]).optional(),
+    desk_slot: z.int().gte(0).lte(32).optional()
+});
+
+export const zSkillListResponseDto = z.object({
+    items: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        handle: z.string(),
+        name: z.string(),
+        description: z.string(),
+        instructions: z.string(),
+        allowed_connectors: z.array(z.string()),
+        allowed_tools: z.array(z.string()),
+        is_starter: z.boolean(),
+        created_at: z.string(),
+        updated_at: z.string()
+    }))
+});
+
+export const zConnectorListResponseDto = z.object({
+    items: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        slug: z.string(),
+        name: z.string(),
+        kind: z.enum([
+            'c3_workspace',
+            'mcp_http',
+            'http_webhook'
+        ]),
+        description: z.string(),
+        config: z.record(z.string(), z.unknown()),
+        header_keys: z.array(z.string()),
+        approval_policy: z.enum(['auto', 'require_approval']),
+        enabled: z.boolean(),
+        is_builtin: z.boolean(),
+        created_at: z.string(),
+        updated_at: z.string()
+    }))
+});
+
+export const zOwnerLlmSettingsResponseDto = z.object({
+    provider: z.enum(['mock', 'openai_compatible']),
+    base_url: z.string(),
+    model: z.string(),
+    has_api_key: z.boolean(),
+    masked_api_key: z.string().nullable(),
+    updated_at: z.string()
+});
+
+export const zUpdateOwnerLlmSettingsDto = z.object({
+    provider: z.enum(['mock', 'openai_compatible']),
+    base_url: z.string().check(maxCodePoints(500)).optional(),
+    model: z.string().min(1).check(maxCodePoints(120)),
+    api_key: z.string().check(maxCodePoints(512)).optional(),
+    clear_api_key: z.boolean().optional()
+});
+
 export const zBadRequestProblem = z.object({
     title: z.string(),
     status: z.literal(400),
@@ -509,3 +644,36 @@ export const zDeleteNoteAttachmentPath = z.object({
  * Attachment removed successfully
  */
 export const zDeleteNoteAttachmentResponse = z.void();
+
+export const zListAgentsResponse = zAgentListResponseDto;
+
+export const zCreateAgentBody = zCreateAgentDto;
+
+export const zCreateAgentResponse = zAgentResponseDto;
+
+export const zDeleteAgentPath = z.object({
+    agentId: z.uuid()
+});
+
+/**
+ * Agent deleted successfully
+ */
+export const zDeleteAgentResponse = z.void();
+
+export const zUpdateAgentBody = zUpdateAgentDto;
+
+export const zUpdateAgentPath = z.object({
+    agentId: z.uuid()
+});
+
+export const zUpdateAgentResponse = zAgentResponseDto;
+
+export const zListSkillsResponse = zSkillListResponseDto;
+
+export const zListConnectorsResponse = zConnectorListResponseDto;
+
+export const zGetOwnerLlmSettingsResponse = zOwnerLlmSettingsResponseDto;
+
+export const zUpdateOwnerLlmSettingsBody = zUpdateOwnerLlmSettingsDto;
+
+export const zUpdateOwnerLlmSettingsResponse = zOwnerLlmSettingsResponseDto;
