@@ -384,7 +384,210 @@ describe('live responses match the document', () => {
     await expectCase('delete-agent', 204, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
     await expectCase('delete-agent', 404, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
     await expectCase('list-skills', 200, await call('GET', '/api/v1/skills'));
-    await expectCase('list-connectors', 200, await call('GET', '/api/v1/connectors'));
+    const listConnectorsRes = await call('GET', '/api/v1/connectors');
+    const seededConnectors = z
+      .object({ items: z.array(z.object({ id: z.string(), slug: z.string() })) })
+      .parse(await listConnectorsRes.clone().json()).items;
+    await expectCase('list-connectors', 200, listConnectorsRes);
+
+    const createdConnectorRes = await call('POST', '/api/v1/connectors', {
+      slug: 'status-webhook',
+      name: 'Status Webhook',
+      kind: 'http_webhook',
+      description: 'Outbound webhook for OpenAPI contract verification',
+      config: { url: 'https://hooks.example.com/status', method: 'POST' },
+      headers: { Authorization: 'Bearer secret-token' },
+      approval_policy: 'require_approval',
+    });
+    const createdConnectorId = z
+      .object({ id: z.string() })
+      .parse(await createdConnectorRes.clone().json()).id;
+    await expectCase('create-connector', 201, createdConnectorRes);
+    await expectCase(
+      'create-connector',
+      409,
+      await call('POST', '/api/v1/connectors', {
+        slug: 'status-webhook',
+        name: 'Duplicate Webhook',
+        kind: 'http_webhook',
+        config: { url: 'https://hooks.example.com/status', method: 'POST' },
+      }),
+    );
+    await expectCase(
+      'create-connector',
+      422,
+      await call('POST', '/api/v1/connectors', {
+        slug: 'bad-ssrf',
+        name: 'Blocked Metadata',
+        kind: 'http_webhook',
+        config: { url: 'http://169.254.169.254/latest/meta-data' },
+      }),
+    );
+    await expectCase(
+      'update-connector',
+      200,
+      await call('PATCH', `/api/v1/connectors/${createdConnectorId}`, {
+        approval_policy: 'auto',
+      }),
+    );
+    await expectCase(
+      'update-connector',
+      404,
+      await call('PATCH', `/api/v1/connectors/${missingId}`, {
+        enabled: false,
+      }),
+    );
+    const c3ConnectorId = seededConnectors.find((c) => c.slug === 'c3-workspace')?.id ?? missingId;
+    await expectCase(
+      'test-connector',
+      200,
+      await call('POST', `/api/v1/connectors/${c3ConnectorId}/test`),
+    );
+    await expectCase(
+      'test-connector',
+      404,
+      await call('POST', `/api/v1/connectors/${missingId}/test`),
+    );
+    await expectCase(
+      'delete-connector',
+      409,
+      await call('DELETE', `/api/v1/connectors/${c3ConnectorId}`),
+    );
+    await expectCase(
+      'delete-connector',
+      204,
+      await call('DELETE', `/api/v1/connectors/${createdConnectorId}`),
+    );
+    await expectCase(
+      'delete-connector',
+      404,
+      await call('DELETE', `/api/v1/connectors/${createdConnectorId}`),
+    );
+
+    // HITL Tool Approval operations (C3 TS Extension)
+    await expectCase('list-tool-approvals', 200, await call('GET', '/api/v1/tool-approvals'));
+    const approvalThreadRes = await call('POST', '/api/v1/agent-threads', {
+      title: 'Approval OpenAPI thread',
+    });
+    const approvalThreadId = z.object({ id: z.string() }).parse(await approvalThreadRes.json()).id;
+    const approvalRunRes = await call('POST', `/api/v1/agent-threads/${approvalThreadId}/runs`, {
+      content: '@builder create a note titled "OpenAPI Approval Note" with body "Verified"',
+    });
+    const approvalRunId = z
+      .object({ run: z.object({ id: z.string() }) })
+      .parse(await approvalRunRes.json()).run.id;
+    // Wait briefly for the mock run to reach awaiting_approval and create the pending ToolApproval.
+    let pendingApprovalId = '';
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const listRes = await call(
+        'GET',
+        `/api/v1/tool-approvals?run_id=${approvalRunId}&status=pending`,
+      );
+      const parsed = z
+        .object({ items: z.array(z.object({ id: z.string() })) })
+        .parse(await listRes.json());
+      if (parsed.items[0] !== undefined) {
+        pendingApprovalId = parsed.items[0].id;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(pendingApprovalId).not.toBe('');
+
+    await expectCase(
+      'approve-tool-approval',
+      400,
+      await call('POST', `/api/v1/tool-approvals/${pendingApprovalId}/approve`, {}),
+    );
+    await expectCase(
+      'approve-tool-approval',
+      404,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${missingId}/approve`,
+        {},
+        { 'Idempotency-Key': 'approve-missing-1' },
+      ),
+    );
+    await expectCase(
+      'approve-tool-approval',
+      200,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${pendingApprovalId}/approve`,
+        { note: 'Approved in contract test' },
+        { 'Idempotency-Key': 'approve-openapi-1' },
+      ),
+    );
+    await expectCase(
+      'approve-tool-approval',
+      409,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${pendingApprovalId}/approve`,
+        { note: 'Already decided' },
+        { 'Idempotency-Key': 'approve-openapi-2' },
+      ),
+    );
+
+    const rejectRunRes = await call('POST', `/api/v1/agent-threads/${approvalThreadId}/runs`, {
+      content: '@builder create a note titled "Reject OpenAPI Note"',
+    });
+    const rejectRunId = z
+      .object({ run: z.object({ id: z.string() }) })
+      .parse(await rejectRunRes.json()).run.id;
+    let rejectApprovalId = '';
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const listRes = await call(
+        'GET',
+        `/api/v1/tool-approvals?run_id=${rejectRunId}&status=pending`,
+      );
+      const parsed = z
+        .object({ items: z.array(z.object({ id: z.string() })) })
+        .parse(await listRes.json());
+      if (parsed.items[0] !== undefined) {
+        rejectApprovalId = parsed.items[0].id;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(rejectApprovalId).not.toBe('');
+    await expectCase(
+      'reject-tool-approval',
+      400,
+      await call('POST', `/api/v1/tool-approvals/${rejectApprovalId}/reject`, {}),
+    );
+    await expectCase(
+      'reject-tool-approval',
+      404,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${missingId}/reject`,
+        {},
+        { 'Idempotency-Key': 'reject-missing-1' },
+      ),
+    );
+    await expectCase(
+      'reject-tool-approval',
+      200,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${rejectApprovalId}/reject`,
+        { note: 'Declined in contract test' },
+        { 'Idempotency-Key': 'reject-openapi-1' },
+      ),
+    );
+    await expectCase(
+      'reject-tool-approval',
+      409,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${rejectApprovalId}/reject`,
+        { note: 'Already rejected' },
+        { 'Idempotency-Key': 'reject-openapi-2' },
+      ),
+    );
+    await call('DELETE', `/api/v1/agent-threads/${approvalThreadId}`);
     await expectCase(
       'get-owner-llm-settings',
       200,

@@ -368,8 +368,20 @@ export const toolApprovalResponseSchema = z.object({
   agent_id: z.uuid().nullable().meta({
     description: 'Requesting Agent UUID',
   }),
+  agent_handle: z.string().nullable().meta({
+    description: 'Requesting Agent @handle without leading @',
+    example: 'builder',
+  }),
   connector_id: z.uuid().nullable().meta({
     description: 'Target Connector UUID',
+  }),
+  connector_slug: z.string().nullable().meta({
+    description: 'Target Connector slug',
+    example: 'c3-workspace',
+  }),
+  connector_name: z.string().nullable().meta({
+    description: 'Target Connector display name',
+    example: 'C3 Workspace',
   }),
   tool_name: z.string().meta({
     description: 'Name of the tool awaiting or granted approval',

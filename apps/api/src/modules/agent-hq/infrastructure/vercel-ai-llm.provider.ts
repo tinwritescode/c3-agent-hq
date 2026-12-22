@@ -82,6 +82,18 @@ function buildAgentSystemPrompt(req: LlmStreamTurnRequest): string {
         ].join('\n')
       : '';
 
+  const toolResultsSection =
+    req.toolResults !== undefined && req.toolResults.length > 0
+      ? [
+          '',
+          'Connector tool results returned during this turn:',
+          ...req.toolResults.map(
+            (result) =>
+              `- [${result.connectorSlug}.${result.toolName} | ${result.status}]: ${result.summary}\n  ${JSON.stringify(result.output).slice(0, 800)}`,
+          ),
+        ].join('\n')
+      : '';
+
   return [
     `You are @${req.agent.handle} (${req.agent.name}) in C3 Agent HQ.`,
     `Role: ${req.agent.role}`,
@@ -94,6 +106,7 @@ function buildAgentSystemPrompt(req: LlmStreamTurnRequest): string {
       : '',
     skillSection,
     subAgentSection,
+    toolResultsSection,
   ]
     .filter((section) => section.trim() !== '')
     .join('\n');

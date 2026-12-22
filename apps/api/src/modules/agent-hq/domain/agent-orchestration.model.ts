@@ -512,7 +512,10 @@ export interface ToolApprovalRecord {
   readonly runId: AgentRunId;
   readonly ownerId: OwnerId;
   readonly agentId: string | null;
+  readonly agentHandle: string | null;
   readonly connectorId: string | null;
+  readonly connectorSlug: string | null;
+  readonly connectorName: string | null;
   readonly toolName: string;
   readonly argumentsJson: Readonly<Record<string, unknown>>;
   readonly status: ToolApprovalStatus;
@@ -529,7 +532,10 @@ export interface ToolApprovalJson {
   readonly run_id: string;
   readonly owner_id: string;
   readonly agent_id: string | null;
+  readonly agent_handle: string | null;
   readonly connector_id: string | null;
+  readonly connector_slug: string | null;
+  readonly connector_name: string | null;
   readonly tool_name: string;
   readonly arguments: Record<string, unknown>;
   readonly status: ToolApprovalStatus;
@@ -545,7 +551,10 @@ export function toToolApprovalJson(approval: ToolApprovalRecord): ToolApprovalJs
     run_id: approval.runId,
     owner_id: approval.ownerId,
     agent_id: approval.agentId,
+    agent_handle: approval.agentHandle,
     connector_id: approval.connectorId,
+    connector_slug: approval.connectorSlug,
+    connector_name: approval.connectorName,
     tool_name: approval.toolName,
     arguments: { ...approval.argumentsJson },
     status: approval.status,

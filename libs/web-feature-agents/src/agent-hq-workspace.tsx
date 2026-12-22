@@ -1,6 +1,5 @@
 import type {
   AgentResponseDto,
-  ConnectorListResponseDto,
   OwnerLlmSettingsResponseDto,
   SkillListResponseDto,
 } from '@c3/api-contract';
@@ -42,16 +41,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 
 import { formatAgentHqError, type FormattedAgentHqError } from './agent-hq-error';
+import { ConnectorDrawer } from './connector-drawer';
 import { LiveTracePanel } from './live-trace-panel';
 import { MissionChatPanel } from './mission-chat-panel';
-import { useAgentRunStream } from './use-agent-run-stream';
+import { type ToolApprovalItem, useAgentRunStream } from './use-agent-run-stream';
 
 type SkillItem = SkillListResponseDto['items'][number];
-type ConnectorItem = ConnectorListResponseDto['items'][number];
 type AvatarKey = AgentResponseDto['avatar_key'];
 type LlmProvider = OwnerLlmSettingsResponseDto['provider'];
-type ConnectorKind = ConnectorItem['kind'];
-type ApprovalPolicy = ConnectorItem['approval_policy'];
 
 const AVATAR_KEYS: readonly AvatarKey[] = [
   'lead',
@@ -112,34 +109,6 @@ function providerLabel(provider: LlmProvider): string {
       return m.agents_provider_openai_compatible();
     default: {
       const _exhaustive: never = provider;
-      return _exhaustive;
-    }
-  }
-}
-
-function connectorKindLabel(kind: ConnectorKind): string {
-  switch (kind) {
-    case 'c3_workspace':
-      return m.agents_connector_kind_c3_workspace();
-    case 'mcp_http':
-      return m.agents_connector_kind_mcp_http();
-    case 'http_webhook':
-      return m.agents_connector_kind_http_webhook();
-    default: {
-      const _exhaustive: never = kind;
-      return _exhaustive;
-    }
-  }
-}
-
-function approvalPolicyLabel(policy: ApprovalPolicy): string {
-  switch (policy) {
-    case 'require_approval':
-      return m.agents_connector_policy_require_approval();
-    case 'auto':
-      return m.agents_connector_policy_auto();
-    default: {
-      const _exhaustive: never = policy;
       return _exhaustive;
     }
   }
@@ -575,55 +544,6 @@ function SkillShelfSummary({ skills }: { readonly skills: readonly SkillItem[] }
   );
 }
 
-function ConnectorStationsSummary({
-  connectors,
-}: {
-  readonly connectors: readonly ConnectorItem[];
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle>{m.agents_connectors_heading()}</CardTitle>
-          <Badge variant="secondary">
-            {m.agents_connectors_count({ count: connectors.length })}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {connectors.map((connector) => (
-          <div
-            key={connector.id}
-            className="border-border/70 flex flex-col gap-1.5 rounded-xl border p-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{connector.name}</span>
-                <span className="text-muted-foreground font-mono text-xs">{connector.slug}</span>
-              </div>
-              <Badge
-                variant={connector.approval_policy === 'require_approval' ? 'warning' : 'success'}
-                dot
-              >
-                {approvalPolicyLabel(connector.approval_policy)}
-              </Badge>
-            </div>
-            <p className="text-muted-foreground text-xs leading-relaxed">{connector.description}</p>
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <Badge variant="secondary">{connectorKindLabel(connector.kind)}</Badge>
-              <Badge variant="outline">
-                {connector.header_keys.length > 0
-                  ? m.agents_connector_headers_count({ count: connector.header_keys.length })
-                  : m.agents_connector_no_headers()}
-              </Badge>
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function AgentHqWorkspace() {
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -660,7 +580,9 @@ export default function AgentHqWorkspace() {
   const activeRunId =
     streamingRunId ??
     (latestPersistedRun !== undefined &&
-    (latestPersistedRun.status === 'queued' || latestPersistedRun.status === 'running')
+    (latestPersistedRun.status === 'queued' ||
+      latestPersistedRun.status === 'running' ||
+      latestPersistedRun.status === 'awaiting_approval')
       ? latestPersistedRun.id
       : undefined);
 
@@ -777,6 +699,16 @@ export default function AgentHqWorkspace() {
     });
   }
 
+  function handleApprovalResolved(approval: ToolApprovalItem): void {
+    liveRun.recordApprovalResolved(approval);
+    setStreamingRunId(approval.run_id);
+    if (activeThreadId !== undefined) {
+      void queryClient.invalidateQueries({
+        queryKey: getAgentThreadQueryKey({ client, path: { threadId: activeThreadId } }),
+      });
+    }
+  }
+
   const isLoading =
     agentsQuery.isPending ||
     skillsQuery.isPending ||
@@ -877,6 +809,7 @@ export default function AgentHqWorkspace() {
           threads={threads}
           activeThreadId={activeThreadId}
           messages={liveRun.messages}
+          toolApprovals={liveRun.toolApprovals}
           streamingMessage={liveRun.streamingMessage}
           isStreaming={liveRun.isStreaming}
           isStartingRun={startRunMutation.isPending || createThreadMutation.isPending}
@@ -904,12 +837,15 @@ export default function AgentHqWorkspace() {
             void handleSendMessage(content);
           }}
           onCancelRun={handleCancelRun}
+          onApprovalResolved={handleApprovalResolved}
         />
 
         <LiveTracePanel
           run={liveRun.run}
           steps={liveRun.steps}
           subAgentSpans={liveRun.subAgentSpans}
+          toolApprovals={liveRun.toolApprovals}
+          onApprovalResolved={handleApprovalResolved}
         />
       </div>
 
@@ -1034,7 +970,7 @@ export default function AgentHqWorkspace() {
 
         <aside className="flex flex-col gap-4">
           <SkillShelfSummary skills={skills} />
-          <ConnectorStationsSummary connectors={connectors} />
+          <ConnectorDrawer connectors={connectors} />
         </aside>
       </div>
     </div>

@@ -75,6 +75,10 @@ type StreamAction =
       readonly run: AgentRunResponseDto;
     }
   | {
+      readonly type: 'approval_resolved_local';
+      readonly approval: ToolApprovalItem;
+    }
+  | {
       readonly type: 'stream_open';
       readonly runId: string;
     }
@@ -229,10 +233,19 @@ function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): Stre
         activeAgentHandle: event.agent_handle,
       };
     case 'approval_requested':
+      return {
+        ...state,
+        toolApprovals: upsertById(state.toolApprovals, event.approval),
+        run: state.run ? { ...state.run, status: 'awaiting_approval' } : state.run,
+      };
     case 'approval_resolved':
       return {
         ...state,
         toolApprovals: upsertById(state.toolApprovals, event.approval),
+        run:
+          state.run && state.run.status === 'awaiting_approval'
+            ? { ...state.run, status: 'running' }
+            : state.run,
       };
     case 'run_completed':
       return {
@@ -329,6 +342,15 @@ function streamReducer(state: StreamReducerState, action: StreamAction): StreamR
         activeHandoff: terminal ? undefined : state.activeHandoff,
       };
     }
+    case 'approval_resolved_local':
+      return {
+        ...state,
+        toolApprovals: upsertById(state.toolApprovals, action.approval),
+        run:
+          state.run && state.run.status === 'awaiting_approval'
+            ? { ...state.run, status: 'running' }
+            : state.run,
+      };
     case 'stream_open':
       return {
         ...state,
@@ -373,6 +395,7 @@ export interface UseAgentRunStreamOptions {
 export interface UseAgentRunStreamResult extends AgentLiveSnapshot {
   readonly recordRunStarted: (run: AgentRunResponseDto, ownerMessage: AgentMessageItem) => void;
   readonly recordRunUpdated: (run: AgentRunResponseDto) => void;
+  readonly recordApprovalResolved: (approval: ToolApprovalItem) => void;
 }
 
 /**
@@ -491,6 +514,10 @@ export function useAgentRunStream({
     dispatch({ type: 'run_updated', run });
   };
 
+  const recordApprovalResolved = (approval: ToolApprovalItem): void => {
+    dispatch({ type: 'approval_resolved_local', approval });
+  };
+
   return {
     run: state.run,
     isStreaming: state.isStreaming,
@@ -505,5 +532,6 @@ export function useAgentRunStream({
     toolApprovals: state.toolApprovals,
     recordRunStarted,
     recordRunUpdated,
+    recordApprovalResolved,
   };
 }

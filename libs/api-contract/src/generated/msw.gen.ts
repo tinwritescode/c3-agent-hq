@@ -3,7 +3,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AuthMeResponses, CancelAgentRunResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadResponses, CreateNoteData, CreateNoteResponses, DeleteAgentResponses, DeleteAgentThreadResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetAgentRunResponses, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListAgentsResponses, ListAgentThreadsResponses, ListConnectorsResponses, ListNoteAttachmentsResponses, ListNotesResponses, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, StartAgentRunData, StartAgentRunResponses, StreamAgentRunEventsResponses, StreamNoteEventsResponses, UpdateAgentData, UpdateAgentResponses, UpdateNoteData, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsResponses } from './types.gen';
+import type { ApproveToolApprovalData, ApproveToolApprovalResponses, AuthMeResponses, CancelAgentRunResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadResponses, CreateConnectorData, CreateConnectorResponses, CreateNoteData, CreateNoteResponses, DeleteAgentResponses, DeleteAgentThreadResponses, DeleteConnectorResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetAgentRunResponses, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListAgentsResponses, ListAgentThreadsResponses, ListConnectorsResponses, ListNoteAttachmentsResponses, ListNotesResponses, ListSkillsResponses, ListToolApprovalsResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, RejectToolApprovalData, RejectToolApprovalResponses, StartAgentRunData, StartAgentRunResponses, StreamAgentRunEventsResponses, StreamNoteEventsResponses, TestConnectorResponses, UpdateAgentData, UpdateAgentResponses, UpdateConnectorData, UpdateConnectorResponses, UpdateNoteData, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -681,6 +681,126 @@ export function handleListConnectors(response?: HandleListConnectorsResponse | H
     }, options);
 }
 
+export type HandleCreateConnectorResponse = {
+    body: CreateConnectorResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/v1/connectors` operation.
+ */
+export function handleCreateConnector(response?: HandleCreateConnectorResponse | HttpResponseResolver<never, CreateConnectorData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, CreateConnectorData['body']>(`${options?.baseUrl ?? '*'}/api/v1/connectors`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleDeleteConnectorResponse = {
+    body: DeleteConnectorResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `DELETE /api/v1/connectors/{connectorId}` operation.
+ */
+export function handleDeleteConnector(response?: HandleDeleteConnectorResponse | HttpResponseResolver<{
+    connectorId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.delete<{
+        connectorId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/connectors/:connectorId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleUpdateConnectorResponse = {
+    body: UpdateConnectorResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `PATCH /api/v1/connectors/{connectorId}` operation.
+ */
+export function handleUpdateConnector(response?: HandleUpdateConnectorResponse | HttpResponseResolver<{
+    connectorId: string;
+}, UpdateConnectorData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.patch<{
+        connectorId: string;
+    }, UpdateConnectorData['body']>(`${options?.baseUrl ?? '*'}/api/v1/connectors/:connectorId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleTestConnectorResponse = {
+    body: TestConnectorResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/v1/connectors/{connectorId}/test` operation.
+ */
+export function handleTestConnector(response?: HandleTestConnectorResponse | HttpResponseResolver<{
+    connectorId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        connectorId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/connectors/:connectorId/test`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleGetOwnerLlmSettingsResponse = {
     body: GetOwnerLlmSettingsResponses[200];
     status?: 200;
@@ -975,6 +1095,95 @@ export function handleStreamAgentRunEvents(response?: HandleStreamAgentRunEvents
     }, options);
 }
 
+export type HandleListToolApprovalsResponse = {
+    body: ListToolApprovalsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/tool-approvals` operation.
+ */
+export function handleListToolApprovals(response?: HandleListToolApprovalsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/v1/tool-approvals`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleApproveToolApprovalResponse = {
+    body: ApproveToolApprovalResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/v1/tool-approvals/{approvalId}/approve` operation.
+ */
+export function handleApproveToolApproval(response?: HandleApproveToolApprovalResponse | HttpResponseResolver<{
+    approvalId: string;
+}, ApproveToolApprovalData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        approvalId: string;
+    }, ApproveToolApprovalData['body']>(`${options?.baseUrl ?? '*'}/api/v1/tool-approvals/:approvalId/approve`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleRejectToolApprovalResponse = {
+    body: RejectToolApprovalResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/v1/tool-approvals/{approvalId}/reject` operation.
+ */
+export function handleRejectToolApproval(response?: HandleRejectToolApprovalResponse | HttpResponseResolver<{
+    approvalId: string;
+}, RejectToolApprovalData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        approvalId: string;
+    }, RejectToolApprovalData['body']>(`${options?.baseUrl ?? '*'}/api/v1/tool-approvals/:approvalId/reject`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `GET /healthz` operation.
@@ -1069,6 +1278,22 @@ export type MswHandlerFactories = {
      */
     listConnectors: typeof handleListConnectors;
     /**
+     * Handler for the `POST /api/v1/connectors` operation.
+     */
+    createConnector: typeof handleCreateConnector;
+    /**
+     * Handler for the `DELETE /api/v1/connectors/{connectorId}` operation.
+     */
+    deleteConnector: typeof handleDeleteConnector;
+    /**
+     * Handler for the `PATCH /api/v1/connectors/{connectorId}` operation.
+     */
+    updateConnector: typeof handleUpdateConnector;
+    /**
+     * Handler for the `POST /api/v1/connectors/{connectorId}/test` operation.
+     */
+    testConnector: typeof handleTestConnector;
+    /**
      * Handler for the `GET /api/v1/agent-settings/llm` operation.
      */
     getOwnerLlmSettings: typeof handleGetOwnerLlmSettings;
@@ -1108,6 +1333,18 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/v1/agent-runs/{runId}/events` operation.
      */
     streamAgentRunEvents: typeof handleStreamAgentRunEvents;
+    /**
+     * Handler for the `GET /api/v1/tool-approvals` operation.
+     */
+    listToolApprovals: typeof handleListToolApprovals;
+    /**
+     * Handler for the `POST /api/v1/tool-approvals/{approvalId}/approve` operation.
+     */
+    approveToolApproval: typeof handleApproveToolApproval;
+    /**
+     * Handler for the `POST /api/v1/tool-approvals/{approvalId}/reject` operation.
+     */
+    rejectToolApproval: typeof handleRejectToolApproval;
 };
 
 export type CreateMswHandlersResult = {
@@ -1148,6 +1385,10 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         updateAgent: wrap(handleUpdateAgent),
         listSkills: wrap(handleListSkills),
         listConnectors: wrap(handleListConnectors),
+        createConnector: wrap(handleCreateConnector),
+        deleteConnector: wrap(handleDeleteConnector),
+        updateConnector: wrap(handleUpdateConnector),
+        testConnector: wrap(handleTestConnector),
         getOwnerLlmSettings: wrap(handleGetOwnerLlmSettings),
         updateOwnerLlmSettings: wrap(handleUpdateOwnerLlmSettings),
         listAgentThreads: wrap(handleListAgentThreads),
@@ -1157,7 +1398,10 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         startAgentRun: wrap(handleStartAgentRun),
         getAgentRun: wrap(handleGetAgentRun),
         cancelAgentRun: wrap(handleCancelAgentRun),
-        streamAgentRunEvents: wrap(handleStreamAgentRunEvents)
+        streamAgentRunEvents: wrap(handleStreamAgentRunEvents),
+        listToolApprovals: wrap(handleListToolApprovals),
+        approveToolApproval: wrap(handleApproveToolApproval),
+        rejectToolApproval: wrap(handleRejectToolApproval)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -1175,9 +1419,12 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.deleteNoteAttachment, overrides.deleteNoteAttachment),
             invoke(pick.getNoteImportJob, overrides.getNoteImportJob),
             invoke(pick.listNoteAttachments, overrides.listNoteAttachments),
+            invoke(pick.testConnector, overrides.testConnector),
             invoke(pick.startAgentRun, overrides.startAgentRun),
             invoke(pick.cancelAgentRun, overrides.cancelAgentRun),
             invoke(pick.streamAgentRunEvents, overrides.streamAgentRunEvents),
+            invoke(pick.approveToolApproval, overrides.approveToolApproval),
+            invoke(pick.rejectToolApproval, overrides.rejectToolApproval),
             invoke(pick.issueToken, overrides.issueToken),
             invoke(pick.authMe, overrides.authMe),
             invoke(pick.streamNoteEvents, overrides.streamNoteEvents),
@@ -1190,6 +1437,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.updateNote, overrides.updateNote),
             invoke(pick.deleteAgent, overrides.deleteAgent),
             invoke(pick.updateAgent, overrides.updateAgent),
+            invoke(pick.deleteConnector, overrides.deleteConnector),
+            invoke(pick.updateConnector, overrides.updateConnector),
             invoke(pick.deleteAgentThread, overrides.deleteAgentThread),
             invoke(pick.getAgentThread, overrides.getAgentThread),
             invoke(pick.getAgentRun, overrides.getAgentRun),
@@ -1199,8 +1448,10 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.createAgent, overrides.createAgent),
             invoke(pick.listSkills, overrides.listSkills),
             invoke(pick.listConnectors, overrides.listConnectors),
+            invoke(pick.createConnector, overrides.createConnector),
             invoke(pick.listAgentThreads, overrides.listAgentThreads),
             invoke(pick.createAgentThread, overrides.createAgentThread),
+            invoke(pick.listToolApprovals, overrides.listToolApprovals),
             invoke(pick.healthCheck, overrides.healthCheck)
         ];
     };

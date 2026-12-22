@@ -10,8 +10,14 @@ import {
   type AgentId,
   AgentNotFoundError,
   type AgentRecord,
+  type ApprovalPolicy,
+  BuiltinConnectorProtectedError,
   type ConnectorId,
+  type ConnectorKind,
+  ConnectorNotFoundError,
   type ConnectorRecord,
+  type ConnectorSlug,
+  ConnectorSlugConflictError,
   type LlmProvider,
   type OwnerLlmSettingsRecord,
   parseAgentId,
@@ -19,6 +25,7 @@ import {
   parseSkillId,
   type SkillId,
   type SkillRecord,
+  ToolApprovalNotFoundError,
 } from './agent-hq.model';
 import {
   type SeedAgentBlueprint,
@@ -43,7 +50,9 @@ import {
   type SubAgentSpanId,
   type SubAgentSpanRecord,
   type SubAgentSpanStatus,
+  type ToolApprovalId,
   type ToolApprovalRecord,
+  type ToolApprovalStatus,
 } from './agent-orchestration.model';
 
 export interface OwnerQueryParams extends AgentHqCancellation {
@@ -84,6 +93,68 @@ export interface UpdateAgentRecordParams extends OwnerQueryParams {
 
 export interface DeleteAgentParams extends OwnerQueryParams {
   readonly agentId: AgentId;
+}
+
+export interface GetConnectorByIdParams extends OwnerQueryParams {
+  readonly connectorId: ConnectorId;
+}
+
+export interface CreateConnectorRecordParams extends OwnerQueryParams {
+  readonly id: ConnectorId;
+  readonly slug: ConnectorSlug;
+  readonly name: string;
+  readonly kind: ConnectorKind;
+  readonly description: string;
+  readonly configJson: Readonly<Record<string, unknown>>;
+  readonly encryptedHeaders: string | null;
+  readonly approvalPolicy: ApprovalPolicy;
+  readonly enabled: boolean;
+  readonly now: Date;
+}
+
+export interface UpdateConnectorRecordParams extends OwnerQueryParams {
+  readonly connectorId: ConnectorId;
+  readonly name?: string | undefined;
+  readonly description?: string | undefined;
+  readonly configJson?: Readonly<Record<string, unknown>> | undefined;
+  readonly encryptedHeaders?: string | null | undefined;
+  readonly approvalPolicy?: ApprovalPolicy | undefined;
+  readonly enabled?: boolean | undefined;
+  readonly now: Date;
+}
+
+export interface DeleteConnectorParams extends OwnerQueryParams {
+  readonly connectorId: ConnectorId;
+}
+
+export interface CreateToolApprovalRecordParams extends OwnerQueryParams {
+  readonly id: ToolApprovalId;
+  readonly runId: AgentRunId;
+  readonly agentId: string | null;
+  readonly agentHandle: string | null;
+  readonly connectorId: string | null;
+  readonly connectorSlug: string | null;
+  readonly connectorName: string | null;
+  readonly toolName: string;
+  readonly argumentsJson: Readonly<Record<string, unknown>>;
+  readonly now: Date;
+}
+
+export interface GetToolApprovalByIdParams extends OwnerQueryParams {
+  readonly approvalId: ToolApprovalId;
+}
+
+export interface ListToolApprovalsByOwnerParams extends OwnerQueryParams {
+  readonly runId?: AgentRunId | undefined;
+  readonly status?: ToolApprovalStatus | undefined;
+}
+
+export interface UpdateToolApprovalRecordParams extends OwnerQueryParams {
+  readonly approvalId: ToolApprovalId;
+  readonly status: ToolApprovalStatus;
+  readonly decisionNote: string;
+  readonly resultJson: Readonly<Record<string, unknown>>;
+  readonly decidedAt: Date;
 }
 
 export interface UpsertOwnerLlmSettingsParams extends OwnerQueryParams {
@@ -215,6 +286,10 @@ export interface AgentHqRepository {
   deleteAgent(params: DeleteAgentParams): Promise<void>;
   listSkills(params: OwnerQueryParams): Promise<SkillRecord[]>;
   listConnectors(params: OwnerQueryParams): Promise<ConnectorRecord[]>;
+  getConnectorById(params: GetConnectorByIdParams): Promise<ConnectorRecord>;
+  createConnector(params: CreateConnectorRecordParams): Promise<ConnectorRecord>;
+  updateConnector(params: UpdateConnectorRecordParams): Promise<ConnectorRecord>;
+  deleteConnector(params: DeleteConnectorParams): Promise<void>;
   getOwnerLlmSettings(params: OwnerQueryParams): Promise<OwnerLlmSettingsRecord | null>;
   upsertOwnerLlmSettings(params: UpsertOwnerLlmSettingsParams): Promise<OwnerLlmSettingsRecord>;
 
@@ -240,7 +315,11 @@ export interface AgentHqRepository {
   updateSubAgentSpan(params: UpdateSubAgentSpanRecordParams): Promise<SubAgentSpanRecord>;
   listSubAgentSpansByRun(params: ListRunChildrenParams): Promise<SubAgentSpanRecord[]>;
 
+  createToolApproval(params: CreateToolApprovalRecordParams): Promise<ToolApprovalRecord>;
+  getToolApprovalById(params: GetToolApprovalByIdParams): Promise<ToolApprovalRecord>;
+  updateToolApproval(params: UpdateToolApprovalRecordParams): Promise<ToolApprovalRecord>;
   listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]>;
+  listToolApprovalsByOwner(params: ListToolApprovalsByOwnerParams): Promise<ToolApprovalRecord[]>;
 }
 
 export const AGENT_HQ_REPOSITORY_TOKEN = Symbol('AGENT_HQ_REPOSITORY');
@@ -498,6 +577,73 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
         const diff = a.createdAt.getTime() - b.createdAt.getTime();
         return diff !== 0 ? diff : a.id.localeCompare(b.id);
       });
+  }
+
+  async getConnectorById(params: GetConnectorByIdParams): Promise<ConnectorRecord> {
+    const found = this.connectors.get(params.connectorId);
+    if (found?.ownerId !== params.ownerId) {
+      throw new ConnectorNotFoundError();
+    }
+    return found;
+  }
+
+  async createConnector(params: CreateConnectorRecordParams): Promise<ConnectorRecord> {
+    for (const existing of this.connectors.values()) {
+      if (existing.ownerId === params.ownerId && existing.slug === params.slug) {
+        throw new ConnectorSlugConflictError(params.slug);
+      }
+    }
+    const record: ConnectorRecord = {
+      id: params.id,
+      ownerId: params.ownerId,
+      slug: params.slug,
+      name: params.name,
+      kind: params.kind,
+      description: params.description,
+      configJson: { ...params.configJson },
+      encryptedHeaders: params.encryptedHeaders,
+      approvalPolicy: params.approvalPolicy,
+      enabled: params.enabled,
+      isBuiltin: false,
+      createdAt: params.now,
+      updatedAt: params.now,
+    };
+    this.connectors.set(record.id, record);
+    return record;
+  }
+
+  async updateConnector(params: UpdateConnectorRecordParams): Promise<ConnectorRecord> {
+    const existing = this.connectors.get(params.connectorId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new ConnectorNotFoundError();
+    }
+    const updated: ConnectorRecord = {
+      ...existing,
+      name: params.name ?? existing.name,
+      description: params.description ?? existing.description,
+      configJson: params.configJson !== undefined ? { ...params.configJson } : existing.configJson,
+      encryptedHeaders:
+        params.encryptedHeaders !== undefined ? params.encryptedHeaders : existing.encryptedHeaders,
+      approvalPolicy: params.approvalPolicy ?? existing.approvalPolicy,
+      enabled: params.enabled ?? existing.enabled,
+      updatedAt: params.now,
+    };
+    this.connectors.set(updated.id, updated);
+    return updated;
+  }
+
+  async deleteConnector(params: DeleteConnectorParams): Promise<void> {
+    const existing = this.connectors.get(params.connectorId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new ConnectorNotFoundError();
+    }
+    if (existing.isBuiltin) {
+      throw new BuiltinConnectorProtectedError();
+    }
+    this.connectors.delete(existing.id);
+    for (const agent of this.agents.values()) {
+      agent.connectorIds.delete(existing.id);
+    }
   }
 
   async getOwnerLlmSettings(params: OwnerQueryParams): Promise<OwnerLlmSettingsRecord | null> {
@@ -789,12 +935,84 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       });
   }
 
+  async createToolApproval(params: CreateToolApprovalRecordParams): Promise<ToolApprovalRecord> {
+    const run = this.runs.get(params.runId);
+    if (run?.ownerId !== params.ownerId) {
+      throw new AgentRunNotFoundError();
+    }
+    const record: ToolApprovalRecord = {
+      id: params.id,
+      runId: params.runId,
+      ownerId: params.ownerId,
+      agentId: params.agentId,
+      agentHandle: params.agentHandle,
+      connectorId: params.connectorId,
+      connectorSlug: params.connectorSlug,
+      connectorName: params.connectorName,
+      toolName: params.toolName,
+      argumentsJson: { ...params.argumentsJson },
+      status: 'pending',
+      decisionNote: '',
+      resultJson: {},
+      decidedAt: null,
+      createdAt: params.now,
+    };
+    this.toolApprovals.set(record.id, record);
+    return record;
+  }
+
+  async getToolApprovalById(params: GetToolApprovalByIdParams): Promise<ToolApprovalRecord> {
+    const found = this.toolApprovals.get(params.approvalId);
+    if (found?.ownerId !== params.ownerId) {
+      throw new ToolApprovalNotFoundError();
+    }
+    return found;
+  }
+
+  async updateToolApproval(params: UpdateToolApprovalRecordParams): Promise<ToolApprovalRecord> {
+    const existing = this.toolApprovals.get(params.approvalId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new ToolApprovalNotFoundError();
+    }
+    const updated: ToolApprovalRecord = {
+      ...existing,
+      status: params.status,
+      decisionNote: params.decisionNote,
+      resultJson: { ...params.resultJson },
+      decidedAt: params.decidedAt,
+    };
+    this.toolApprovals.set(updated.id, updated);
+    return updated;
+  }
+
   async listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]> {
     return [...this.toolApprovals.values()]
       .filter((approval) => approval.ownerId === params.ownerId && approval.runId === params.runId)
       .toSorted((a, b) => {
         const diff = a.createdAt.getTime() - b.createdAt.getTime();
         return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      });
+  }
+
+  async listToolApprovalsByOwner(
+    params: ListToolApprovalsByOwnerParams,
+  ): Promise<ToolApprovalRecord[]> {
+    return [...this.toolApprovals.values()]
+      .filter((approval) => {
+        if (approval.ownerId !== params.ownerId) {
+          return false;
+        }
+        if (params.runId !== undefined && approval.runId !== params.runId) {
+          return false;
+        }
+        if (params.status !== undefined && approval.status !== params.status) {
+          return false;
+        }
+        return true;
+      })
+      .toSorted((a, b) => {
+        const diff = b.createdAt.getTime() - a.createdAt.getTime();
+        return diff !== 0 ? diff : b.id.localeCompare(a.id);
       });
   }
 }

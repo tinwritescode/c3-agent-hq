@@ -12,7 +12,10 @@ import {
   AgentHqAbortedError,
   AgentNotFoundError,
   type AgentRecord,
+  BuiltinConnectorProtectedError,
+  ConnectorNotFoundError,
   type ConnectorRecord,
+  ConnectorSlugConflictError,
   isAgentAvatarKey,
   isAgentHandle,
   isAgentId,
@@ -25,6 +28,7 @@ import {
   isSkillId,
   type OwnerLlmSettingsRecord,
   type SkillRecord,
+  ToolApprovalNotFoundError,
 } from '../domain/agent-hq.model';
 import type {
   AgentHqRepository,
@@ -33,21 +37,29 @@ import type {
   CreateAgentRunRecordParams,
   CreateAgentRunStepRecordParams,
   CreateAgentThreadRecordParams,
+  CreateConnectorRecordParams,
   CreateSubAgentSpanRecordParams,
+  CreateToolApprovalRecordParams,
   DeleteAgentParams,
   DeleteAgentThreadParams,
+  DeleteConnectorParams,
   EnsureOwnerSeededParams,
   GetAgentByIdParams,
   GetAgentRunParams,
   GetAgentThreadParams,
+  GetConnectorByIdParams,
+  GetToolApprovalByIdParams,
   ListRunChildrenParams,
   ListThreadMessagesParams,
   ListThreadRunsParams,
+  ListToolApprovalsByOwnerParams,
   OwnerQueryParams,
   UpdateAgentRecordParams,
   UpdateAgentRunRecordParams,
   UpdateAgentThreadRecordParams,
+  UpdateConnectorRecordParams,
   UpdateSubAgentSpanRecordParams,
+  UpdateToolApprovalRecordParams,
   UpsertOwnerLlmSettingsParams,
 } from '../domain/agent-hq.repository';
 import {
@@ -162,10 +174,15 @@ const SUB_AGENT_SPAN_SELECT_COLUMNS = Prisma.sql`
 `;
 
 const TOOL_APPROVAL_SELECT_COLUMNS = Prisma.sql`
-  id, run_id, owner_id, agent_id, connector_id, tool_name, arguments_json,
-  status, decision_note, result_json, decided_at, created_at,
-  to_char(decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS decided_at_iso,
-  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso
+  ta.id, ta.run_id, ta.owner_id, ta.agent_id,
+  a.handle AS agent_handle,
+  ta.connector_id,
+  c.slug AS connector_slug,
+  c.name AS connector_name,
+  ta.tool_name, ta.arguments_json,
+  ta.status, ta.decision_note, ta.result_json, ta.decided_at, ta.created_at,
+  to_char(ta.decided_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS decided_at_iso,
+  to_char(ta.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso
 `;
 
 const rawAgentRowSchema = z.object({
@@ -327,7 +344,10 @@ const rawToolApprovalRowSchema = z.object({
   run_id: z.string().refine(isAgentRunId, { error: 'invalid run UUID from database' }),
   owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
   agent_id: z.string().nullable(),
+  agent_handle: z.string().nullable(),
   connector_id: z.string().nullable(),
+  connector_slug: z.string().nullable(),
+  connector_name: z.string().nullable(),
   tool_name: z.string(),
   arguments_json: z.record(z.string(), z.unknown()),
   status: z
@@ -538,7 +558,10 @@ function rawToolApprovalToDomain(
     runId: row.run_id,
     ownerId: row.owner_id,
     agentId: row.agent_id,
+    agentHandle: row.agent_handle,
     connectorId: row.connector_id,
+    connectorSlug: row.connector_slug,
+    connectorName: row.connector_name,
     toolName: row.tool_name,
     argumentsJson: row.arguments_json,
     status: row.status,
@@ -569,15 +592,31 @@ function isUniqueConstraintError(err: unknown): boolean {
     return isUniqueConstraintError(err.cause);
   }
   const message = err instanceof Error ? err.message : '';
-  return message.includes('uq_agents_owner_handle') || message.includes('23505');
+  return (
+    message.includes('uq_agents_owner_handle') ||
+    message.includes('uq_connectors_owner_slug') ||
+    message.includes('23505')
+  );
 }
 
-function translateDbError(err: unknown, handleForConflict?: string): never {
+function translateDbError(
+  err: unknown,
+  conflict?:
+    | { readonly kind: 'agent'; readonly handle: string }
+    | { readonly kind: 'connector'; readonly slug: string }
+    | string,
+): never {
   if (err instanceof QueryCanceledError) {
     throw new AgentHqAbortedError(err.message);
   }
-  if (handleForConflict !== undefined && isUniqueConstraintError(err)) {
-    throw new AgentHandleConflictError(handleForConflict);
+  if (conflict !== undefined && isUniqueConstraintError(err)) {
+    if (typeof conflict === 'string') {
+      throw new AgentHandleConflictError(conflict);
+    }
+    if (conflict.kind === 'connector') {
+      throw new ConnectorSlugConflictError(conflict.slug);
+    }
+    throw new AgentHandleConflictError(conflict.handle);
   }
   throw err;
 }
@@ -934,6 +973,169 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
       });
     } catch (err) {
       return translateDbError(err);
+    }
+  }
+
+  async getConnectorById(params: GetConnectorByIdParams): Promise<ConnectorRecord> {
+    const { ownerId, connectorId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${CONNECTOR_SELECT_COLUMNS}
+          FROM connectors
+          WHERE id = ${connectorId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        const row = rawConnectorRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new ConnectorNotFoundError();
+        }
+        return rawConnectorToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async createConnector(params: CreateConnectorRecordParams): Promise<ConnectorRecord> {
+    const {
+      ownerId,
+      id,
+      slug,
+      name,
+      kind,
+      description,
+      configJson,
+      encryptedHeaders,
+      approvalPolicy,
+      enabled,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          INSERT INTO connectors (
+            id, owner_id, slug, name, kind, description, config_json,
+            encrypted_headers, approval_policy, enabled, is_builtin, created_at, updated_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${ownerId},
+            ${slug},
+            ${name},
+            ${kind},
+            ${description},
+            ${JSON.stringify(configJson)}::jsonb,
+            ${encryptedHeaders},
+            ${approvalPolicy},
+            ${enabled},
+            FALSE,
+            ${now},
+            ${now}
+          )
+          RETURNING ${CONNECTOR_SELECT_COLUMNS}
+        `;
+        const row = rawConnectorRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to create connector');
+        }
+        return rawConnectorToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err, { kind: 'connector', slug });
+    }
+  }
+
+  async updateConnector(params: UpdateConnectorRecordParams): Promise<ConnectorRecord> {
+    const {
+      ownerId,
+      connectorId,
+      name,
+      description,
+      configJson,
+      encryptedHeaders,
+      approvalPolicy,
+      enabled,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const existingRaw: unknown = await db.$queryRaw`
+          SELECT ${CONNECTOR_SELECT_COLUMNS}
+          FROM connectors
+          WHERE id = ${connectorId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        const existing = rawConnectorRowsSchema.parse(existingRaw)[0];
+        if (!existing) {
+          throw new ConnectorNotFoundError();
+        }
+
+        const nextName = name ?? existing.name;
+        const nextDescription = description ?? existing.description;
+        const nextConfigJson = configJson ?? existing.config_json;
+        const nextEncryptedHeaders =
+          encryptedHeaders !== undefined ? encryptedHeaders : existing.encrypted_headers;
+        const nextApprovalPolicy = approvalPolicy ?? existing.approval_policy;
+        const nextEnabled = enabled ?? existing.enabled;
+
+        const updatedRaw: unknown = await db.$queryRaw`
+          UPDATE connectors
+          SET name = ${nextName},
+              description = ${nextDescription},
+              config_json = ${JSON.stringify(nextConfigJson)}::jsonb,
+              encrypted_headers = ${nextEncryptedHeaders},
+              approval_policy = ${nextApprovalPolicy},
+              enabled = ${nextEnabled},
+              updated_at = ${now}
+          WHERE id = ${connectorId}::uuid
+            AND owner_id = ${ownerId}
+          RETURNING ${CONNECTOR_SELECT_COLUMNS}
+        `;
+        const updated = rawConnectorRowsSchema.parse(updatedRaw)[0];
+        if (!updated) {
+          throw new ConnectorNotFoundError();
+        }
+        return rawConnectorToDomain(updated);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async deleteConnector(params: DeleteConnectorParams): Promise<void> {
+    const { ownerId, connectorId, signal, timeoutMs } = params;
+    try {
+      await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const existingRaw: unknown = await db.$queryRaw`
+          SELECT ${CONNECTOR_SELECT_COLUMNS}
+          FROM connectors
+          WHERE id = ${connectorId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        const existing = rawConnectorRowsSchema.parse(existingRaw)[0];
+        if (!existing) {
+          throw new ConnectorNotFoundError();
+        }
+        if (existing.is_builtin) {
+          throw new BuiltinConnectorProtectedError();
+        }
+        const rawRows: unknown = await db.$queryRaw`
+          DELETE FROM connectors
+          WHERE id = ${connectorId}::uuid
+            AND owner_id = ${ownerId}
+          RETURNING id
+        `;
+        if (idRowsSchema.parse(rawRows).length === 0) {
+          throw new ConnectorNotFoundError();
+        }
+      });
+    } catch (err) {
+      translateDbError(err);
     }
   }
 
@@ -1597,16 +1799,150 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
     }
   }
 
+  async createToolApproval(params: CreateToolApprovalRecordParams): Promise<ToolApprovalRecord> {
+    const {
+      ownerId,
+      id,
+      runId,
+      agentId,
+      connectorId,
+      toolName,
+      argumentsJson,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        await db.$executeRaw`
+          INSERT INTO tool_approvals (
+            id, run_id, owner_id, agent_id, connector_id, tool_name,
+            arguments_json, status, decision_note, result_json, created_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${runId}::uuid,
+            ${ownerId},
+            ${agentId}::uuid,
+            ${connectorId}::uuid,
+            ${toolName},
+            ${JSON.stringify(argumentsJson)}::jsonb,
+            'pending',
+            '',
+            '{}'::jsonb,
+            ${now}
+          )
+        `;
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+          FROM tool_approvals ta
+          LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+          LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+          WHERE ta.id = ${id}::uuid
+            AND ta.owner_id = ${ownerId}
+        `;
+        const row = rawToolApprovalRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to load created tool approval');
+        }
+        return rawToolApprovalToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async getToolApprovalById(params: GetToolApprovalByIdParams): Promise<ToolApprovalRecord> {
+    const { ownerId, approvalId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+          FROM tool_approvals ta
+          LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+          LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+          WHERE ta.id = ${approvalId}::uuid
+            AND ta.owner_id = ${ownerId}
+        `;
+        const row = rawToolApprovalRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new ToolApprovalNotFoundError();
+        }
+        return rawToolApprovalToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async updateToolApproval(params: UpdateToolApprovalRecordParams): Promise<ToolApprovalRecord> {
+    const { ownerId, approvalId, status, decisionNote, resultJson, decidedAt, signal, timeoutMs } =
+      params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        await db.$executeRaw`
+          UPDATE tool_approvals
+          SET status = ${status},
+              decision_note = ${decisionNote},
+              result_json = ${JSON.stringify(resultJson)}::jsonb,
+              decided_at = ${decidedAt}
+          WHERE id = ${approvalId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+          FROM tool_approvals ta
+          LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+          LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+          WHERE ta.id = ${approvalId}::uuid
+            AND ta.owner_id = ${ownerId}
+        `;
+        const row = rawToolApprovalRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new ToolApprovalNotFoundError();
+        }
+        return rawToolApprovalToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
   async listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]> {
     const { ownerId, runId, signal, timeoutMs } = params;
     try {
       return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
         const rawRows: unknown = await db.$queryRaw`
           SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
-          FROM tool_approvals
-          WHERE run_id = ${runId}::uuid
-            AND owner_id = ${ownerId}
-          ORDER BY created_at ASC, id ASC
+          FROM tool_approvals ta
+          LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+          LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+          WHERE ta.run_id = ${runId}::uuid
+            AND ta.owner_id = ${ownerId}
+          ORDER BY ta.created_at ASC, ta.id ASC
+        `;
+        return rawToolApprovalRowsSchema.parse(rawRows).map(rawToolApprovalToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async listToolApprovalsByOwner(
+    params: ListToolApprovalsByOwnerParams,
+  ): Promise<ToolApprovalRecord[]> {
+    const { ownerId, runId, status, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+          FROM tool_approvals ta
+          LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+          LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+          WHERE ta.owner_id = ${ownerId}
+            AND (${runId ?? null}::uuid IS NULL OR ta.run_id = ${runId ?? null}::uuid)
+            AND (${status ?? null}::text IS NULL OR ta.status = ${status ?? null}::text)
+          ORDER BY ta.created_at DESC, ta.id DESC
         `;
         return rawToolApprovalRowsSchema.parse(rawRows).map(rawToolApprovalToDomain);
       });

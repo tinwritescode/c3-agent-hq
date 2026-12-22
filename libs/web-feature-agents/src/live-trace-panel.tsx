@@ -8,12 +8,15 @@ import { ChevronDownIcon } from '@c3/web-ui/icon';
 import { Separator } from '@c3/web-ui/separator';
 import { useState } from 'react';
 
-import type { AgentRunStepItem, SubAgentSpanItem } from './use-agent-run-stream';
+import { ToolApprovalCard } from './tool-approval-card';
+import type { AgentRunStepItem, SubAgentSpanItem, ToolApprovalItem } from './use-agent-run-stream';
 
 export interface LiveTracePanelProps {
   readonly run: AgentRunResponseDto | undefined;
   readonly steps: readonly AgentRunStepItem[];
   readonly subAgentSpans: readonly SubAgentSpanItem[];
+  readonly toolApprovals?: readonly ToolApprovalItem[] | undefined;
+  readonly onApprovalResolved?: ((approval: ToolApprovalItem) => void) | undefined;
 }
 
 type RunStatus = AgentRunResponseDto['status'];
@@ -126,7 +129,15 @@ function stepTypeLabel(stepType: StepType): string {
   }
 }
 
-export function LiveTracePanel({ run, steps, subAgentSpans }: LiveTracePanelProps) {
+const EMPTY_APPROVALS: readonly ToolApprovalItem[] = [];
+
+export function LiveTracePanel({
+  run,
+  steps,
+  subAgentSpans,
+  toolApprovals = EMPTY_APPROVALS,
+  onApprovalResolved,
+}: LiveTracePanelProps) {
   const [expandedSpans, setExpandedSpans] = useState<Readonly<Record<string, boolean>>>({});
 
   const totalTokens = steps.reduce((sum, step) => sum + step.token_count, 0);
@@ -264,6 +275,33 @@ export function LiveTracePanel({ run, steps, subAgentSpans }: LiveTracePanelProp
 
             <Separator />
 
+            <section aria-labelledby="tool-approvals-heading" className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="tool-approvals-heading" className="text-sm font-semibold">
+                  {m.agents_approval_section_heading()}
+                </h3>
+                <Badge variant="secondary">
+                  {m.agents_approval_section_count({ count: toolApprovals.length })}
+                </Badge>
+              </div>
+
+              {toolApprovals.length === 0 ? (
+                <p className="text-muted-foreground text-xs">{m.agents_approval_section_empty()}</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {toolApprovals.map((approval) => (
+                    <ToolApprovalCard
+                      key={approval.id}
+                      approval={approval}
+                      onResolved={onApprovalResolved}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <Separator />
+
             <section aria-labelledby="execution-steps-heading" className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 id="execution-steps-heading" className="text-sm font-semibold">
@@ -299,6 +337,11 @@ export function LiveTracePanel({ run, steps, subAgentSpans }: LiveTracePanelProp
                           {step.target_agent_handle ? (
                             <span className="text-muted-foreground font-mono">
                               {m.agents_chat_target_badge({ handle: step.target_agent_handle })}
+                            </span>
+                          ) : null}
+                          {step.tool_name !== '' && step.step_type !== 'handoff' ? (
+                            <span className="text-muted-foreground font-mono">
+                              {step.tool_name}
                             </span>
                           ) : null}
                         </div>

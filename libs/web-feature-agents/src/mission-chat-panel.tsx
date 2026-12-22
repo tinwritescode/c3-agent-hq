@@ -10,11 +10,13 @@ import { Textarea } from '@c3/web-ui/textarea';
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
 
 import type { FormattedAgentHqError } from './agent-hq-error';
+import { ToolApprovalCard } from './tool-approval-card';
 import type {
   AgentLiveHandoff,
   AgentLiveStatus,
   AgentMessageItem,
   StreamingDraftMessage,
+  ToolApprovalItem,
 } from './use-agent-run-stream';
 
 export interface MissionChatPanelProps {
@@ -22,6 +24,7 @@ export interface MissionChatPanelProps {
   readonly threads: readonly AgentThreadResponseDto[];
   readonly activeThreadId: string | undefined;
   readonly messages: readonly AgentMessageItem[];
+  readonly toolApprovals?: readonly ToolApprovalItem[] | undefined;
   readonly streamingMessage: StreamingDraftMessage | undefined;
   readonly isStreaming: boolean;
   readonly isStartingRun: boolean;
@@ -35,6 +38,7 @@ export interface MissionChatPanelProps {
   readonly onDeleteThread: (threadId: string) => void;
   readonly onSendMessage: (content: string) => void;
   readonly onCancelRun: () => void;
+  readonly onApprovalResolved?: ((approval: ToolApprovalItem) => void) | undefined;
 }
 
 interface MentionTokenMatch {
@@ -108,11 +112,14 @@ function formatLiveStateText(handle: string, status: AgentLiveStatus): string | 
   }
 }
 
+const EMPTY_APPROVALS: readonly ToolApprovalItem[] = [];
+
 export function MissionChatPanel({
   agents,
   threads,
   activeThreadId,
   messages,
+  toolApprovals = EMPTY_APPROVALS,
   streamingMessage,
   isStreaming,
   isStartingRun,
@@ -126,6 +133,7 @@ export function MissionChatPanel({
   onDeleteThread,
   onSendMessage,
   onCancelRun,
+  onApprovalResolved,
 }: MissionChatPanelProps) {
   const composerId = useId();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -373,6 +381,16 @@ export function MissionChatPanel({
             </article>
           ) : null}
         </div>
+
+        {toolApprovals
+          .filter((approval) => approval.status === 'pending')
+          .map((approval) => (
+            <ToolApprovalCard
+              key={approval.id}
+              approval={approval}
+              onResolved={onApprovalResolved}
+            />
+          ))}
 
         {isStreaming && liveBannerText ? (
           <p className="text-muted-foreground font-mono text-xs">{liveBannerText}</p>

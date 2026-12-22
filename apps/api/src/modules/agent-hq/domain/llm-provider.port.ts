@@ -29,6 +29,14 @@ export interface LlmToolCallRequest {
   readonly args: Readonly<Record<string, unknown>>;
 }
 
+export interface LlmToolResultSummary {
+  readonly toolName: string;
+  readonly connectorSlug: string;
+  readonly status: 'completed' | 'failed' | 'rejected';
+  readonly summary: string;
+  readonly output: Readonly<Record<string, unknown>>;
+}
+
 export interface LlmSubAgentSpec {
   readonly label: string;
   readonly task: string;
@@ -54,6 +62,7 @@ export interface LlmStreamTurnRequest {
   readonly activeSkills: readonly SkillRecord[];
   readonly conversation: readonly LlmChatMessage[];
   readonly subAgentFindings?: readonly LlmSubAgentFinding[] | undefined;
+  readonly toolResults?: readonly LlmToolResultSummary[] | undefined;
   readonly externalTools?: readonly LlmToolDefinition[] | undefined;
   readonly allowHandoff: boolean;
   readonly allowSubAgents: boolean;
