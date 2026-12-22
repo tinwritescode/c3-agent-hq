@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { authMe, confirmNoteAttachment, createNote, deleteNote, deleteNoteAttachment, enqueueNoteImport, exportNotesCsv, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, healthCheck, issueToken, listNoteAttachments, listNotes, type Options, presignNoteAttachment, updateNote } from '../sdk.gen';
-import type { AuthMeData, AuthMeError, AuthMeResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse } from '../types.gen';
+import { approveToolApproval, authMe, cancelAgentRun, confirmNoteAttachment, createAgent, createAgentThread, createConnector, createNote, createSkill, deleteAgent, deleteAgentThread, deleteConnector, deleteNote, deleteNoteAttachment, deleteSkill, enqueueNoteImport, equipAgentSkill, exportNotesCsv, getAgentRun, getAgentThread, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, getSkill, healthCheck, issueToken, listAgents, listAgentThreads, listConnectors, listNoteAttachments, listNotes, listSkills, listToolApprovals, type Options, presignNoteAttachment, rejectToolApproval, resetSkill, setAgentSkills, startAgentRun, testConnector, unequipAgentSkill, updateAgent, updateConnector, updateNote, updateOwnerLlmSettings, updateSkill } from '../sdk.gen';
+import type { ApproveToolApprovalData, ApproveToolApprovalError, ApproveToolApprovalResponse, AuthMeData, AuthMeError, AuthMeResponse, CancelAgentRunData, CancelAgentRunError, CancelAgentRunResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateAgentThreadData, CreateAgentThreadError, CreateAgentThreadResponse, CreateConnectorData, CreateConnectorError, CreateConnectorResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, CreateSkillData, CreateSkillError, CreateSkillResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteAgentThreadData, DeleteAgentThreadError, DeleteAgentThreadResponse, DeleteConnectorData, DeleteConnectorError, DeleteConnectorResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, DeleteSkillData, DeleteSkillError, DeleteSkillResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, EquipAgentSkillData, EquipAgentSkillError, EquipAgentSkillResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetAgentRunData, GetAgentRunError, GetAgentRunResponse, GetAgentThreadData, GetAgentThreadError, GetAgentThreadResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, GetSkillData, GetSkillError, GetSkillResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListAgentThreadsData, ListAgentThreadsError, ListAgentThreadsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, ListToolApprovalsData, ListToolApprovalsError, ListToolApprovalsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, RejectToolApprovalData, RejectToolApprovalError, RejectToolApprovalResponse, ResetSkillData, ResetSkillError, ResetSkillResponse, SetAgentSkillsData, SetAgentSkillsError, SetAgentSkillsResponse, StartAgentRunData, StartAgentRunError, StartAgentRunResponse, TestConnectorData, TestConnectorError, TestConnectorResponse, UnequipAgentSkillData, UnequipAgentSkillError, UnequipAgentSkillResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateConnectorData, UpdateConnectorError, UpdateConnectorResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse, UpdateSkillData, UpdateSkillError, UpdateSkillResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -341,6 +341,585 @@ export const deleteNoteAttachmentMutation = (options?: Partial<Options<DeleteNot
     const mutationOptions: UseMutationOptions<DeleteNoteAttachmentResponse, DeleteNoteAttachmentError, Options<DeleteNoteAttachmentData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await deleteNoteAttachment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listAgentsQueryKey = (options?: Options<ListAgentsData>) => createQueryKey('listAgents', options);
+
+/**
+ * List Agents in the Owner workspace
+ *
+ * Idempotently seeds the four specialist Agents (@lead, @researcher, @builder, @reviewer), starter Skills, and built-in Connectors on first access, then returns all Agents belonging to the authenticated Owner.
+ */
+export const listAgentsOptions = (options?: Options<ListAgentsData>) => queryOptions<ListAgentsResponse, ListAgentsError, ListAgentsResponse, ReturnType<typeof listAgentsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listAgents({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAgentsQueryKey(options)
+});
+
+/**
+ * Create a custom Agent
+ *
+ * Creates a new Owner-scoped Agent with a unique @handle, role, instructions, pixel avatar, and desk slot.
+ */
+export const createAgentMutation = (options?: Partial<Options<CreateAgentData>>): UseMutationOptions<CreateAgentResponse, CreateAgentError, Options<CreateAgentData>> => {
+    const mutationOptions: UseMutationOptions<CreateAgentResponse, CreateAgentError, Options<CreateAgentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createAgent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete an Agent
+ *
+ * Deletes an Agent owned by the authenticated principal.
+ */
+export const deleteAgentMutation = (options?: Partial<Options<DeleteAgentData>>): UseMutationOptions<DeleteAgentResponse, DeleteAgentError, Options<DeleteAgentData>> => {
+    const mutationOptions: UseMutationOptions<DeleteAgentResponse, DeleteAgentError, Options<DeleteAgentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAgent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update an Agent
+ *
+ * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints and optional persistent Skill equipping.
+ */
+export const updateAgentMutation = (options?: Partial<Options<UpdateAgentData>>): UseMutationOptions<UpdateAgentResponse, UpdateAgentError, Options<UpdateAgentData>> => {
+    const mutationOptions: UseMutationOptions<UpdateAgentResponse, UpdateAgentError, Options<UpdateAgentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateAgent({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Replace Skills equipped on an Agent
+ *
+ * Persistently sets the exact list of Owner-scoped Skills equipped onto an Agent so they augment prompt context and tool scoping in future runs.
+ */
+export const setAgentSkillsMutation = (options?: Partial<Options<SetAgentSkillsData>>): UseMutationOptions<SetAgentSkillsResponse, SetAgentSkillsError, Options<SetAgentSkillsData>> => {
+    const mutationOptions: UseMutationOptions<SetAgentSkillsResponse, SetAgentSkillsError, Options<SetAgentSkillsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setAgentSkills({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Unequip a Skill from an Agent
+ *
+ * Idempotently removes an equipped Skill from an Agent and returns the updated Agent.
+ */
+export const unequipAgentSkillMutation = (options?: Partial<Options<UnequipAgentSkillData>>): UseMutationOptions<UnequipAgentSkillResponse, UnequipAgentSkillError, Options<UnequipAgentSkillData>> => {
+    const mutationOptions: UseMutationOptions<UnequipAgentSkillResponse, UnequipAgentSkillError, Options<UnequipAgentSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await unequipAgentSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Equip a Skill onto an Agent
+ *
+ * Idempotently equips an Owner-scoped Skill onto an Agent so it persists across reloads and augments runs.
+ */
+export const equipAgentSkillMutation = (options?: Partial<Options<EquipAgentSkillData>>): UseMutationOptions<EquipAgentSkillResponse, EquipAgentSkillError, Options<EquipAgentSkillData>> => {
+    const mutationOptions: UseMutationOptions<EquipAgentSkillResponse, EquipAgentSkillError, Options<EquipAgentSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await equipAgentSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listSkillsQueryKey = (options?: Options<ListSkillsData>) => createQueryKey('listSkills', options);
+
+/**
+ * List Skills in the Owner workspace
+ *
+ * Idempotently seeds curated starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
+ */
+export const listSkillsOptions = (options?: Options<ListSkillsData>) => queryOptions<ListSkillsResponse, ListSkillsError, ListSkillsResponse, ReturnType<typeof listSkillsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSkills({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSkillsQueryKey(options)
+});
+
+/**
+ * Create a custom SKILL.md Skill
+ *
+ * Validates and stores a new Owner-scoped Skill submitted either as a raw SKILL.md document with YAML frontmatter or as structured fields.
+ */
+export const createSkillMutation = (options?: Partial<Options<CreateSkillData>>): UseMutationOptions<CreateSkillResponse, CreateSkillError, Options<CreateSkillData>> => {
+    const mutationOptions: UseMutationOptions<CreateSkillResponse, CreateSkillError, Options<CreateSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete a custom Skill
+ *
+ * Deletes a custom Skill belonging to the authenticated Owner and unequips it from Agents. Curated starter Skills are protected and return 409 Conflict.
+ */
+export const deleteSkillMutation = (options?: Partial<Options<DeleteSkillData>>): UseMutationOptions<DeleteSkillResponse, DeleteSkillError, Options<DeleteSkillData>> => {
+    const mutationOptions: UseMutationOptions<DeleteSkillResponse, DeleteSkillError, Options<DeleteSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getSkillQueryKey = (options: Options<GetSkillData>) => createQueryKey('getSkill', options);
+
+/**
+ * Get a Skill by UUID
+ *
+ * Returns the full SKILL.md document, structured frontmatter fields, allowed connectors/tools, and equipped Agent IDs for an Owner-scoped Skill.
+ */
+export const getSkillOptions = (options: Options<GetSkillData>) => queryOptions<GetSkillResponse, GetSkillError, GetSkillResponse, ReturnType<typeof getSkillQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSkill({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSkillQueryKey(options)
+});
+
+/**
+ * Update a Skill
+ *
+ * Updates a custom or starter Skill from a validated SKILL.md document or structured fields while enforcing unique per-Owner handles.
+ */
+export const updateSkillMutation = (options?: Partial<Options<UpdateSkillData>>): UseMutationOptions<UpdateSkillResponse, UpdateSkillError, Options<UpdateSkillData>> => {
+    const mutationOptions: UseMutationOptions<UpdateSkillResponse, UpdateSkillError, Options<UpdateSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Reset a curated starter Skill to defaults
+ *
+ * Restores a curated starter Skill (deep-research, architecture-review, note-synthesizer, incident-triage) back to its built-in SKILL.md blueprint.
+ */
+export const resetSkillMutation = (options?: Partial<Options<ResetSkillData>>): UseMutationOptions<ResetSkillResponse, ResetSkillError, Options<ResetSkillData>> => {
+    const mutationOptions: UseMutationOptions<ResetSkillResponse, ResetSkillError, Options<ResetSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await resetSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listConnectorsQueryKey = (options?: Options<ListConnectorsData>) => createQueryKey('listConnectors', options);
+
+/**
+ * List Connectors in the Owner workspace
+ *
+ * Idempotently seeds built-in Connectors (C3 Workspace and Ops MCP Server) on first access and returns all Connectors with masked auth header keys only.
+ */
+export const listConnectorsOptions = (options?: Options<ListConnectorsData>) => queryOptions<ListConnectorsResponse, ListConnectorsError, ListConnectorsResponse, ReturnType<typeof listConnectorsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listConnectors({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listConnectorsQueryKey(options)
+});
+
+/**
+ * Create a custom MCP or HTTP Webhook Connector
+ *
+ * Creates a custom Owner-scoped Streamable HTTP MCP or HTTP Webhook Connector with SSRF-checked URL, approval policy, and AES-256-GCM encrypted auth headers.
+ */
+export const createConnectorMutation = (options?: Partial<Options<CreateConnectorData>>): UseMutationOptions<CreateConnectorResponse, CreateConnectorError, Options<CreateConnectorData>> => {
+    const mutationOptions: UseMutationOptions<CreateConnectorResponse, CreateConnectorError, Options<CreateConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete a custom Connector
+ *
+ * Deletes a custom Connector owned by the authenticated principal. Built-in Connectors (C3 Workspace, Ops MCP Server) are protected.
+ */
+export const deleteConnectorMutation = (options?: Partial<Options<DeleteConnectorData>>): UseMutationOptions<DeleteConnectorResponse, DeleteConnectorError, Options<DeleteConnectorData>> => {
+    const mutationOptions: UseMutationOptions<DeleteConnectorResponse, DeleteConnectorError, Options<DeleteConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update a Connector
+ *
+ * Updates Connector configuration, approval policy (auto vs require_approval), enabled state, or encrypted authentication headers.
+ */
+export const updateConnectorMutation = (options?: Partial<Options<UpdateConnectorData>>): UseMutationOptions<UpdateConnectorResponse, UpdateConnectorError, Options<UpdateConnectorData>> => {
+    const mutationOptions: UseMutationOptions<UpdateConnectorResponse, UpdateConnectorError, Options<UpdateConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Test Connector connectivity and discover tools
+ *
+ * Performs a live connection check against the Connector — probing C3 Workspace, discovering MCP tools over Streamable HTTP, or testing an SSRF-checked HTTP Webhook.
+ */
+export const testConnectorMutation = (options?: Partial<Options<TestConnectorData>>): UseMutationOptions<TestConnectorResponse, TestConnectorError, Options<TestConnectorData>> => {
+    const mutationOptions: UseMutationOptions<TestConnectorResponse, TestConnectorError, Options<TestConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await testConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getOwnerLlmSettingsQueryKey = (options?: Options<GetOwnerLlmSettingsData>) => createQueryKey('getOwnerLlmSettings', options);
+
+/**
+ * Get Owner LLM provider settings
+ *
+ * Returns the active LLM provider, base URL, model, and masked API key summary for the authenticated Owner without ever exposing plaintext secrets.
+ */
+export const getOwnerLlmSettingsOptions = (options?: Options<GetOwnerLlmSettingsData>) => queryOptions<GetOwnerLlmSettingsResponse, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, ReturnType<typeof getOwnerLlmSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getOwnerLlmSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getOwnerLlmSettingsQueryKey(options)
+});
+
+/**
+ * Update Owner LLM provider settings
+ *
+ * Switches between deterministic mock and OpenAI-compatible models and encrypts any supplied BYOK API key at rest using AES-256-GCM.
+ */
+export const updateOwnerLlmSettingsMutation = (options?: Partial<Options<UpdateOwnerLlmSettingsData>>): UseMutationOptions<UpdateOwnerLlmSettingsResponse, UpdateOwnerLlmSettingsError, Options<UpdateOwnerLlmSettingsData>> => {
+    const mutationOptions: UseMutationOptions<UpdateOwnerLlmSettingsResponse, UpdateOwnerLlmSettingsError, Options<UpdateOwnerLlmSettingsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateOwnerLlmSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listAgentThreadsQueryKey = (options?: Options<ListAgentThreadsData>) => createQueryKey('listAgentThreads', options);
+
+/**
+ * List Agent Threads for the authenticated Owner
+ *
+ * Returns all persistent multi-agent conversation threads belonging to the authenticated Owner, ordered most recently active first.
+ */
+export const listAgentThreadsOptions = (options?: Options<ListAgentThreadsData>) => queryOptions<ListAgentThreadsResponse, ListAgentThreadsError, ListAgentThreadsResponse, ReturnType<typeof listAgentThreadsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listAgentThreads({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listAgentThreadsQueryKey(options)
+});
+
+/**
+ * Create a new Agent Thread
+ *
+ * Creates a persistent Owner-scoped Agent Thread for multi-agent Mission Chat.
+ */
+export const createAgentThreadMutation = (options?: Partial<Options<CreateAgentThreadData>>): UseMutationOptions<CreateAgentThreadResponse, CreateAgentThreadError, Options<CreateAgentThreadData>> => {
+    const mutationOptions: UseMutationOptions<CreateAgentThreadResponse, CreateAgentThreadError, Options<CreateAgentThreadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createAgentThread({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete an Agent Thread
+ *
+ * Cancels any active Agent Run in the thread and deletes the thread with all associated messages, runs, steps, and Sub-Agent Spans.
+ */
+export const deleteAgentThreadMutation = (options?: Partial<Options<DeleteAgentThreadData>>): UseMutationOptions<DeleteAgentThreadResponse, DeleteAgentThreadError, Options<DeleteAgentThreadData>> => {
+    const mutationOptions: UseMutationOptions<DeleteAgentThreadResponse, DeleteAgentThreadError, Options<DeleteAgentThreadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteAgentThread({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getAgentThreadQueryKey = (options: Options<GetAgentThreadData>) => createQueryKey('getAgentThread', options);
+
+/**
+ * Get an Agent Thread with messages and latest run trace
+ *
+ * Hydrates an Agent Thread belonging to the authenticated Owner including all messages, runs, and the latest run steps, Sub-Agent Spans, and Tool Approvals.
+ */
+export const getAgentThreadOptions = (options: Options<GetAgentThreadData>) => queryOptions<GetAgentThreadResponse, GetAgentThreadError, GetAgentThreadResponse, ReturnType<typeof getAgentThreadQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAgentThread({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAgentThreadQueryKey(options)
+});
+
+/**
+ * Send an Owner message and start an Agent Run
+ *
+ * Persists the Owner message into the Agent Thread and launches an orchestrated multi-agent run supporting @mention Agent Handoffs, parallel Sub-Agents, and configurable guardrails.
+ */
+export const startAgentRunMutation = (options?: Partial<Options<StartAgentRunData>>): UseMutationOptions<StartAgentRunResponse, StartAgentRunError, Options<StartAgentRunData>> => {
+    const mutationOptions: UseMutationOptions<StartAgentRunResponse, StartAgentRunError, Options<StartAgentRunData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await startAgentRun({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getAgentRunQueryKey = (options: Options<GetAgentRunData>) => createQueryKey('getAgentRun', options);
+
+/**
+ * Hydrate full Agent Run state and trace
+ *
+ * Returns the Agent Run along with all messages, ordered steps, Sub-Agent Spans, and Tool Approvals for reload or reconnect hydration.
+ */
+export const getAgentRunOptions = (options: Options<GetAgentRunData>) => queryOptions<GetAgentRunResponse, GetAgentRunError, GetAgentRunResponse, ReturnType<typeof getAgentRunQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAgentRun({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAgentRunQueryKey(options)
+});
+
+/**
+ * Cancel an active Agent Run
+ *
+ * Cooperatively aborts an active Agent Run and any in-flight Sub-Agents, emitting a terminal run_cancelled SSE event.
+ */
+export const cancelAgentRunMutation = (options?: Partial<Options<CancelAgentRunData>>): UseMutationOptions<CancelAgentRunResponse, CancelAgentRunError, Options<CancelAgentRunData>> => {
+    const mutationOptions: UseMutationOptions<CancelAgentRunResponse, CancelAgentRunError, Options<CancelAgentRunData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await cancelAgentRun({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listToolApprovalsQueryKey = (options?: Options<ListToolApprovalsData>) => createQueryKey('listToolApprovals', options);
+
+/**
+ * List Tool Approvals for the authenticated Owner
+ *
+ * Returns Owner-scoped HITL Tool Approvals, optionally filtered by Agent Run or approval status.
+ */
+export const listToolApprovalsOptions = (options?: Options<ListToolApprovalsData>) => queryOptions<ListToolApprovalsResponse, ListToolApprovalsError, ListToolApprovalsResponse, ReturnType<typeof listToolApprovalsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listToolApprovals({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listToolApprovalsQueryKey(options)
+});
+
+/**
+ * Approve a pending Tool Approval and resume the Agent Run
+ *
+ * Requires an Idempotency-Key header. Executes the approved Connector tool call once, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved and tool_call SSE events, and resumes the Agent Run to completion.
+ */
+export const approveToolApprovalMutation = (options?: Partial<Options<ApproveToolApprovalData>>): UseMutationOptions<ApproveToolApprovalResponse, ApproveToolApprovalError, Options<ApproveToolApprovalData>> => {
+    const mutationOptions: UseMutationOptions<ApproveToolApprovalResponse, ApproveToolApprovalError, Options<ApproveToolApprovalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await approveToolApproval({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Reject a pending Tool Approval and resume the Agent Run gracefully
+ *
+ * Requires an Idempotency-Key header. Declines the pending Connector tool call without executing it, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved over SSE, and resumes the Agent Run so the Agent responds gracefully.
+ */
+export const rejectToolApprovalMutation = (options?: Partial<Options<RejectToolApprovalData>>): UseMutationOptions<RejectToolApprovalResponse, RejectToolApprovalError, Options<RejectToolApprovalData>> => {
+    const mutationOptions: UseMutationOptions<RejectToolApprovalResponse, RejectToolApprovalError, Options<RejectToolApprovalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await rejectToolApproval({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

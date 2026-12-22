@@ -327,6 +327,507 @@ describe('live responses match the document', () => {
 
     await expectCase('delete-note', 204, await call('DELETE', note));
     await expectCase('delete-note', 404, await call('DELETE', note));
+
+    // Agent HQ operations (C3 TS Extension)
+    await expectCase('list-agents', 200, await call('GET', '/api/v1/agents'));
+    await expectCase('list-agents', 401, await fetch(`${server.baseUrl}/api/v1/agents`));
+    const createdAgentRes = await call('POST', '/api/v1/agents', {
+      handle: 'qa-specialist',
+      name: 'QA Specialist',
+      role: 'Verifies end-to-end flows and edge cases.',
+      instructions: 'Check edge cases carefully.',
+      avatar_key: 'operator',
+    });
+    const createdAgentId = z
+      .object({ id: z.string() })
+      .parse(await createdAgentRes.clone().json()).id;
+    await expectCase('create-agent', 201, createdAgentRes);
+    await expectCase(
+      'create-agent',
+      409,
+      await call('POST', '/api/v1/agents', {
+        handle: 'qa-specialist',
+        name: 'Duplicate',
+        role: 'Duplicate handle test',
+      }),
+    );
+    await expectCase(
+      'create-agent',
+      404,
+      await call('POST', '/api/v1/agents', {
+        handle: 'ghost-skill-agent',
+        name: 'Ghost Skill',
+        role: 'Missing skill test',
+        skill_ids: [missingId],
+      }),
+    );
+    await expectCase(
+      'create-agent',
+      422,
+      await call('POST', '/api/v1/agents', {
+        handle: 'Bad Handle!',
+        name: '',
+        role: '',
+      }),
+    );
+    await expectCase(
+      'update-agent',
+      200,
+      await call('PATCH', `/api/v1/agents/${createdAgentId}`, {
+        name: 'Principal QA Specialist',
+      }),
+    );
+    await expectCase(
+      'update-agent',
+      409,
+      await call('PATCH', `/api/v1/agents/${createdAgentId}`, {
+        handle: 'lead',
+      }),
+    );
+    await expectCase(
+      'update-agent',
+      404,
+      await call('PATCH', `/api/v1/agents/${missingId}`, {
+        name: 'Missing',
+      }),
+    );
+
+    const skillsListRes = await call('GET', '/api/v1/skills');
+    const seededSkills = z
+      .object({ items: z.array(z.object({ id: z.string(), handle: z.string() })) })
+      .parse(await skillsListRes.clone().json()).items;
+    await expectCase('list-skills', 200, skillsListRes);
+
+    const starterSkillId = seededSkills[0]?.id ?? missingId;
+    const createdSkillRes = await call('POST', '/api/v1/skills', {
+      skill_md: [
+        '---',
+        'handle: release-checklist',
+        'name: Release Checklist',
+        'description: Validates migrations and OpenAPI parity before shipping.',
+        'allowedConnectors: [c3-workspace]',
+        'allowedTools: [list_notes, get_note]',
+        '---',
+        '',
+        '# Release Checklist',
+        '',
+        '1. Check forward-only SQL migrations.',
+      ].join('\n'),
+    });
+    const createdSkillId = z
+      .object({ id: z.string() })
+      .parse(await createdSkillRes.clone().json()).id;
+    await expectCase('create-skill', 201, createdSkillRes);
+    await expectCase(
+      'create-skill',
+      409,
+      await call('POST', '/api/v1/skills', {
+        handle: 'release-checklist',
+        name: 'Duplicate Skill',
+        description: 'Duplicate handle check',
+        instructions: '# Duplicate',
+      }),
+    );
+    await expectCase(
+      'create-skill',
+      422,
+      await call('POST', '/api/v1/skills', {
+        skill_md: 'missing frontmatter',
+      }),
+    );
+    await expectCase('get-skill', 200, await call('GET', `/api/v1/skills/${createdSkillId}`));
+    await expectCase('get-skill', 404, await call('GET', `/api/v1/skills/${missingId}`));
+    await expectCase(
+      'update-skill',
+      200,
+      await call('PATCH', `/api/v1/skills/${createdSkillId}`, {
+        name: 'Release Readiness Checklist',
+      }),
+    );
+    await expectCase(
+      'update-skill',
+      409,
+      await call('PATCH', `/api/v1/skills/${createdSkillId}`, {
+        handle: 'deep-research',
+      }),
+    );
+    await expectCase(
+      'update-skill',
+      404,
+      await call('PATCH', `/api/v1/skills/${missingId}`, {
+        name: 'Missing Skill',
+      }),
+    );
+    await expectCase(
+      'update-skill',
+      422,
+      await call('PATCH', `/api/v1/skills/${createdSkillId}`, {}),
+    );
+    await expectCase(
+      'reset-skill',
+      200,
+      await call('POST', `/api/v1/skills/${starterSkillId}/reset`),
+    );
+    await expectCase('reset-skill', 404, await call('POST', `/api/v1/skills/${missingId}/reset`));
+    await expectCase(
+      'reset-skill',
+      422,
+      await call('POST', `/api/v1/skills/${createdSkillId}/reset`),
+    );
+
+    await expectCase(
+      'set-agent-skills',
+      200,
+      await call('PUT', `/api/v1/agents/${createdAgentId}/skills`, {
+        skill_ids: [createdSkillId],
+      }),
+    );
+    await expectCase(
+      'set-agent-skills',
+      404,
+      await call('PUT', `/api/v1/agents/${createdAgentId}/skills`, {
+        skill_ids: [missingId],
+      }),
+    );
+    await expectCase(
+      'equip-agent-skill',
+      200,
+      await call('POST', `/api/v1/agents/${createdAgentId}/skills/${starterSkillId}`),
+    );
+    await expectCase(
+      'equip-agent-skill',
+      404,
+      await call('POST', `/api/v1/agents/${createdAgentId}/skills/${missingId}`),
+    );
+    await expectCase(
+      'unequip-agent-skill',
+      200,
+      await call('DELETE', `/api/v1/agents/${createdAgentId}/skills/${starterSkillId}`),
+    );
+    await expectCase(
+      'unequip-agent-skill',
+      404,
+      await call('DELETE', `/api/v1/agents/${createdAgentId}/skills/${missingId}`),
+    );
+
+    await expectCase('delete-skill', 409, await call('DELETE', `/api/v1/skills/${starterSkillId}`));
+    await expectCase('delete-skill', 204, await call('DELETE', `/api/v1/skills/${createdSkillId}`));
+    await expectCase('delete-skill', 404, await call('DELETE', `/api/v1/skills/${createdSkillId}`));
+
+    await expectCase('delete-agent', 204, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
+    await expectCase('delete-agent', 404, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
+
+    const listConnectorsRes = await call('GET', '/api/v1/connectors');
+    const seededConnectors = z
+      .object({ items: z.array(z.object({ id: z.string(), slug: z.string() })) })
+      .parse(await listConnectorsRes.clone().json()).items;
+    await expectCase('list-connectors', 200, listConnectorsRes);
+
+    const createdConnectorRes = await call('POST', '/api/v1/connectors', {
+      slug: 'status-webhook',
+      name: 'Status Webhook',
+      kind: 'http_webhook',
+      description: 'Outbound webhook for OpenAPI contract verification',
+      config: { url: 'https://hooks.example.com/status', method: 'POST' },
+      headers: { Authorization: 'Bearer secret-token' },
+      approval_policy: 'require_approval',
+    });
+    const createdConnectorId = z
+      .object({ id: z.string() })
+      .parse(await createdConnectorRes.clone().json()).id;
+    await expectCase('create-connector', 201, createdConnectorRes);
+    await expectCase(
+      'create-connector',
+      409,
+      await call('POST', '/api/v1/connectors', {
+        slug: 'status-webhook',
+        name: 'Duplicate Webhook',
+        kind: 'http_webhook',
+        config: { url: 'https://hooks.example.com/status', method: 'POST' },
+      }),
+    );
+    await expectCase(
+      'create-connector',
+      422,
+      await call('POST', '/api/v1/connectors', {
+        slug: 'bad-ssrf',
+        name: 'Blocked Metadata',
+        kind: 'http_webhook',
+        config: { url: 'http://169.254.169.254/latest/meta-data' },
+      }),
+    );
+    await expectCase(
+      'update-connector',
+      200,
+      await call('PATCH', `/api/v1/connectors/${createdConnectorId}`, {
+        approval_policy: 'auto',
+      }),
+    );
+    await expectCase(
+      'update-connector',
+      404,
+      await call('PATCH', `/api/v1/connectors/${missingId}`, {
+        enabled: false,
+      }),
+    );
+    const c3ConnectorId = seededConnectors.find((c) => c.slug === 'c3-workspace')?.id ?? missingId;
+    await expectCase(
+      'test-connector',
+      200,
+      await call('POST', `/api/v1/connectors/${c3ConnectorId}/test`),
+    );
+    await expectCase(
+      'test-connector',
+      404,
+      await call('POST', `/api/v1/connectors/${missingId}/test`),
+    );
+    await expectCase(
+      'delete-connector',
+      409,
+      await call('DELETE', `/api/v1/connectors/${c3ConnectorId}`),
+    );
+    await expectCase(
+      'delete-connector',
+      204,
+      await call('DELETE', `/api/v1/connectors/${createdConnectorId}`),
+    );
+    await expectCase(
+      'delete-connector',
+      404,
+      await call('DELETE', `/api/v1/connectors/${createdConnectorId}`),
+    );
+
+    // HITL Tool Approval operations (C3 TS Extension)
+    await expectCase('list-tool-approvals', 200, await call('GET', '/api/v1/tool-approvals'));
+    const approvalThreadRes = await call('POST', '/api/v1/agent-threads', {
+      title: 'Approval OpenAPI thread',
+    });
+    const approvalThreadId = z.object({ id: z.string() }).parse(await approvalThreadRes.json()).id;
+    const approvalRunRes = await call('POST', `/api/v1/agent-threads/${approvalThreadId}/runs`, {
+      content: '@builder create a note titled "OpenAPI Approval Note" with body "Verified"',
+    });
+    const approvalRunId = z
+      .object({ run: z.object({ id: z.string() }) })
+      .parse(await approvalRunRes.json()).run.id;
+    // Wait briefly for the mock run to reach awaiting_approval and create the pending ToolApproval.
+    let pendingApprovalId = '';
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const listRes = await call(
+        'GET',
+        `/api/v1/tool-approvals?run_id=${approvalRunId}&status=pending`,
+      );
+      const parsed = z
+        .object({ items: z.array(z.object({ id: z.string() })) })
+        .parse(await listRes.json());
+      if (parsed.items[0] !== undefined) {
+        pendingApprovalId = parsed.items[0].id;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(pendingApprovalId).not.toBe('');
+
+    await expectCase(
+      'approve-tool-approval',
+      400,
+      await call('POST', `/api/v1/tool-approvals/${pendingApprovalId}/approve`, {}),
+    );
+    await expectCase(
+      'approve-tool-approval',
+      404,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${missingId}/approve`,
+        {},
+        { 'Idempotency-Key': 'approve-missing-1' },
+      ),
+    );
+    await expectCase(
+      'approve-tool-approval',
+      200,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${pendingApprovalId}/approve`,
+        { note: 'Approved in contract test' },
+        { 'Idempotency-Key': 'approve-openapi-1' },
+      ),
+    );
+    await expectCase(
+      'approve-tool-approval',
+      409,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${pendingApprovalId}/approve`,
+        { note: 'Already decided' },
+        { 'Idempotency-Key': 'approve-openapi-2' },
+      ),
+    );
+
+    const rejectRunRes = await call('POST', `/api/v1/agent-threads/${approvalThreadId}/runs`, {
+      content: '@builder create a note titled "Reject OpenAPI Note"',
+    });
+    const rejectRunId = z
+      .object({ run: z.object({ id: z.string() }) })
+      .parse(await rejectRunRes.json()).run.id;
+    let rejectApprovalId = '';
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const listRes = await call(
+        'GET',
+        `/api/v1/tool-approvals?run_id=${rejectRunId}&status=pending`,
+      );
+      const parsed = z
+        .object({ items: z.array(z.object({ id: z.string() })) })
+        .parse(await listRes.json());
+      if (parsed.items[0] !== undefined) {
+        rejectApprovalId = parsed.items[0].id;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(rejectApprovalId).not.toBe('');
+    await expectCase(
+      'reject-tool-approval',
+      400,
+      await call('POST', `/api/v1/tool-approvals/${rejectApprovalId}/reject`, {}),
+    );
+    await expectCase(
+      'reject-tool-approval',
+      404,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${missingId}/reject`,
+        {},
+        { 'Idempotency-Key': 'reject-missing-1' },
+      ),
+    );
+    await expectCase(
+      'reject-tool-approval',
+      200,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${rejectApprovalId}/reject`,
+        { note: 'Declined in contract test' },
+        { 'Idempotency-Key': 'reject-openapi-1' },
+      ),
+    );
+    await expectCase(
+      'reject-tool-approval',
+      409,
+      await call(
+        'POST',
+        `/api/v1/tool-approvals/${rejectApprovalId}/reject`,
+        { note: 'Already rejected' },
+        { 'Idempotency-Key': 'reject-openapi-2' },
+      ),
+    );
+    await call('DELETE', `/api/v1/agent-threads/${approvalThreadId}`);
+    await expectCase(
+      'get-owner-llm-settings',
+      200,
+      await call('GET', '/api/v1/agent-settings/llm'),
+    );
+    await expectCase(
+      'update-owner-llm-settings',
+      200,
+      await call('PUT', '/api/v1/agent-settings/llm', {
+        provider: 'openai_compatible',
+        base_url: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        api_key: 'sk-test-secret-key-9876',
+      }),
+    );
+    await expectCase(
+      'update-owner-llm-settings',
+      422,
+      await call('PUT', '/api/v1/agent-settings/llm', {
+        provider: 'unknown',
+        model: '',
+      }),
+    );
+
+    // Agent HQ Orchestration & SSE operations (C3 TS Extension)
+    await expectCase('list-agent-threads', 200, await call('GET', '/api/v1/agent-threads'));
+    const createdThreadRes = await call('POST', '/api/v1/agent-threads', {
+      title: 'OpenAPI contract thread',
+    });
+    const createdThreadId = z
+      .object({ id: z.string() })
+      .parse(await createdThreadRes.clone().json()).id;
+    await expectCase('create-agent-thread', 201, createdThreadRes);
+    await expectCase(
+      'create-agent-thread',
+      422,
+      await call('POST', '/api/v1/agent-threads', { title: 'x'.repeat(200) }),
+    );
+    await expectCase(
+      'get-agent-thread',
+      200,
+      await call('GET', `/api/v1/agent-threads/${createdThreadId}`),
+    );
+    await expectCase(
+      'get-agent-thread',
+      404,
+      await call('GET', `/api/v1/agent-threads/${missingId}`),
+    );
+
+    const startedRunRes = await call('POST', `/api/v1/agent-threads/${createdThreadId}/runs`, {
+      content: '@builder draft a quick verification summary',
+    });
+    const startedRunId = z
+      .object({ run: z.object({ id: z.string() }) })
+      .parse(await startedRunRes.clone().json()).run.id;
+    await expectCase('start-agent-run', 201, startedRunRes);
+    await expectCase(
+      'start-agent-run',
+      404,
+      await call('POST', `/api/v1/agent-threads/${missingId}/runs`, {
+        content: '@lead hello',
+      }),
+    );
+    await expectCase(
+      'start-agent-run',
+      422,
+      await call('POST', `/api/v1/agent-threads/${createdThreadId}/runs`, {
+        content: '',
+      }),
+    );
+
+    const runStreamRes = await call('GET', `/api/v1/agent-runs/${startedRunId}/events`, undefined, {
+      Accept: 'text/event-stream',
+    });
+    await expectCase('stream-agent-run-events', 200, runStreamRes);
+    await runStreamRes.body?.cancel();
+    await expectCase(
+      'stream-agent-run-events',
+      404,
+      await call('GET', `/api/v1/agent-runs/${missingId}/events`, undefined, {
+        Accept: 'text/event-stream',
+      }),
+    );
+
+    await expectCase('get-agent-run', 200, await call('GET', `/api/v1/agent-runs/${startedRunId}`));
+    await expectCase('get-agent-run', 404, await call('GET', `/api/v1/agent-runs/${missingId}`));
+    await expectCase(
+      'cancel-agent-run',
+      200,
+      await call('POST', `/api/v1/agent-runs/${startedRunId}/cancel`),
+    );
+    await expectCase(
+      'cancel-agent-run',
+      404,
+      await call('POST', `/api/v1/agent-runs/${missingId}/cancel`),
+    );
+    await expectCase(
+      'delete-agent-thread',
+      204,
+      await call('DELETE', `/api/v1/agent-threads/${createdThreadId}`),
+    );
+    await expectCase(
+      'delete-agent-thread',
+      404,
+      await call('DELETE', `/api/v1/agent-threads/${createdThreadId}`),
+    );
+
     await expectCase('auth-me', 200, await call('GET', '/api/v1/auth/me'));
     await expectCase('auth-me', 401, await fetch(`${server.baseUrl}/api/v1/auth/me`));
     await expectCase(

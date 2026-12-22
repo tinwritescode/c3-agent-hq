@@ -19,8 +19,10 @@
     "prove:parity": "bun scripts/prove-parity.ts"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.111",
     "@aws-sdk/client-s3": "^3.1194.0",
     "@aws-sdk/s3-request-presigner": "^3.1194.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@nestjs/common": "^11.2.14",
     "@nestjs/core": "^11.2.14",
     "@nestjs/platform-express": "^11.2.14",
@@ -31,6 +33,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@sentry/bun": "11.28.0",
+    "ai": "^7.1.17",
     "jose": "^6.3.1",
     "nestjs-zod": "^5.6.0",
     "pg": "^8.23.1",

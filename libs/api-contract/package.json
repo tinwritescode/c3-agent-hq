@@ -4,6 +4,7 @@
   "private": true,
   "description": "Fetch SDK, Zod schemas, TanStack Query options and MSW handlers generated from the API's OpenAPI document.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./msw": "./src/msw.ts",

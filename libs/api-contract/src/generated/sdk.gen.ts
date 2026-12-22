@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthMeData, AuthMeErrors, AuthMeResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses } from './types.gen';
+import type { ApproveToolApprovalData, ApproveToolApprovalErrors, ApproveToolApprovalResponses, AuthMeData, AuthMeErrors, AuthMeResponses, CancelAgentRunData, CancelAgentRunErrors, CancelAgentRunResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadErrors, CreateAgentThreadResponses, CreateConnectorData, CreateConnectorErrors, CreateConnectorResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, CreateSkillData, CreateSkillErrors, CreateSkillResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteAgentThreadData, DeleteAgentThreadErrors, DeleteAgentThreadResponses, DeleteConnectorData, DeleteConnectorErrors, DeleteConnectorResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteSkillData, DeleteSkillErrors, DeleteSkillResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, EquipAgentSkillData, EquipAgentSkillErrors, EquipAgentSkillResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetAgentRunData, GetAgentRunErrors, GetAgentRunResponses, GetAgentThreadData, GetAgentThreadErrors, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, GetSkillData, GetSkillErrors, GetSkillResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListAgentThreadsData, ListAgentThreadsErrors, ListAgentThreadsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, ListToolApprovalsData, ListToolApprovalsErrors, ListToolApprovalsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, RejectToolApprovalData, RejectToolApprovalErrors, RejectToolApprovalResponses, ResetSkillData, ResetSkillErrors, ResetSkillResponses, SetAgentSkillsData, SetAgentSkillsErrors, SetAgentSkillsResponses, StartAgentRunData, StartAgentRunErrors, StartAgentRunResponses, StreamAgentRunEventsData, StreamAgentRunEventsErrors, StreamAgentRunEventsResponse, StreamAgentRunEventsResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, TestConnectorData, TestConnectorErrors, TestConnectorResponses, UnequipAgentSkillData, UnequipAgentSkillErrors, UnequipAgentSkillResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateConnectorData, UpdateConnectorErrors, UpdateConnectorResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses, UpdateSkillData, UpdateSkillErrors, UpdateSkillResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -218,4 +218,393 @@ export const deleteNoteAttachment = <ThrowOnError extends boolean = false>(optio
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/notes/{noteId}/attachments/{attachmentId}',
     ...options
+});
+
+/**
+ * List Agents in the Owner workspace
+ *
+ * Idempotently seeds the four specialist Agents (@lead, @researcher, @builder, @reviewer), starter Skills, and built-in Connectors on first access, then returns all Agents belonging to the authenticated Owner.
+ */
+export const listAgents = <ThrowOnError extends boolean = false>(options?: Options<ListAgentsData, ThrowOnError>): RequestResult<ListAgentsResponses, ListAgentsErrors, ThrowOnError> => (options?.client ?? client).get<ListAgentsResponses, ListAgentsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents',
+    ...options
+});
+
+/**
+ * Create a custom Agent
+ *
+ * Creates a new Owner-scoped Agent with a unique @handle, role, instructions, pixel avatar, and desk slot.
+ */
+export const createAgent = <ThrowOnError extends boolean = false>(options: Options<CreateAgentData, ThrowOnError>): RequestResult<CreateAgentResponses, CreateAgentErrors, ThrowOnError> => (options.client ?? client).post<CreateAgentResponses, CreateAgentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an Agent
+ *
+ * Deletes an Agent owned by the authenticated principal.
+ */
+export const deleteAgent = <ThrowOnError extends boolean = false>(options: Options<DeleteAgentData, ThrowOnError>): RequestResult<DeleteAgentResponses, DeleteAgentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAgentResponses, DeleteAgentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}',
+    ...options
+});
+
+/**
+ * Update an Agent
+ *
+ * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints and optional persistent Skill equipping.
+ */
+export const updateAgent = <ThrowOnError extends boolean = false>(options: Options<UpdateAgentData, ThrowOnError>): RequestResult<UpdateAgentResponses, UpdateAgentErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAgentResponses, UpdateAgentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Replace Skills equipped on an Agent
+ *
+ * Persistently sets the exact list of Owner-scoped Skills equipped onto an Agent so they augment prompt context and tool scoping in future runs.
+ */
+export const setAgentSkills = <ThrowOnError extends boolean = false>(options: Options<SetAgentSkillsData, ThrowOnError>): RequestResult<SetAgentSkillsResponses, SetAgentSkillsErrors, ThrowOnError> => (options.client ?? client).put<SetAgentSkillsResponses, SetAgentSkillsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}/skills',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Unequip a Skill from an Agent
+ *
+ * Idempotently removes an equipped Skill from an Agent and returns the updated Agent.
+ */
+export const unequipAgentSkill = <ThrowOnError extends boolean = false>(options: Options<UnequipAgentSkillData, ThrowOnError>): RequestResult<UnequipAgentSkillResponses, UnequipAgentSkillErrors, ThrowOnError> => (options.client ?? client).delete<UnequipAgentSkillResponses, UnequipAgentSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}/skills/{skillId}',
+    ...options
+});
+
+/**
+ * Equip a Skill onto an Agent
+ *
+ * Idempotently equips an Owner-scoped Skill onto an Agent so it persists across reloads and augments runs.
+ */
+export const equipAgentSkill = <ThrowOnError extends boolean = false>(options: Options<EquipAgentSkillData, ThrowOnError>): RequestResult<EquipAgentSkillResponses, EquipAgentSkillErrors, ThrowOnError> => (options.client ?? client).post<EquipAgentSkillResponses, EquipAgentSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}/skills/{skillId}',
+    ...options
+});
+
+/**
+ * List Skills in the Owner workspace
+ *
+ * Idempotently seeds curated starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
+ */
+export const listSkills = <ThrowOnError extends boolean = false>(options?: Options<ListSkillsData, ThrowOnError>): RequestResult<ListSkillsResponses, ListSkillsErrors, ThrowOnError> => (options?.client ?? client).get<ListSkillsResponses, ListSkillsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills',
+    ...options
+});
+
+/**
+ * Create a custom SKILL.md Skill
+ *
+ * Validates and stores a new Owner-scoped Skill submitted either as a raw SKILL.md document with YAML frontmatter or as structured fields.
+ */
+export const createSkill = <ThrowOnError extends boolean = false>(options: Options<CreateSkillData, ThrowOnError>): RequestResult<CreateSkillResponses, CreateSkillErrors, ThrowOnError> => (options.client ?? client).post<CreateSkillResponses, CreateSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a custom Skill
+ *
+ * Deletes a custom Skill belonging to the authenticated Owner and unequips it from Agents. Curated starter Skills are protected and return 409 Conflict.
+ */
+export const deleteSkill = <ThrowOnError extends boolean = false>(options: Options<DeleteSkillData, ThrowOnError>): RequestResult<DeleteSkillResponses, DeleteSkillErrors, ThrowOnError> => (options.client ?? client).delete<DeleteSkillResponses, DeleteSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}',
+    ...options
+});
+
+/**
+ * Get a Skill by UUID
+ *
+ * Returns the full SKILL.md document, structured frontmatter fields, allowed connectors/tools, and equipped Agent IDs for an Owner-scoped Skill.
+ */
+export const getSkill = <ThrowOnError extends boolean = false>(options: Options<GetSkillData, ThrowOnError>): RequestResult<GetSkillResponses, GetSkillErrors, ThrowOnError> => (options.client ?? client).get<GetSkillResponses, GetSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}',
+    ...options
+});
+
+/**
+ * Update a Skill
+ *
+ * Updates a custom or starter Skill from a validated SKILL.md document or structured fields while enforcing unique per-Owner handles.
+ */
+export const updateSkill = <ThrowOnError extends boolean = false>(options: Options<UpdateSkillData, ThrowOnError>): RequestResult<UpdateSkillResponses, UpdateSkillErrors, ThrowOnError> => (options.client ?? client).patch<UpdateSkillResponses, UpdateSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reset a curated starter Skill to defaults
+ *
+ * Restores a curated starter Skill (deep-research, architecture-review, note-synthesizer, incident-triage) back to its built-in SKILL.md blueprint.
+ */
+export const resetSkill = <ThrowOnError extends boolean = false>(options: Options<ResetSkillData, ThrowOnError>): RequestResult<ResetSkillResponses, ResetSkillErrors, ThrowOnError> => (options.client ?? client).post<ResetSkillResponses, ResetSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}/reset',
+    ...options
+});
+
+/**
+ * List Connectors in the Owner workspace
+ *
+ * Idempotently seeds built-in Connectors (C3 Workspace and Ops MCP Server) on first access and returns all Connectors with masked auth header keys only.
+ */
+export const listConnectors = <ThrowOnError extends boolean = false>(options?: Options<ListConnectorsData, ThrowOnError>): RequestResult<ListConnectorsResponses, ListConnectorsErrors, ThrowOnError> => (options?.client ?? client).get<ListConnectorsResponses, ListConnectorsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors',
+    ...options
+});
+
+/**
+ * Create a custom MCP or HTTP Webhook Connector
+ *
+ * Creates a custom Owner-scoped Streamable HTTP MCP or HTTP Webhook Connector with SSRF-checked URL, approval policy, and AES-256-GCM encrypted auth headers.
+ */
+export const createConnector = <ThrowOnError extends boolean = false>(options: Options<CreateConnectorData, ThrowOnError>): RequestResult<CreateConnectorResponses, CreateConnectorErrors, ThrowOnError> => (options.client ?? client).post<CreateConnectorResponses, CreateConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a custom Connector
+ *
+ * Deletes a custom Connector owned by the authenticated principal. Built-in Connectors (C3 Workspace, Ops MCP Server) are protected.
+ */
+export const deleteConnector = <ThrowOnError extends boolean = false>(options: Options<DeleteConnectorData, ThrowOnError>): RequestResult<DeleteConnectorResponses, DeleteConnectorErrors, ThrowOnError> => (options.client ?? client).delete<DeleteConnectorResponses, DeleteConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors/{connectorId}',
+    ...options
+});
+
+/**
+ * Update a Connector
+ *
+ * Updates Connector configuration, approval policy (auto vs require_approval), enabled state, or encrypted authentication headers.
+ */
+export const updateConnector = <ThrowOnError extends boolean = false>(options: Options<UpdateConnectorData, ThrowOnError>): RequestResult<UpdateConnectorResponses, UpdateConnectorErrors, ThrowOnError> => (options.client ?? client).patch<UpdateConnectorResponses, UpdateConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors/{connectorId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Test Connector connectivity and discover tools
+ *
+ * Performs a live connection check against the Connector — probing C3 Workspace, discovering MCP tools over Streamable HTTP, or testing an SSRF-checked HTTP Webhook.
+ */
+export const testConnector = <ThrowOnError extends boolean = false>(options: Options<TestConnectorData, ThrowOnError>): RequestResult<TestConnectorResponses, TestConnectorErrors, ThrowOnError> => (options.client ?? client).post<TestConnectorResponses, TestConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors/{connectorId}/test',
+    ...options
+});
+
+/**
+ * Get Owner LLM provider settings
+ *
+ * Returns the active LLM provider, base URL, model, and masked API key summary for the authenticated Owner without ever exposing plaintext secrets.
+ */
+export const getOwnerLlmSettings = <ThrowOnError extends boolean = false>(options?: Options<GetOwnerLlmSettingsData, ThrowOnError>): RequestResult<GetOwnerLlmSettingsResponses, GetOwnerLlmSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetOwnerLlmSettingsResponses, GetOwnerLlmSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-settings/llm',
+    ...options
+});
+
+/**
+ * Update Owner LLM provider settings
+ *
+ * Switches between deterministic mock and OpenAI-compatible models and encrypts any supplied BYOK API key at rest using AES-256-GCM.
+ */
+export const updateOwnerLlmSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateOwnerLlmSettingsData, ThrowOnError>): RequestResult<UpdateOwnerLlmSettingsResponses, UpdateOwnerLlmSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateOwnerLlmSettingsResponses, UpdateOwnerLlmSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-settings/llm',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Agent Threads for the authenticated Owner
+ *
+ * Returns all persistent multi-agent conversation threads belonging to the authenticated Owner, ordered most recently active first.
+ */
+export const listAgentThreads = <ThrowOnError extends boolean = false>(options?: Options<ListAgentThreadsData, ThrowOnError>): RequestResult<ListAgentThreadsResponses, ListAgentThreadsErrors, ThrowOnError> => (options?.client ?? client).get<ListAgentThreadsResponses, ListAgentThreadsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads',
+    ...options
+});
+
+/**
+ * Create a new Agent Thread
+ *
+ * Creates a persistent Owner-scoped Agent Thread for multi-agent Mission Chat.
+ */
+export const createAgentThread = <ThrowOnError extends boolean = false>(options: Options<CreateAgentThreadData, ThrowOnError>): RequestResult<CreateAgentThreadResponses, CreateAgentThreadErrors, ThrowOnError> => (options.client ?? client).post<CreateAgentThreadResponses, CreateAgentThreadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an Agent Thread
+ *
+ * Cancels any active Agent Run in the thread and deletes the thread with all associated messages, runs, steps, and Sub-Agent Spans.
+ */
+export const deleteAgentThread = <ThrowOnError extends boolean = false>(options: Options<DeleteAgentThreadData, ThrowOnError>): RequestResult<DeleteAgentThreadResponses, DeleteAgentThreadErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAgentThreadResponses, DeleteAgentThreadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads/{threadId}',
+    ...options
+});
+
+/**
+ * Get an Agent Thread with messages and latest run trace
+ *
+ * Hydrates an Agent Thread belonging to the authenticated Owner including all messages, runs, and the latest run steps, Sub-Agent Spans, and Tool Approvals.
+ */
+export const getAgentThread = <ThrowOnError extends boolean = false>(options: Options<GetAgentThreadData, ThrowOnError>): RequestResult<GetAgentThreadResponses, GetAgentThreadErrors, ThrowOnError> => (options.client ?? client).get<GetAgentThreadResponses, GetAgentThreadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads/{threadId}',
+    ...options
+});
+
+/**
+ * Send an Owner message and start an Agent Run
+ *
+ * Persists the Owner message into the Agent Thread and launches an orchestrated multi-agent run supporting @mention Agent Handoffs, parallel Sub-Agents, and configurable guardrails.
+ */
+export const startAgentRun = <ThrowOnError extends boolean = false>(options: Options<StartAgentRunData, ThrowOnError>): RequestResult<StartAgentRunResponses, StartAgentRunErrors, ThrowOnError> => (options.client ?? client).post<StartAgentRunResponses, StartAgentRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-threads/{threadId}/runs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Hydrate full Agent Run state and trace
+ *
+ * Returns the Agent Run along with all messages, ordered steps, Sub-Agent Spans, and Tool Approvals for reload or reconnect hydration.
+ */
+export const getAgentRun = <ThrowOnError extends boolean = false>(options: Options<GetAgentRunData, ThrowOnError>): RequestResult<GetAgentRunResponses, GetAgentRunErrors, ThrowOnError> => (options.client ?? client).get<GetAgentRunResponses, GetAgentRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runs/{runId}',
+    ...options
+});
+
+/**
+ * Cancel an active Agent Run
+ *
+ * Cooperatively aborts an active Agent Run and any in-flight Sub-Agents, emitting a terminal run_cancelled SSE event.
+ */
+export const cancelAgentRun = <ThrowOnError extends boolean = false>(options: Options<CancelAgentRunData, ThrowOnError>): RequestResult<CancelAgentRunResponses, CancelAgentRunErrors, ThrowOnError> => (options.client ?? client).post<CancelAgentRunResponses, CancelAgentRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runs/{runId}/cancel',
+    ...options
+});
+
+/**
+ * Stream live Agent Run events (Server-Sent Events)
+ *
+ * Streams token deltas, agent state updates, @mention Agent Handoffs, Sub-Agent Spans, execution steps, Tool Approvals, and terminal run outcomes over SSE (ADR 0009). Replays buffered events or emits persisted terminal state on reconnect.
+ */
+export const streamAgentRunEvents = <ThrowOnError extends boolean = false>(options: Options<StreamAgentRunEventsData, ThrowOnError, StreamAgentRunEventsResponse>): Promise<ServerSentEventsResult<StreamAgentRunEventsResponses>> => (options.client ?? client).sse.get<StreamAgentRunEventsResponses, StreamAgentRunEventsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agent-runs/{runId}/events',
+    ...options
+});
+
+/**
+ * List Tool Approvals for the authenticated Owner
+ *
+ * Returns Owner-scoped HITL Tool Approvals, optionally filtered by Agent Run or approval status.
+ */
+export const listToolApprovals = <ThrowOnError extends boolean = false>(options?: Options<ListToolApprovalsData, ThrowOnError>): RequestResult<ListToolApprovalsResponses, ListToolApprovalsErrors, ThrowOnError> => (options?.client ?? client).get<ListToolApprovalsResponses, ListToolApprovalsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-approvals',
+    ...options
+});
+
+/**
+ * Approve a pending Tool Approval and resume the Agent Run
+ *
+ * Requires an Idempotency-Key header. Executes the approved Connector tool call once, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved and tool_call SSE events, and resumes the Agent Run to completion.
+ */
+export const approveToolApproval = <ThrowOnError extends boolean = false>(options: Options<ApproveToolApprovalData, ThrowOnError>): RequestResult<ApproveToolApprovalResponses, ApproveToolApprovalErrors, ThrowOnError> => (options.client ?? client).post<ApproveToolApprovalResponses, ApproveToolApprovalErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-approvals/{approvalId}/approve',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reject a pending Tool Approval and resume the Agent Run gracefully
+ *
+ * Requires an Idempotency-Key header. Declines the pending Connector tool call without executing it, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved over SSE, and resumes the Agent Run so the Agent responds gracefully.
+ */
+export const rejectToolApproval = <ThrowOnError extends boolean = false>(options: Options<RejectToolApprovalData, ThrowOnError>): RequestResult<RejectToolApprovalResponses, RejectToolApprovalErrors, ThrowOnError> => (options.client ?? client).post<RejectToolApprovalResponses, RejectToolApprovalErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-approvals/{approvalId}/reject',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

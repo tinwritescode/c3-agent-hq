@@ -586,6 +586,2392 @@ export type AttachmentDownloadUrlResponseDto = {
     expires_in_seconds: number;
 };
 
+export type AgentListResponseDto = {
+    /**
+     * Owner-scoped Agents ordered oldest first
+     */
+    items: Array<{
+        /**
+         * Unique Agent UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Unique @handle without the leading @ symbol
+         */
+        handle: string;
+        /**
+         * Display name of the Agent
+         */
+        name: string;
+        /**
+         * Short role summary for the Agent
+         */
+        role: string;
+        /**
+         * System instructions guiding this Agent
+         */
+        instructions: string;
+        /**
+         * Pixel avatar sprite key for Agent HQ
+         */
+        avatar_key: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+        /**
+         * Desk slot index in Agent HQ
+         */
+        desk_slot: number;
+        /**
+         * Whether this Agent was part of the initial seeded specialist roster
+         */
+        is_seeded: boolean;
+        /**
+         * UUIDs of Skills currently equipped onto this Agent
+         */
+        skill_ids: Array<string>;
+        /**
+         * Handles of Skills currently equipped onto this Agent
+         */
+        skill_handles: Array<string>;
+        /**
+         * Slugs of Connectors currently allowed for this Agent
+         */
+        connector_slugs: Array<string>;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type CreateAgentDto = {
+    /**
+     * Unique Agent @handle per Owner (leading @ optional)
+     */
+    handle: string;
+    /**
+     * Display name of the Agent
+     */
+    name: string;
+    /**
+     * Short role summary for the Agent
+     */
+    role: string;
+    /**
+     * System prompt instructions guiding this Agent
+     */
+    instructions?: string;
+    /**
+     * Pixel avatar sprite key for Agent HQ
+     */
+    avatar_key?: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+    /**
+     * Preferred desk slot index in Agent HQ
+     */
+    desk_slot?: number;
+    /**
+     * Optional Skill UUIDs to persistently equip onto the newly created Agent
+     */
+    skill_ids?: Array<string>;
+    /**
+     * Optional Connector UUIDs allowed for the newly created Agent
+     */
+    connector_ids?: Array<string>;
+};
+
+export type AgentResponseDto = {
+    /**
+     * Unique Agent UUID
+     */
+    id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Unique @handle without the leading @ symbol
+     */
+    handle: string;
+    /**
+     * Display name of the Agent
+     */
+    name: string;
+    /**
+     * Short role summary for the Agent
+     */
+    role: string;
+    /**
+     * System instructions guiding this Agent
+     */
+    instructions: string;
+    /**
+     * Pixel avatar sprite key for Agent HQ
+     */
+    avatar_key: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+    /**
+     * Desk slot index in Agent HQ
+     */
+    desk_slot: number;
+    /**
+     * Whether this Agent was part of the initial seeded specialist roster
+     */
+    is_seeded: boolean;
+    /**
+     * UUIDs of Skills currently equipped onto this Agent
+     */
+    skill_ids: Array<string>;
+    /**
+     * Handles of Skills currently equipped onto this Agent
+     */
+    skill_handles: Array<string>;
+    /**
+     * Slugs of Connectors currently allowed for this Agent
+     */
+    connector_slugs: Array<string>;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateAgentDto = {
+    /**
+     * Updated unique Agent @handle per Owner
+     */
+    handle?: string;
+    /**
+     * Updated display name of the Agent
+     */
+    name?: string;
+    /**
+     * Updated role summary
+     */
+    role?: string;
+    /**
+     * Updated system instructions
+     */
+    instructions?: string;
+    /**
+     * Updated pixel avatar sprite key
+     */
+    avatar_key?: 'lead' | 'researcher' | 'builder' | 'reviewer' | 'operator' | 'architect';
+    /**
+     * Updated desk slot index
+     */
+    desk_slot?: number;
+    /**
+     * Optional replacement list of Skill UUIDs persistently equipped on this Agent
+     */
+    skill_ids?: Array<string>;
+    /**
+     * Optional replacement list of Connector UUIDs allowed for this Agent
+     */
+    connector_ids?: Array<string>;
+};
+
+export type SetAgentSkillsDto = {
+    /**
+     * Complete list of Skill UUIDs to persistently equip onto this Agent
+     */
+    skill_ids: Array<string>;
+};
+
+export type SkillListResponseDto = {
+    /**
+     * Owner-scoped Skills ordered oldest first
+     */
+    items: Array<{
+        /**
+         * Unique Skill UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Unique /skill handle per Owner
+         */
+        handle: string;
+        /**
+         * Human-readable Skill name
+         */
+        name: string;
+        /**
+         * Short summary of when to use this Skill
+         */
+        description: string;
+        /**
+         * Markdown instruction body without frontmatter
+         */
+        instructions: string;
+        /**
+         * Canonical SKILL.md document with YAML frontmatter and Markdown instruction body
+         */
+        skill_md: string;
+        /**
+         * Connector slugs permitted when this Skill is active
+         */
+        allowed_connectors: Array<string>;
+        /**
+         * Tool names permitted when this Skill is active
+         */
+        allowed_tools: Array<string>;
+        /**
+         * Whether this Skill was seeded as a curated starter Skill
+         */
+        is_starter: boolean;
+        /**
+         * UUIDs of Agents that currently have this Skill equipped
+         */
+        equipped_agent_ids: Array<string>;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type CreateSkillDto = {
+    /**
+     * Complete SKILL.md document with YAML frontmatter and Markdown instruction body
+     */
+    skill_md?: string;
+    /**
+     * Unique Skill /handle per Owner (leading / optional)
+     */
+    handle?: string;
+    /**
+     * Human-readable Skill name
+     */
+    name?: string;
+    /**
+     * Short description explaining when to invoke or equip this Skill
+     */
+    description?: string;
+    /**
+     * Markdown instruction body for this Skill
+     */
+    instructions?: string;
+    /**
+     * Connector slugs permitted when this Skill is active
+     */
+    allowed_connectors?: Array<string>;
+    /**
+     * Tool names permitted when this Skill is active
+     */
+    allowed_tools?: Array<string>;
+};
+
+export type SkillResponseDto = {
+    /**
+     * Unique Skill UUID
+     */
+    id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Unique /skill handle per Owner
+     */
+    handle: string;
+    /**
+     * Human-readable Skill name
+     */
+    name: string;
+    /**
+     * Short summary of when to use this Skill
+     */
+    description: string;
+    /**
+     * Markdown instruction body without frontmatter
+     */
+    instructions: string;
+    /**
+     * Canonical SKILL.md document with YAML frontmatter and Markdown instruction body
+     */
+    skill_md: string;
+    /**
+     * Connector slugs permitted when this Skill is active
+     */
+    allowed_connectors: Array<string>;
+    /**
+     * Tool names permitted when this Skill is active
+     */
+    allowed_tools: Array<string>;
+    /**
+     * Whether this Skill was seeded as a curated starter Skill
+     */
+    is_starter: boolean;
+    /**
+     * UUIDs of Agents that currently have this Skill equipped
+     */
+    equipped_agent_ids: Array<string>;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateSkillDto = {
+    /**
+     * Complete SKILL.md document with YAML frontmatter and Markdown instruction body
+     */
+    skill_md?: string;
+    /**
+     * Unique Skill /handle per Owner (leading / optional)
+     */
+    handle?: string;
+    /**
+     * Human-readable Skill name
+     */
+    name?: string;
+    /**
+     * Short description explaining when to invoke or equip this Skill
+     */
+    description?: string;
+    /**
+     * Markdown instruction body for this Skill
+     */
+    instructions?: string;
+    /**
+     * Connector slugs permitted when this Skill is active
+     */
+    allowed_connectors?: Array<string>;
+    /**
+     * Tool names permitted when this Skill is active
+     */
+    allowed_tools?: Array<string>;
+};
+
+export type ConnectorListResponseDto = {
+    /**
+     * Owner-scoped Connectors ordered oldest first
+     */
+    items: Array<{
+        /**
+         * Unique Connector UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Unique Connector slug per Owner
+         */
+        slug: string;
+        /**
+         * Display name of the Connector
+         */
+        name: string;
+        /**
+         * Connector transport tier
+         */
+        kind: 'c3_workspace' | 'mcp_http' | 'http_webhook';
+        /**
+         * Short description of the tools this Connector provides
+         */
+        description: string;
+        /**
+         * Non-secret Connector configuration metadata
+         */
+        config: {
+            [key: string]: unknown;
+        };
+        /**
+         * Names of encrypted auth headers configured on this Connector (values are never returned)
+         */
+        header_keys: Array<string>;
+        /**
+         * Tool Approval policy governing tool calls on this Connector
+         */
+        approval_policy: 'auto' | 'require_approval';
+        /**
+         * Whether this Connector is currently active
+         */
+        enabled: boolean;
+        /**
+         * Whether this Connector was seeded as a built-in station
+         */
+        is_builtin: boolean;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type CreateConnectorDto = {
+    /**
+     * Unique Connector slug per Owner
+     */
+    slug: string;
+    /**
+     * Human-readable Connector display name
+     */
+    name: string;
+    /**
+     * Custom Connector transport tier (mcp_http or http_webhook)
+     */
+    kind: 'mcp_http' | 'http_webhook';
+    /**
+     * Optional description of the Connector capabilities
+     */
+    description?: string;
+    /**
+     * Non-secret Connector configuration (must include valid public url)
+     */
+    config: {
+        [key: string]: unknown;
+    };
+    /**
+     * Write-only authentication headers encrypted at rest with AES-256-GCM; values are never returned
+     */
+    headers?: {
+        [key: string]: string;
+    };
+    /**
+     * Tool Approval policy governing tool calls on this Connector
+     */
+    approval_policy?: 'auto' | 'require_approval';
+    /**
+     * Whether this Connector is enabled (default true)
+     */
+    enabled?: boolean;
+};
+
+export type ConnectorResponseDto = {
+    /**
+     * Unique Connector UUID
+     */
+    id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Unique Connector slug per Owner
+     */
+    slug: string;
+    /**
+     * Display name of the Connector
+     */
+    name: string;
+    /**
+     * Connector transport tier
+     */
+    kind: 'c3_workspace' | 'mcp_http' | 'http_webhook';
+    /**
+     * Short description of the tools this Connector provides
+     */
+    description: string;
+    /**
+     * Non-secret Connector configuration metadata
+     */
+    config: {
+        [key: string]: unknown;
+    };
+    /**
+     * Names of encrypted auth headers configured on this Connector (values are never returned)
+     */
+    header_keys: Array<string>;
+    /**
+     * Tool Approval policy governing tool calls on this Connector
+     */
+    approval_policy: 'auto' | 'require_approval';
+    /**
+     * Whether this Connector is currently active
+     */
+    enabled: boolean;
+    /**
+     * Whether this Connector was seeded as a built-in station
+     */
+    is_builtin: boolean;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateConnectorDto = {
+    /**
+     * Updated display name
+     */
+    name?: string;
+    /**
+     * Updated description
+     */
+    description?: string;
+    /**
+     * Updated non-secret configuration fields
+     */
+    config?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Write-only replacement authentication headers encrypted at rest
+     */
+    headers?: {
+        [key: string]: string;
+    };
+    /**
+     * Set true to remove all stored encrypted authentication headers
+     */
+    clear_headers?: boolean;
+    /**
+     * Updated Tool Approval policy (auto or require_approval)
+     */
+    approval_policy?: 'auto' | 'require_approval';
+    /**
+     * Enable or disable this Connector
+     */
+    enabled?: boolean;
+};
+
+export type ConnectorTestResponseDto = {
+    /**
+     * Whether the live connection and discovery check succeeded
+     */
+    ok: boolean;
+    /**
+     * UUID of the tested Connector
+     */
+    connector_id: string;
+    /**
+     * Observed HTTP status code when applicable, or null on network/SSRF failure
+     */
+    status_code: number | null;
+    /**
+     * Measured probe round-trip latency in milliseconds
+     */
+    latency_ms: number;
+    /**
+     * Human-readable summary of the connection test outcome
+     */
+    message: string;
+    /**
+     * Tools discovered on this Connector during the live probe
+     */
+    tools: Array<{
+        /**
+         * Tool identifier exposed to Agents
+         */
+        name: string;
+        /**
+         * Human-readable description of what the tool does
+         */
+        description: string;
+        /**
+         * Whether the tool performs a write or external side effect
+         */
+        mutating: boolean;
+        /**
+         * JSON Schema describing tool input arguments
+         */
+        parameters_schema: {
+            [key: string]: unknown;
+        };
+    }>;
+};
+
+export type OwnerLlmSettingsResponseDto = {
+    /**
+     * Active LLM provider for this Owner
+     */
+    provider: 'mock' | 'openai_compatible';
+    /**
+     * Configured OpenAI-compatible base URL (empty for provider default)
+     */
+    base_url: string;
+    /**
+     * Active model identifier
+     */
+    model: string;
+    /**
+     * Whether a BYOK or server API key is configured (plaintext is never returned)
+     */
+    has_api_key: boolean;
+    /**
+     * Non-reversible masked suffix of the configured API key, or null when unset
+     */
+    masked_api_key: string | null;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateOwnerLlmSettingsDto = {
+    /**
+     * LLM provider mode: deterministic mock or live OpenAI-compatible endpoint
+     */
+    provider: 'mock' | 'openai_compatible';
+    /**
+     * Optional OpenAI-compatible base URL (e.g. OpenAI, OpenRouter, or Ollama)
+     */
+    base_url?: string;
+    /**
+     * Model identifier to use for Agent Runs
+     */
+    model: string;
+    /**
+     * Write-only BYOK API key encrypted at rest with AES-256-GCM; omit to keep the current stored key
+     */
+    api_key?: string;
+    /**
+     * Set true to remove the stored encrypted BYOK API key
+     */
+    clear_api_key?: boolean;
+};
+
+export type AgentThreadListResponseDto = {
+    /**
+     * Owner-scoped Agent Threads ordered most recently updated first
+     */
+    items: Array<{
+        /**
+         * Unique Agent Thread UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Display title of the Agent Thread
+         */
+        title: string;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last activity timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type CreateAgentThreadDto = {
+    /**
+     * Optional display title for the Agent Thread
+     */
+    title?: string;
+};
+
+export type AgentThreadResponseDto = {
+    /**
+     * Unique Agent Thread UUID
+     */
+    id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Display title of the Agent Thread
+     */
+    title: string;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last activity timestamp
+     */
+    updated_at: string;
+};
+
+export type AgentThreadDetailResponseDto = {
+    thread: {
+        /**
+         * Unique Agent Thread UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Display title of the Agent Thread
+         */
+        title: string;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last activity timestamp
+         */
+        updated_at: string;
+    };
+    messages: Array<{
+        /**
+         * Unique Agent Message UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Associated Agent Run UUID, if any
+         */
+        run_id: string | null;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Sender role in the Agent Thread
+         */
+        role: 'owner' | 'agent' | 'system' | 'tool';
+        /**
+         * Sending Agent UUID for agent messages
+         */
+        agent_id: string | null;
+        /**
+         * Target Agent UUID for directed messages or handoffs
+         */
+        target_agent_id: string | null;
+        /**
+         * Sending Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Agent @handle without leading @
+         */
+        target_agent_handle: string | null;
+        /**
+         * Markdown message body
+         */
+        content: string;
+        /**
+         * Structured message metadata (mentions, active skills, token counts)
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+    runs: Array<{
+        /**
+         * Unique Agent Run UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * UUID of the initial specialist Agent handling this run
+         */
+        root_agent_id: string | null;
+        /**
+         * Current lifecycle status of the Agent Run
+         */
+        status: 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Skill handles explicitly invoked for this Agent Run
+         */
+        active_skill_handles: Array<string>;
+        /**
+         * Configured maximum Agent Handoff depth
+         */
+        max_hops: number;
+        /**
+         * Configured maximum step count budget
+         */
+        max_steps: number;
+        /**
+         * Number of Agent Handoffs executed so far
+         */
+        hop_count: number;
+        /**
+         * Number of orchestration steps executed so far
+         */
+        step_count: number;
+        /**
+         * Guardrail, cancellation, or error reason when non-empty
+         */
+        error_message: string;
+        /**
+         * UTC start timestamp, or null while queued
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp, or null while active
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+    steps: Array<{
+        /**
+         * Unique Agent Run Step UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Zero-based execution order within the Agent Run
+         */
+        sequence: number;
+        /**
+         * Category of execution step recorded in the Live Trace
+         */
+        step_type: 'agent_turn' | 'handoff' | 'sub_agent_fanout' | 'tool_call' | 'approval_gate' | 'guardrail' | 'error';
+        /**
+         * Acting Agent UUID, if applicable
+         */
+        agent_id: string | null;
+        /**
+         * Receiving Agent UUID for handoff steps
+         */
+        target_agent_id: string | null;
+        /**
+         * Acting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Receiving Agent @handle without leading @
+         */
+        target_agent_handle: string | null;
+        /**
+         * Connector UUID for tool call steps
+         */
+        connector_id: string | null;
+        /**
+         * Tool name invoked during this step, if any
+         */
+        tool_name: string;
+        /**
+         * Structured step input summary
+         */
+        input: {
+            [key: string]: unknown;
+        };
+        /**
+         * Structured step output summary
+         */
+        output: {
+            [key: string]: unknown;
+        };
+        /**
+         * Measured step execution latency in milliseconds
+         */
+        latency_ms: number;
+        /**
+         * Reported or estimated token count for this step
+         */
+        token_count: number;
+        /**
+         * Step outcome status
+         */
+        status: 'running' | 'completed' | 'failed' | 'cancelled' | 'awaiting_approval';
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+    sub_agent_spans: Array<{
+        /**
+         * Unique Sub-Agent Span UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Parent Agent UUID that spawned this Sub-Agent
+         */
+        parent_agent_id: string | null;
+        /**
+         * Parent Agent @handle without leading @
+         */
+        parent_agent_handle: string | null;
+        /**
+         * Display label of the ephemeral Sub-Agent worker
+         */
+        label: string;
+        /**
+         * Isolated sub-task assigned to this Sub-Agent
+         */
+        task: string;
+        /**
+         * Lifecycle status of the Sub-Agent Span
+         */
+        status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Structured finding rolled back to the parent Agent
+         */
+        result_text: string;
+        /**
+         * Execution metadata for this Sub-Agent Span
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC start timestamp
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+    tool_approvals: Array<{
+        /**
+         * Unique Tool Approval UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Requesting Agent UUID
+         */
+        agent_id: string | null;
+        /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Connector UUID
+         */
+        connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
+        /**
+         * Name of the tool awaiting or granted approval
+         */
+        tool_name: string;
+        /**
+         * Tool call arguments presented for Owner approval
+         */
+        arguments: {
+            [key: string]: unknown;
+        };
+        /**
+         * Approval decision status
+         */
+        status: 'pending' | 'approved' | 'rejected';
+        /**
+         * Optional Owner decision note
+         */
+        decision_note: string;
+        /**
+         * Tool execution result once approved and executed
+         */
+        result: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC timestamp of Owner decision
+         */
+        decided_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+};
+
+export type StartAgentRunDto = {
+    /**
+     * Owner prompt message; may contain @agent mentions and /skill invocations
+     */
+    content: string;
+    /**
+     * Optional explicit root Agent @handle (leading @ optional)
+     */
+    target_agent_handle?: string;
+    /**
+     * Optional Skill handles to overlay on this Agent Run
+     */
+    skill_handles?: Array<string>;
+    /**
+     * Maximum Agent-to-Agent handoff hops permitted in this Agent Run (default 3)
+     */
+    max_hops?: number;
+    /**
+     * Maximum orchestration steps permitted in this Agent Run (default 12)
+     */
+    max_steps?: number;
+};
+
+export type StartAgentRunResponseDto = {
+    run: {
+        /**
+         * Unique Agent Run UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * UUID of the initial specialist Agent handling this run
+         */
+        root_agent_id: string | null;
+        /**
+         * Current lifecycle status of the Agent Run
+         */
+        status: 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Skill handles explicitly invoked for this Agent Run
+         */
+        active_skill_handles: Array<string>;
+        /**
+         * Configured maximum Agent Handoff depth
+         */
+        max_hops: number;
+        /**
+         * Configured maximum step count budget
+         */
+        max_steps: number;
+        /**
+         * Number of Agent Handoffs executed so far
+         */
+        hop_count: number;
+        /**
+         * Number of orchestration steps executed so far
+         */
+        step_count: number;
+        /**
+         * Guardrail, cancellation, or error reason when non-empty
+         */
+        error_message: string;
+        /**
+         * UTC start timestamp, or null while queued
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp, or null while active
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+    owner_message: {
+        /**
+         * Unique Agent Message UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Associated Agent Run UUID, if any
+         */
+        run_id: string | null;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Sender role in the Agent Thread
+         */
+        role: 'owner' | 'agent' | 'system' | 'tool';
+        /**
+         * Sending Agent UUID for agent messages
+         */
+        agent_id: string | null;
+        /**
+         * Target Agent UUID for directed messages or handoffs
+         */
+        target_agent_id: string | null;
+        /**
+         * Sending Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Agent @handle without leading @
+         */
+        target_agent_handle: string | null;
+        /**
+         * Markdown message body
+         */
+        content: string;
+        /**
+         * Structured message metadata (mentions, active skills, token counts)
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    };
+};
+
+export type AgentRunEventDto = {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'run_started';
+    root_agent_handle: string;
+    active_skill_handles: Array<string>;
+    max_hops: number;
+    max_steps: number;
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'agent_state';
+    agent_handle: string;
+    state: 'idle' | 'thinking' | 'responding' | 'handoff' | 'delegating' | 'using_tool' | 'awaiting_approval' | 'done' | 'error';
+    detail: string;
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'token_delta';
+    agent_handle: string;
+    message_id: string;
+    delta: string;
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'message_created';
+    message: {
+        /**
+         * Unique Agent Message UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Associated Agent Run UUID, if any
+         */
+        run_id: string | null;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Sender role in the Agent Thread
+         */
+        role: 'owner' | 'agent' | 'system' | 'tool';
+        /**
+         * Sending Agent UUID for agent messages
+         */
+        agent_id: string | null;
+        /**
+         * Target Agent UUID for directed messages or handoffs
+         */
+        target_agent_id: string | null;
+        /**
+         * Sending Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Agent @handle without leading @
+         */
+        target_agent_handle: string | null;
+        /**
+         * Markdown message body
+         */
+        content: string;
+        /**
+         * Structured message metadata (mentions, active skills, token counts)
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    };
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'handoff';
+    from_agent_handle: string;
+    to_agent_handle: string;
+    reason: string;
+    hop_count: number;
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'sub_agent_spawned';
+    span: {
+        /**
+         * Unique Sub-Agent Span UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Parent Agent UUID that spawned this Sub-Agent
+         */
+        parent_agent_id: string | null;
+        /**
+         * Parent Agent @handle without leading @
+         */
+        parent_agent_handle: string | null;
+        /**
+         * Display label of the ephemeral Sub-Agent worker
+         */
+        label: string;
+        /**
+         * Isolated sub-task assigned to this Sub-Agent
+         */
+        task: string;
+        /**
+         * Lifecycle status of the Sub-Agent Span
+         */
+        status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Structured finding rolled back to the parent Agent
+         */
+        result_text: string;
+        /**
+         * Execution metadata for this Sub-Agent Span
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC start timestamp
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    };
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'sub_agent_updated';
+    span: {
+        /**
+         * Unique Sub-Agent Span UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Parent Agent UUID that spawned this Sub-Agent
+         */
+        parent_agent_id: string | null;
+        /**
+         * Parent Agent @handle without leading @
+         */
+        parent_agent_handle: string | null;
+        /**
+         * Display label of the ephemeral Sub-Agent worker
+         */
+        label: string;
+        /**
+         * Isolated sub-task assigned to this Sub-Agent
+         */
+        task: string;
+        /**
+         * Lifecycle status of the Sub-Agent Span
+         */
+        status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Structured finding rolled back to the parent Agent
+         */
+        result_text: string;
+        /**
+         * Execution metadata for this Sub-Agent Span
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC start timestamp
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    };
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'step_recorded';
+    step: {
+        /**
+         * Unique Agent Run Step UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Zero-based execution order within the Agent Run
+         */
+        sequence: number;
+        /**
+         * Category of execution step recorded in the Live Trace
+         */
+        step_type: 'agent_turn' | 'handoff' | 'sub_agent_fanout' | 'tool_call' | 'approval_gate' | 'guardrail' | 'error';
+        /**
+         * Acting Agent UUID, if applicable
+         */
+        agent_id: string | null;
+        /**
+         * Receiving Agent UUID for handoff steps
+         */
+        target_agent_id: string | null;
+        /**
+         * Acting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Receiving Agent @handle without leading @
+         */
+        target_agent_handle: string | null;
+        /**
+         * Connector UUID for tool call steps
+         */
+        connector_id: string | null;
+        /**
+         * Tool name invoked during this step, if any
+         */
+        tool_name: string;
+        /**
+         * Structured step input summary
+         */
+        input: {
+            [key: string]: unknown;
+        };
+        /**
+         * Structured step output summary
+         */
+        output: {
+            [key: string]: unknown;
+        };
+        /**
+         * Measured step execution latency in milliseconds
+         */
+        latency_ms: number;
+        /**
+         * Reported or estimated token count for this step
+         */
+        token_count: number;
+        /**
+         * Step outcome status
+         */
+        status: 'running' | 'completed' | 'failed' | 'cancelled' | 'awaiting_approval';
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    };
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'tool_call';
+    agent_handle: string;
+    connector_slug: string;
+    connector_kind?: 'c3_workspace' | 'mcp_http' | 'http_webhook';
+    tool_name: string;
+    status: 'running' | 'completed' | 'failed' | 'cancelled' | 'awaiting_approval';
+    summary: string;
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'approval_requested';
+    approval: {
+        /**
+         * Unique Tool Approval UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Requesting Agent UUID
+         */
+        agent_id: string | null;
+        /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Connector UUID
+         */
+        connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
+        /**
+         * Name of the tool awaiting or granted approval
+         */
+        tool_name: string;
+        /**
+         * Tool call arguments presented for Owner approval
+         */
+        arguments: {
+            [key: string]: unknown;
+        };
+        /**
+         * Approval decision status
+         */
+        status: 'pending' | 'approved' | 'rejected';
+        /**
+         * Optional Owner decision note
+         */
+        decision_note: string;
+        /**
+         * Tool execution result once approved and executed
+         */
+        result: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC timestamp of Owner decision
+         */
+        decided_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    };
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'approval_resolved';
+    approval: {
+        /**
+         * Unique Tool Approval UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Requesting Agent UUID
+         */
+        agent_id: string | null;
+        /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Connector UUID
+         */
+        connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
+        /**
+         * Name of the tool awaiting or granted approval
+         */
+        tool_name: string;
+        /**
+         * Tool call arguments presented for Owner approval
+         */
+        arguments: {
+            [key: string]: unknown;
+        };
+        /**
+         * Approval decision status
+         */
+        status: 'pending' | 'approved' | 'rejected';
+        /**
+         * Optional Owner decision note
+         */
+        decision_note: string;
+        /**
+         * Tool execution result once approved and executed
+         */
+        result: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC timestamp of Owner decision
+         */
+        decided_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    };
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'run_completed';
+    run: {
+        /**
+         * Unique Agent Run UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * UUID of the initial specialist Agent handling this run
+         */
+        root_agent_id: string | null;
+        /**
+         * Current lifecycle status of the Agent Run
+         */
+        status: 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Skill handles explicitly invoked for this Agent Run
+         */
+        active_skill_handles: Array<string>;
+        /**
+         * Configured maximum Agent Handoff depth
+         */
+        max_hops: number;
+        /**
+         * Configured maximum step count budget
+         */
+        max_steps: number;
+        /**
+         * Number of Agent Handoffs executed so far
+         */
+        hop_count: number;
+        /**
+         * Number of orchestration steps executed so far
+         */
+        step_count: number;
+        /**
+         * Guardrail, cancellation, or error reason when non-empty
+         */
+        error_message: string;
+        /**
+         * UTC start timestamp, or null while queued
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp, or null while active
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'run_cancelled';
+    run: {
+        /**
+         * Unique Agent Run UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * UUID of the initial specialist Agent handling this run
+         */
+        root_agent_id: string | null;
+        /**
+         * Current lifecycle status of the Agent Run
+         */
+        status: 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Skill handles explicitly invoked for this Agent Run
+         */
+        active_skill_handles: Array<string>;
+        /**
+         * Configured maximum Agent Handoff depth
+         */
+        max_hops: number;
+        /**
+         * Configured maximum step count budget
+         */
+        max_steps: number;
+        /**
+         * Number of Agent Handoffs executed so far
+         */
+        hop_count: number;
+        /**
+         * Number of orchestration steps executed so far
+         */
+        step_count: number;
+        /**
+         * Guardrail, cancellation, or error reason when non-empty
+         */
+        error_message: string;
+        /**
+         * UTC start timestamp, or null while queued
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp, or null while active
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+    reason: string;
+} | {
+    seq: number;
+    run_id: string;
+    thread_id: string;
+    timestamp: string;
+    type: 'run_failed';
+    run: {
+        /**
+         * Unique Agent Run UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * UUID of the initial specialist Agent handling this run
+         */
+        root_agent_id: string | null;
+        /**
+         * Current lifecycle status of the Agent Run
+         */
+        status: 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Skill handles explicitly invoked for this Agent Run
+         */
+        active_skill_handles: Array<string>;
+        /**
+         * Configured maximum Agent Handoff depth
+         */
+        max_hops: number;
+        /**
+         * Configured maximum step count budget
+         */
+        max_steps: number;
+        /**
+         * Number of Agent Handoffs executed so far
+         */
+        hop_count: number;
+        /**
+         * Number of orchestration steps executed so far
+         */
+        step_count: number;
+        /**
+         * Guardrail, cancellation, or error reason when non-empty
+         */
+        error_message: string;
+        /**
+         * UTC start timestamp, or null while queued
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp, or null while active
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+    error_message: string;
+    guardrail_triggered: boolean;
+};
+
+export type AgentRunDetailResponseDto = {
+    run: {
+        /**
+         * Unique Agent Run UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * UUID of the initial specialist Agent handling this run
+         */
+        root_agent_id: string | null;
+        /**
+         * Current lifecycle status of the Agent Run
+         */
+        status: 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Skill handles explicitly invoked for this Agent Run
+         */
+        active_skill_handles: Array<string>;
+        /**
+         * Configured maximum Agent Handoff depth
+         */
+        max_hops: number;
+        /**
+         * Configured maximum step count budget
+         */
+        max_steps: number;
+        /**
+         * Number of Agent Handoffs executed so far
+         */
+        hop_count: number;
+        /**
+         * Number of orchestration steps executed so far
+         */
+        step_count: number;
+        /**
+         * Guardrail, cancellation, or error reason when non-empty
+         */
+        error_message: string;
+        /**
+         * UTC start timestamp, or null while queued
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp, or null while active
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+    messages: Array<{
+        /**
+         * Unique Agent Message UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Thread UUID
+         */
+        thread_id: string;
+        /**
+         * Associated Agent Run UUID, if any
+         */
+        run_id: string | null;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Sender role in the Agent Thread
+         */
+        role: 'owner' | 'agent' | 'system' | 'tool';
+        /**
+         * Sending Agent UUID for agent messages
+         */
+        agent_id: string | null;
+        /**
+         * Target Agent UUID for directed messages or handoffs
+         */
+        target_agent_id: string | null;
+        /**
+         * Sending Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Agent @handle without leading @
+         */
+        target_agent_handle: string | null;
+        /**
+         * Markdown message body
+         */
+        content: string;
+        /**
+         * Structured message metadata (mentions, active skills, token counts)
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+    steps: Array<{
+        /**
+         * Unique Agent Run Step UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Zero-based execution order within the Agent Run
+         */
+        sequence: number;
+        /**
+         * Category of execution step recorded in the Live Trace
+         */
+        step_type: 'agent_turn' | 'handoff' | 'sub_agent_fanout' | 'tool_call' | 'approval_gate' | 'guardrail' | 'error';
+        /**
+         * Acting Agent UUID, if applicable
+         */
+        agent_id: string | null;
+        /**
+         * Receiving Agent UUID for handoff steps
+         */
+        target_agent_id: string | null;
+        /**
+         * Acting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Receiving Agent @handle without leading @
+         */
+        target_agent_handle: string | null;
+        /**
+         * Connector UUID for tool call steps
+         */
+        connector_id: string | null;
+        /**
+         * Tool name invoked during this step, if any
+         */
+        tool_name: string;
+        /**
+         * Structured step input summary
+         */
+        input: {
+            [key: string]: unknown;
+        };
+        /**
+         * Structured step output summary
+         */
+        output: {
+            [key: string]: unknown;
+        };
+        /**
+         * Measured step execution latency in milliseconds
+         */
+        latency_ms: number;
+        /**
+         * Reported or estimated token count for this step
+         */
+        token_count: number;
+        /**
+         * Step outcome status
+         */
+        status: 'running' | 'completed' | 'failed' | 'cancelled' | 'awaiting_approval';
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+    sub_agent_spans: Array<{
+        /**
+         * Unique Sub-Agent Span UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Parent Agent UUID that spawned this Sub-Agent
+         */
+        parent_agent_id: string | null;
+        /**
+         * Parent Agent @handle without leading @
+         */
+        parent_agent_handle: string | null;
+        /**
+         * Display label of the ephemeral Sub-Agent worker
+         */
+        label: string;
+        /**
+         * Isolated sub-task assigned to this Sub-Agent
+         */
+        task: string;
+        /**
+         * Lifecycle status of the Sub-Agent Span
+         */
+        status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+        /**
+         * Structured finding rolled back to the parent Agent
+         */
+        result_text: string;
+        /**
+         * Execution metadata for this Sub-Agent Span
+         */
+        metadata: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC start timestamp
+         */
+        started_at: string | null;
+        /**
+         * UTC completion timestamp
+         */
+        completed_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+    tool_approvals: Array<{
+        /**
+         * Unique Tool Approval UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Requesting Agent UUID
+         */
+        agent_id: string | null;
+        /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Connector UUID
+         */
+        connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
+        /**
+         * Name of the tool awaiting or granted approval
+         */
+        tool_name: string;
+        /**
+         * Tool call arguments presented for Owner approval
+         */
+        arguments: {
+            [key: string]: unknown;
+        };
+        /**
+         * Approval decision status
+         */
+        status: 'pending' | 'approved' | 'rejected';
+        /**
+         * Optional Owner decision note
+         */
+        decision_note: string;
+        /**
+         * Tool execution result once approved and executed
+         */
+        result: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC timestamp of Owner decision
+         */
+        decided_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+};
+
+export type AgentRunResponseDto = {
+    /**
+     * Unique Agent Run UUID
+     */
+    id: string;
+    /**
+     * Parent Agent Thread UUID
+     */
+    thread_id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * UUID of the initial specialist Agent handling this run
+     */
+    root_agent_id: string | null;
+    /**
+     * Current lifecycle status of the Agent Run
+     */
+    status: 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled';
+    /**
+     * Skill handles explicitly invoked for this Agent Run
+     */
+    active_skill_handles: Array<string>;
+    /**
+     * Configured maximum Agent Handoff depth
+     */
+    max_hops: number;
+    /**
+     * Configured maximum step count budget
+     */
+    max_steps: number;
+    /**
+     * Number of Agent Handoffs executed so far
+     */
+    hop_count: number;
+    /**
+     * Number of orchestration steps executed so far
+     */
+    step_count: number;
+    /**
+     * Guardrail, cancellation, or error reason when non-empty
+     */
+    error_message: string;
+    /**
+     * UTC start timestamp, or null while queued
+     */
+    started_at: string | null;
+    /**
+     * UTC completion timestamp, or null while active
+     */
+    completed_at: string | null;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type ToolApprovalListResponseDto = {
+    /**
+     * Owner-scoped Tool Approvals ordered newest first
+     */
+    items: Array<{
+        /**
+         * Unique Tool Approval UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Requesting Agent UUID
+         */
+        agent_id: string | null;
+        /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Connector UUID
+         */
+        connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
+        /**
+         * Name of the tool awaiting or granted approval
+         */
+        tool_name: string;
+        /**
+         * Tool call arguments presented for Owner approval
+         */
+        arguments: {
+            [key: string]: unknown;
+        };
+        /**
+         * Approval decision status
+         */
+        status: 'pending' | 'approved' | 'rejected';
+        /**
+         * Optional Owner decision note
+         */
+        decision_note: string;
+        /**
+         * Tool execution result once approved and executed
+         */
+        result: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC timestamp of Owner decision
+         */
+        decided_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+};
+
+export type DecideToolApprovalDto = {
+    /**
+     * Optional Owner decision note recorded on the Tool Approval
+     */
+    note?: string;
+};
+
+export type ToolApprovalResponseDto = {
+    /**
+     * Unique Tool Approval UUID
+     */
+    id: string;
+    /**
+     * Parent Agent Run UUID
+     */
+    run_id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Requesting Agent UUID
+     */
+    agent_id: string | null;
+    /**
+     * Requesting Agent @handle without leading @
+     */
+    agent_handle: string | null;
+    /**
+     * Target Connector UUID
+     */
+    connector_id: string | null;
+    /**
+     * Target Connector slug
+     */
+    connector_slug: string | null;
+    /**
+     * Target Connector display name
+     */
+    connector_name: string | null;
+    /**
+     * Name of the tool awaiting or granted approval
+     */
+    tool_name: string;
+    /**
+     * Tool call arguments presented for Owner approval
+     */
+    arguments: {
+        [key: string]: unknown;
+    };
+    /**
+     * Approval decision status
+     */
+    status: 'pending' | 'approved' | 'rejected';
+    /**
+     * Optional Owner decision note
+     */
+    decision_note: string;
+    /**
+     * Tool execution result once approved and executed
+     */
+    result: {
+        [key: string]: unknown;
+    };
+    /**
+     * UTC timestamp of Owner decision
+     */
+    decided_at: string | null;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+};
+
 export type BadRequestProblem = {
     /**
      * HTTP status phrase
@@ -1873,3 +4259,1569 @@ export type DeleteNoteAttachmentResponses = {
 };
 
 export type DeleteNoteAttachmentResponse = DeleteNoteAttachmentResponses[keyof DeleteNoteAttachmentResponses];
+
+export type ListAgentsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agents';
+};
+
+export type ListAgentsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListAgentsError = ListAgentsErrors[keyof ListAgentsErrors];
+
+export type ListAgentsResponses = {
+    200: AgentListResponseDto;
+};
+
+export type ListAgentsResponse = ListAgentsResponses[keyof ListAgentsResponses];
+
+export type CreateAgentData = {
+    body: CreateAgentDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agents';
+};
+
+export type CreateAgentErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CreateAgentError = CreateAgentErrors[keyof CreateAgentErrors];
+
+export type CreateAgentResponses = {
+    201: AgentResponseDto;
+};
+
+export type CreateAgentResponse = CreateAgentResponses[keyof CreateAgentResponses];
+
+export type DeleteAgentData = {
+    body?: never;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}';
+};
+
+export type DeleteAgentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteAgentError = DeleteAgentErrors[keyof DeleteAgentErrors];
+
+export type DeleteAgentResponses = {
+    /**
+     * Agent deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteAgentResponse = DeleteAgentResponses[keyof DeleteAgentResponses];
+
+export type UpdateAgentData = {
+    body: UpdateAgentDto;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}';
+};
+
+export type UpdateAgentErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateAgentError = UpdateAgentErrors[keyof UpdateAgentErrors];
+
+export type UpdateAgentResponses = {
+    200: AgentResponseDto;
+};
+
+export type UpdateAgentResponse = UpdateAgentResponses[keyof UpdateAgentResponses];
+
+export type SetAgentSkillsData = {
+    body: SetAgentSkillsDto;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}/skills';
+};
+
+export type SetAgentSkillsErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type SetAgentSkillsError = SetAgentSkillsErrors[keyof SetAgentSkillsErrors];
+
+export type SetAgentSkillsResponses = {
+    200: AgentResponseDto;
+};
+
+export type SetAgentSkillsResponse = SetAgentSkillsResponses[keyof SetAgentSkillsResponses];
+
+export type UnequipAgentSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}/skills/{skillId}';
+};
+
+export type UnequipAgentSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UnequipAgentSkillError = UnequipAgentSkillErrors[keyof UnequipAgentSkillErrors];
+
+export type UnequipAgentSkillResponses = {
+    200: AgentResponseDto;
+};
+
+export type UnequipAgentSkillResponse = UnequipAgentSkillResponses[keyof UnequipAgentSkillResponses];
+
+export type EquipAgentSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}/skills/{skillId}';
+};
+
+export type EquipAgentSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type EquipAgentSkillError = EquipAgentSkillErrors[keyof EquipAgentSkillErrors];
+
+export type EquipAgentSkillResponses = {
+    200: AgentResponseDto;
+};
+
+export type EquipAgentSkillResponse = EquipAgentSkillResponses[keyof EquipAgentSkillResponses];
+
+export type ListSkillsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/skills';
+};
+
+export type ListSkillsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListSkillsError = ListSkillsErrors[keyof ListSkillsErrors];
+
+export type ListSkillsResponses = {
+    200: SkillListResponseDto;
+};
+
+export type ListSkillsResponse = ListSkillsResponses[keyof ListSkillsResponses];
+
+export type CreateSkillData = {
+    body: CreateSkillDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/skills';
+};
+
+export type CreateSkillErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CreateSkillError = CreateSkillErrors[keyof CreateSkillErrors];
+
+export type CreateSkillResponses = {
+    201: SkillResponseDto;
+};
+
+export type CreateSkillResponse = CreateSkillResponses[keyof CreateSkillResponses];
+
+export type DeleteSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}';
+};
+
+export type DeleteSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteSkillError = DeleteSkillErrors[keyof DeleteSkillErrors];
+
+export type DeleteSkillResponses = {
+    /**
+     * Custom Skill deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteSkillResponse = DeleteSkillResponses[keyof DeleteSkillResponses];
+
+export type GetSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}';
+};
+
+export type GetSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type GetSkillError = GetSkillErrors[keyof GetSkillErrors];
+
+export type GetSkillResponses = {
+    200: SkillResponseDto;
+};
+
+export type GetSkillResponse = GetSkillResponses[keyof GetSkillResponses];
+
+export type UpdateSkillData = {
+    body: UpdateSkillDto;
+    path: {
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}';
+};
+
+export type UpdateSkillErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateSkillError = UpdateSkillErrors[keyof UpdateSkillErrors];
+
+export type UpdateSkillResponses = {
+    200: SkillResponseDto;
+};
+
+export type UpdateSkillResponse = UpdateSkillResponses[keyof UpdateSkillResponses];
+
+export type ResetSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Starter Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}/reset';
+};
+
+export type ResetSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ResetSkillError = ResetSkillErrors[keyof ResetSkillErrors];
+
+export type ResetSkillResponses = {
+    200: SkillResponseDto;
+};
+
+export type ResetSkillResponse = ResetSkillResponses[keyof ResetSkillResponses];
+
+export type ListConnectorsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/connectors';
+};
+
+export type ListConnectorsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListConnectorsError = ListConnectorsErrors[keyof ListConnectorsErrors];
+
+export type ListConnectorsResponses = {
+    200: ConnectorListResponseDto;
+};
+
+export type ListConnectorsResponse = ListConnectorsResponses[keyof ListConnectorsResponses];
+
+export type CreateConnectorData = {
+    body: CreateConnectorDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/connectors';
+};
+
+export type CreateConnectorErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CreateConnectorError = CreateConnectorErrors[keyof CreateConnectorErrors];
+
+export type CreateConnectorResponses = {
+    201: ConnectorResponseDto;
+};
+
+export type CreateConnectorResponse = CreateConnectorResponses[keyof CreateConnectorResponses];
+
+export type DeleteConnectorData = {
+    body?: never;
+    path: {
+        /**
+         * Connector UUID
+         */
+        connectorId: string;
+    };
+    query?: never;
+    url: '/api/v1/connectors/{connectorId}';
+};
+
+export type DeleteConnectorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteConnectorError = DeleteConnectorErrors[keyof DeleteConnectorErrors];
+
+export type DeleteConnectorResponses = {
+    /**
+     * Connector deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteConnectorResponse = DeleteConnectorResponses[keyof DeleteConnectorResponses];
+
+export type UpdateConnectorData = {
+    body: UpdateConnectorDto;
+    path: {
+        /**
+         * Connector UUID
+         */
+        connectorId: string;
+    };
+    query?: never;
+    url: '/api/v1/connectors/{connectorId}';
+};
+
+export type UpdateConnectorErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateConnectorError = UpdateConnectorErrors[keyof UpdateConnectorErrors];
+
+export type UpdateConnectorResponses = {
+    200: ConnectorResponseDto;
+};
+
+export type UpdateConnectorResponse = UpdateConnectorResponses[keyof UpdateConnectorResponses];
+
+export type TestConnectorData = {
+    body?: never;
+    path: {
+        /**
+         * Connector UUID
+         */
+        connectorId: string;
+    };
+    query?: never;
+    url: '/api/v1/connectors/{connectorId}/test';
+};
+
+export type TestConnectorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type TestConnectorError = TestConnectorErrors[keyof TestConnectorErrors];
+
+export type TestConnectorResponses = {
+    200: ConnectorTestResponseDto;
+};
+
+export type TestConnectorResponse = TestConnectorResponses[keyof TestConnectorResponses];
+
+export type GetOwnerLlmSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agent-settings/llm';
+};
+
+export type GetOwnerLlmSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type GetOwnerLlmSettingsError = GetOwnerLlmSettingsErrors[keyof GetOwnerLlmSettingsErrors];
+
+export type GetOwnerLlmSettingsResponses = {
+    200: OwnerLlmSettingsResponseDto;
+};
+
+export type GetOwnerLlmSettingsResponse = GetOwnerLlmSettingsResponses[keyof GetOwnerLlmSettingsResponses];
+
+export type UpdateOwnerLlmSettingsData = {
+    body: UpdateOwnerLlmSettingsDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agent-settings/llm';
+};
+
+export type UpdateOwnerLlmSettingsErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateOwnerLlmSettingsError = UpdateOwnerLlmSettingsErrors[keyof UpdateOwnerLlmSettingsErrors];
+
+export type UpdateOwnerLlmSettingsResponses = {
+    200: OwnerLlmSettingsResponseDto;
+};
+
+export type UpdateOwnerLlmSettingsResponse = UpdateOwnerLlmSettingsResponses[keyof UpdateOwnerLlmSettingsResponses];
+
+export type ListAgentThreadsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agent-threads';
+};
+
+export type ListAgentThreadsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListAgentThreadsError = ListAgentThreadsErrors[keyof ListAgentThreadsErrors];
+
+export type ListAgentThreadsResponses = {
+    200: AgentThreadListResponseDto;
+};
+
+export type ListAgentThreadsResponse = ListAgentThreadsResponses[keyof ListAgentThreadsResponses];
+
+export type CreateAgentThreadData = {
+    body: CreateAgentThreadDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/agent-threads';
+};
+
+export type CreateAgentThreadErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CreateAgentThreadError = CreateAgentThreadErrors[keyof CreateAgentThreadErrors];
+
+export type CreateAgentThreadResponses = {
+    201: AgentThreadResponseDto;
+};
+
+export type CreateAgentThreadResponse = CreateAgentThreadResponses[keyof CreateAgentThreadResponses];
+
+export type DeleteAgentThreadData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Thread UUID
+         */
+        threadId: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-threads/{threadId}';
+};
+
+export type DeleteAgentThreadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteAgentThreadError = DeleteAgentThreadErrors[keyof DeleteAgentThreadErrors];
+
+export type DeleteAgentThreadResponses = {
+    /**
+     * Agent Thread deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteAgentThreadResponse = DeleteAgentThreadResponses[keyof DeleteAgentThreadResponses];
+
+export type GetAgentThreadData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Thread UUID
+         */
+        threadId: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-threads/{threadId}';
+};
+
+export type GetAgentThreadErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type GetAgentThreadError = GetAgentThreadErrors[keyof GetAgentThreadErrors];
+
+export type GetAgentThreadResponses = {
+    200: AgentThreadDetailResponseDto;
+};
+
+export type GetAgentThreadResponse = GetAgentThreadResponses[keyof GetAgentThreadResponses];
+
+export type StartAgentRunData = {
+    body: StartAgentRunDto;
+    path: {
+        /**
+         * Agent Thread UUID
+         */
+        threadId: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-threads/{threadId}/runs';
+};
+
+export type StartAgentRunErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type StartAgentRunError = StartAgentRunErrors[keyof StartAgentRunErrors];
+
+export type StartAgentRunResponses = {
+    201: StartAgentRunResponseDto;
+};
+
+export type StartAgentRunResponse = StartAgentRunResponses[keyof StartAgentRunResponses];
+
+export type GetAgentRunData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Run UUID
+         */
+        runId: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-runs/{runId}';
+};
+
+export type GetAgentRunErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type GetAgentRunError = GetAgentRunErrors[keyof GetAgentRunErrors];
+
+export type GetAgentRunResponses = {
+    200: AgentRunDetailResponseDto;
+};
+
+export type GetAgentRunResponse = GetAgentRunResponses[keyof GetAgentRunResponses];
+
+export type CancelAgentRunData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Run UUID
+         */
+        runId: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-runs/{runId}/cancel';
+};
+
+export type CancelAgentRunErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CancelAgentRunError = CancelAgentRunErrors[keyof CancelAgentRunErrors];
+
+export type CancelAgentRunResponses = {
+    200: AgentRunResponseDto;
+};
+
+export type CancelAgentRunResponse = CancelAgentRunResponses[keyof CancelAgentRunResponses];
+
+export type StreamAgentRunEventsData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Run UUID
+         */
+        runId: string;
+    };
+    query?: never;
+    url: '/api/v1/agent-runs/{runId}/events';
+};
+
+export type StreamAgentRunEventsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type StreamAgentRunEventsError = StreamAgentRunEventsErrors[keyof StreamAgentRunEventsErrors];
+
+export type StreamAgentRunEventsResponses = {
+    /**
+     * Server-Sent Events stream for the requested Owner-scoped Agent Run
+     */
+    200: AgentRunEventDto;
+};
+
+export type StreamAgentRunEventsResponse = StreamAgentRunEventsResponses[keyof StreamAgentRunEventsResponses];
+
+export type ListToolApprovalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional Agent Run UUID filter
+         */
+        run_id?: string;
+        /**
+         * Optional status filter (pending, approved, or rejected)
+         */
+        status?: 'pending' | 'approved' | 'rejected';
+    };
+    url: '/api/v1/tool-approvals';
+};
+
+export type ListToolApprovalsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListToolApprovalsError = ListToolApprovalsErrors[keyof ListToolApprovalsErrors];
+
+export type ListToolApprovalsResponses = {
+    200: ToolApprovalListResponseDto;
+};
+
+export type ListToolApprovalsResponse = ListToolApprovalsResponses[keyof ListToolApprovalsResponses];
+
+export type ApproveToolApprovalData = {
+    body: DecideToolApprovalDto;
+    headers: {
+        /**
+         * Required idempotency key preventing duplicate tool execution on retries.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Tool Approval UUID
+         */
+        approvalId: string;
+    };
+    query?: never;
+    url: '/api/v1/tool-approvals/{approvalId}/approve';
+};
+
+export type ApproveToolApprovalErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ApproveToolApprovalError = ApproveToolApprovalErrors[keyof ApproveToolApprovalErrors];
+
+export type ApproveToolApprovalResponses = {
+    200: ToolApprovalResponseDto;
+};
+
+export type ApproveToolApprovalResponse = ApproveToolApprovalResponses[keyof ApproveToolApprovalResponses];
+
+export type RejectToolApprovalData = {
+    body: DecideToolApprovalDto;
+    headers: {
+        /**
+         * Required idempotency key preventing duplicate approval decisions on retries.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Tool Approval UUID
+         */
+        approvalId: string;
+    };
+    query?: never;
+    url: '/api/v1/tool-approvals/{approvalId}/reject';
+};
+
+export type RejectToolApprovalErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type RejectToolApprovalError = RejectToolApprovalErrors[keyof RejectToolApprovalErrors];
+
+export type RejectToolApprovalResponses = {
+    200: ToolApprovalResponseDto;
+};
+
+export type RejectToolApprovalResponse = RejectToolApprovalResponses[keyof RejectToolApprovalResponses];

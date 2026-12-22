@@ -1,5 +1,8 @@
 {
   "layout_title": "C3 Notes",
   "layout_description": "Keep private Notes and read them anywhere.",
-  "layout_language": "Language"
+  "layout_language": "Language",
+  "layout_nav_label": "Primary navigation",
+  "layout_notes_nav": "Notes",
+  "layout_agents_nav": "Agent HQ"
 }

@@ -7,6 +7,19 @@ export const AUTH_PROVIDER_CLERK = 'clerk' as const;
 
 export type AuthProvider = typeof AUTH_PROVIDER_LOCAL | typeof AUTH_PROVIDER_CLERK;
 
+export const AI_PROVIDER_MOCK = 'mock' as const;
+export const AI_PROVIDER_OPENAI_COMPATIBLE = 'openai_compatible' as const;
+
+export type AiProvider = typeof AI_PROVIDER_MOCK | typeof AI_PROVIDER_OPENAI_COMPATIBLE;
+
+/**
+ * Local-development fallback encryption key for Agent HQ write-only secrets.
+ * Override AGENT_ENCRYPTION_KEY in production deployments with a high-entropy 32+ byte secret.
+ */
+export const DEFAULT_AGENT_ENCRYPTION_KEY = 'dev-only-agent-encryption-key-change-me-32b';
+export const MIN_PRODUCTION_AGENT_ENCRYPTION_KEY_BYTES = 32;
+export const DEFAULT_AI_MODEL = 'gpt-4o-mini';
+
 /**
  * Local-development fallback secret.
  * Production startup rejects this value when AUTH_PROVIDER=local so weak defaults never reach prod.
@@ -226,6 +239,12 @@ export const rawEnvSchema = z.object({
   ATTACHMENT_PENDING_TTL: durationEnv('24h'),
   ATTACHMENT_CLEANUP_INTERVAL: durationEnv('1h'),
 
+  AI_PROVIDER: z.string().optional().default(AI_PROVIDER_MOCK),
+  AI_BASE_URL: z.string().optional().default(''),
+  AI_MODEL: z.string().optional().default(DEFAULT_AI_MODEL),
+  AI_API_KEY: z.string().optional().default(''),
+  AGENT_ENCRYPTION_KEY: z.string().optional().default(DEFAULT_AGENT_ENCRYPTION_KEY),
+
   FEATURE_FLAGS: z
     .string()
     .optional()
@@ -289,6 +308,12 @@ export interface AppConfig {
   readonly s3ForcePathStyle: boolean;
   readonly attachmentPendingTtlMs: number;
   readonly attachmentCleanupIntervalMs: number;
+
+  readonly aiProvider: AiProvider;
+  readonly aiBaseUrl: string;
+  readonly aiModel: string;
+  readonly aiApiKey: string;
+  readonly agentEncryptionKey: string;
 
   readonly featureFlags: FeatureFlagOverrides;
 }
@@ -425,6 +450,50 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     );
   }
 
+  const aiProviderRaw = parsed.AI_PROVIDER.trim().toLowerCase().replace(/-/g, '_');
+  let aiProvider: AiProvider;
+  if (aiProviderRaw === AI_PROVIDER_MOCK) {
+    aiProvider = AI_PROVIDER_MOCK;
+  } else if (aiProviderRaw === AI_PROVIDER_OPENAI_COMPATIBLE) {
+    aiProvider = AI_PROVIDER_OPENAI_COMPATIBLE;
+  } else {
+    throw new Error(
+      `unsupported AI_PROVIDER "${aiProviderRaw}" (expected "${AI_PROVIDER_MOCK}" or "${AI_PROVIDER_OPENAI_COMPATIBLE}")`,
+    );
+  }
+
+  const aiBaseUrl = parsed.AI_BASE_URL.trim().replace(/\/+$/, '');
+  if (aiBaseUrl !== '') {
+    let parsedAiUrl: URL;
+    try {
+      parsedAiUrl = new URL(aiBaseUrl);
+    } catch {
+      throw new Error(`AI_BASE_URL must be a valid http(s) URL (got "${aiBaseUrl}")`);
+    }
+    if (parsedAiUrl.protocol !== 'http:' && parsedAiUrl.protocol !== 'https:') {
+      throw new Error(
+        `AI_BASE_URL must use http or https protocol (got "${parsedAiUrl.protocol}")`,
+      );
+    }
+  }
+
+  const aiModel = parsed.AI_MODEL.trim() || DEFAULT_AI_MODEL;
+  const aiApiKey = parsed.AI_API_KEY.trim();
+  const rawAgentEncryptionKey = parsed.AGENT_ENCRYPTION_KEY.trim();
+  if (parsed.APP_ENV === 'production') {
+    const keyBytes = Buffer.byteLength(rawAgentEncryptionKey, 'utf8');
+    if (
+      rawAgentEncryptionKey === '' ||
+      rawAgentEncryptionKey === DEFAULT_AGENT_ENCRYPTION_KEY ||
+      keyBytes < MIN_PRODUCTION_AGENT_ENCRYPTION_KEY_BYTES
+    ) {
+      throw new Error(
+        `AGENT_ENCRYPTION_KEY must be set to a strong secret of at least ${MIN_PRODUCTION_AGENT_ENCRYPTION_KEY_BYTES} bytes in production`,
+      );
+    }
+  }
+  const agentEncryptionKey = rawAgentEncryptionKey || DEFAULT_AGENT_ENCRYPTION_KEY;
+
   return {
     appEnv: parsed.APP_ENV,
     sentryDsn: parsed.SENTRY_DSN,
@@ -480,6 +549,12 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     s3ForcePathStyle: parsed.S3_FORCE_PATH_STYLE,
     attachmentPendingTtlMs: parsed.ATTACHMENT_PENDING_TTL,
     attachmentCleanupIntervalMs: parsed.ATTACHMENT_CLEANUP_INTERVAL,
+
+    aiProvider,
+    aiBaseUrl,
+    aiModel,
+    aiApiKey,
+    agentEncryptionKey,
 
     featureFlags: parsed.FEATURE_FLAGS,
   };

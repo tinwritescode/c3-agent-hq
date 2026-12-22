@@ -19,6 +19,7 @@
   "dependencies": {
     "@c3/api-contract": "workspace:*",
     "@c3/web-data-access": "workspace:*",
+    "@c3/web-feature-agents": "workspace:*",
     "@c3/web-feature-attachments": "workspace:*",
     "@c3/web-feature-export": "workspace:*",
     "@c3/web-feature-import": "workspace:*",
