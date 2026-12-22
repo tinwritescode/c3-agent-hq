@@ -12,7 +12,23 @@
 [![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16+-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![OpenAPI 3.1](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539?logo=openapiinitiative&logoColor=white)](http://localhost:8080/openapi.json)
 
+<br />
+
+<img src="docs/images/pixel-agent-hq-office.png" alt="C3 Agent HQ interactive Pixel Top-Down Office with live SSE handoffs and amber HITL Tool Approval alert" width="100%" />
+
 </div>
+
+---
+
+## Screenshots
+
+|                                Multi-Agent Handoffs & HITL Tool Approval                                |                                 Parallel Sub-Agents & Live Trace (Dark Mode)                                  |
+| :-----------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------: |
+| ![Multi-Agent Handoffs and HITL Tool Approval card in Mission Chat](docs/images/hitl-tool-approval.png) | ![Parallel Sub-Agent Architecture Audit and Live Trace in dark mode](docs/images/parallel-subagents-dark.png) |
+
+|                                       First-Class `SKILL.md` Skill Shelf & Agent Equipping                                        |
+| :-------------------------------------------------------------------------------------------------------------------------------: |
+| ![SKILL.md Skill Shelf with frontmatter, allowed tools, and persistent Agent equipping](docs/images/skills-connectors-drawer.png) |
 
 ---
 
