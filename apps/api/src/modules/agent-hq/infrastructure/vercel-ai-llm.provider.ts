@@ -23,6 +23,7 @@ import type {
 } from '../domain/llm-provider.port';
 import { MockLlmProvider } from '../domain/mock-llm.provider';
 import { buildSkillPromptSection } from '../domain/skill-document';
+import { assertSsrfSafeUrl, type SsrfGuardOptions } from '../domain/ssrf-guard';
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 
@@ -124,9 +125,11 @@ function toModelMessages(req: LlmStreamTurnRequest): ModelMessage[] {
 @Injectable()
 export class VercelAiLlmProvider implements LlmProviderPort {
   private readonly mockProvider: MockLlmProvider;
+  private readonly ssrfOptions: SsrfGuardOptions;
 
-  constructor(mockProvider?: MockLlmProvider) {
+  constructor(mockProvider?: MockLlmProvider, ssrfOptions?: SsrfGuardOptions) {
     this.mockProvider = mockProvider ?? new MockLlmProvider();
+    this.ssrfOptions = ssrfOptions ?? { allowLoopback: false };
   }
 
   async streamAgentTurn(req: LlmStreamTurnRequest): Promise<LlmStreamTurnResult> {
@@ -136,6 +139,7 @@ export class VercelAiLlmProvider implements LlmProviderPort {
 
     const baseURL =
       req.config.baseUrl.trim() !== '' ? req.config.baseUrl.trim() : DEFAULT_OPENAI_BASE_URL;
+    await assertSsrfSafeUrl(baseURL, this.ssrfOptions);
     const provider = createOpenAICompatible({
       name: 'c3-agent-hq',
       baseURL,
@@ -239,6 +243,7 @@ export class VercelAiLlmProvider implements LlmProviderPort {
 
     const baseURL =
       req.config.baseUrl.trim() !== '' ? req.config.baseUrl.trim() : DEFAULT_OPENAI_BASE_URL;
+    await assertSsrfSafeUrl(baseURL, this.ssrfOptions);
     const provider = createOpenAICompatible({
       name: 'c3-agent-hq-subagent',
       baseURL,

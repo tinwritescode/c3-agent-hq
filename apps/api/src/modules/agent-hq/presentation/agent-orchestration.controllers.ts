@@ -34,7 +34,7 @@ import {
 } from '../../../platform/httpserver/request-context';
 import { APP_LOGGER_TOKEN, type AppLogger } from '../../../platform/logger/logger';
 import { formatRfc3339Utc } from '../../../platform/pagination/pagination';
-import { parseOwnerId } from '../../note/domain/note.model';
+import { type OwnerId, parseOwnerId } from '../../note/domain/note.model';
 import {
   type AgentMessageJson,
   type AgentRunDetailJson,
@@ -373,11 +373,12 @@ export class AgentRunsController {
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    const ownerId = parseOwnerId(principal.user_id);
     const cancellation = getRequestCancellation(req);
 
+    let ownerId: OwnerId;
     let detail;
     try {
+      ownerId = parseOwnerId(principal.user_id);
       detail = await this.orchestration.getRunDetail({
         ownerId,
         runId: params.runId,

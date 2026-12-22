@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { countCodePoints } from '../../note/domain/note.model';
 import {
+  CONNECTOR_KINDS,
   isAgentHandle,
   MAX_AGENT_HANDLE_LENGTH,
   MIN_AGENT_HANDLE_LENGTH,
@@ -500,6 +501,7 @@ export const agentRunEventSchema = z.discriminatedUnion('type', [
     type: z.literal('tool_call'),
     agent_handle: z.string(),
     connector_slug: z.string(),
+    connector_kind: z.enum(CONNECTOR_KINDS).optional(),
     tool_name: z.string(),
     status: z.enum(AGENT_STEP_STATUSES),
     summary: z.string(),

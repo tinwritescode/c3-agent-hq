@@ -54,9 +54,29 @@ describe('ssrf-guard', () => {
       '::ffff:169.254.169.254',
       '::ffff:10.0.0.5',
       '64:ff9b::169.254.169.254',
+      '::127.0.0.1',
+      '::169.254.169.254',
+      '::a9fe:a9fe',
+      '2002:7f00:0001::1',
+      '2002:a9fe:a9fe::1',
+      '2001::1',
+      '2001:0000:4136:e378:8000:63bf:3fff:fdd2',
+      'fec0::1',
+      'feff::1',
     ];
     for (const ip of blocked) {
       expect(isBlockedIpAddress(ip)).toBeDefined();
+    }
+
+    // URL forms for deprecated IPv4-compatible, 6to4, Teredo, and site-local IPv6 are also blocked.
+    for (const url of [
+      'http://[::127.0.0.1]/secret',
+      'http://[::169.254.169.254]/latest/meta-data/',
+      'http://[2002:a9fe:a9fe::1]/latest/meta-data/',
+      'http://[2001::1]/internal',
+      'http://[fec0::1]/internal',
+    ]) {
+      expect(() => validateStaticConnectorUrl(url)).toThrow(SsrfBlockedError);
     }
 
     // Public IPv6 address is allowed.

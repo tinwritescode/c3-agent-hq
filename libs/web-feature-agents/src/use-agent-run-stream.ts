@@ -31,10 +31,12 @@ export interface AgentLiveHandoff {
 }
 
 export type AgentLiveToolCallStatus = Extract<AgentRunEventDto, { type: 'tool_call' }>['status'];
+export type AgentLiveConnectorKind = 'c3_workspace' | 'mcp_http' | 'http_webhook';
 
 export interface AgentLiveToolCall {
   readonly agentHandle: string;
   readonly connectorSlug: string;
+  readonly connectorKind?: AgentLiveConnectorKind | undefined;
   readonly toolName: string;
   readonly status: AgentLiveToolCallStatus;
   readonly summary: string;
@@ -70,6 +72,8 @@ interface StreamReducerState extends AgentLiveSnapshot {
   readonly boundRunId: string | undefined;
 }
 
+type ParsedAgentRunEvent = ReturnType<typeof zAgentRunEventDto.parse>;
+
 type StreamAction =
   | {
       readonly type: 'hydrate_thread';
@@ -95,7 +99,7 @@ type StreamAction =
     }
   | {
       readonly type: 'event';
-      readonly event: AgentRunEventDto;
+      readonly event: ParsedAgentRunEvent;
     }
   | {
       readonly type: 'hydrate_run';
@@ -154,7 +158,7 @@ function emptyState(): StreamReducerState {
   };
 }
 
-function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): StreamReducerState {
+function applyRunEvent(state: StreamReducerState, event: ParsedAgentRunEvent): StreamReducerState {
   switch (event.type) {
     case 'run_started':
       return {
@@ -230,15 +234,20 @@ function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): Stre
         ...state,
         subAgentSpans: upsertById(state.subAgentSpans, event.span),
       };
-    case 'step_recorded':
+    case 'step_recorded': {
+      const nextSteps = upsertById(state.steps, event.step).toSorted(
+        (a, b) => a.sequence - b.sequence,
+      );
+      const turnCount = nextSteps.filter((step) => step.step_type === 'agent_turn').length;
       return {
         ...state,
-        steps: upsertById(state.steps, event.step).toSorted((a, b) => a.sequence - b.sequence),
+        steps: nextSteps,
         run:
           state.run && event.step.step_type === 'agent_turn'
-            ? { ...state.run, step_count: Math.max(state.run.step_count, state.steps.length + 1) }
+            ? { ...state.run, step_count: Math.max(state.run.step_count, turnCount) }
             : state.run,
       };
+    }
     case 'tool_call':
       return {
         ...state,
@@ -248,6 +257,9 @@ function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): Stre
             ? {
                 agentHandle: event.agent_handle,
                 connectorSlug: event.connector_slug,
+                ...(event.connector_kind !== undefined
+                  ? { connectorKind: event.connector_kind }
+                  : {}),
                 toolName: event.tool_name,
                 status: event.status,
                 summary: event.summary,

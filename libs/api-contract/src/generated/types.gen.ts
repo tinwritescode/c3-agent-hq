@@ -2093,6 +2093,7 @@ export type AgentRunEventDto = {
     type: 'tool_call';
     agent_handle: string;
     connector_slug: string;
+    connector_kind?: 'c3_workspace' | 'mcp_http' | 'http_webhook';
     tool_name: string;
     status: 'running' | 'completed' | 'failed' | 'cancelled' | 'awaiting_approval';
     summary: string;

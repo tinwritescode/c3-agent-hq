@@ -84,7 +84,7 @@ export const SEED_CONNECTORS: readonly SeedConnectorBlueprint[] = [
     description:
       'Built-in loopback Streamable HTTP MCP server providing live service health and incident diagnostics.',
     configJson: { transport: 'streamable_http', mode: 'loopback' },
-    approvalPolicy: 'auto',
+    approvalPolicy: 'require_approval',
   },
   {
     slug: INCIDENT_WEBHOOK_SLUG,
@@ -191,7 +191,7 @@ export const SEED_AGENTS: readonly SeedAgentBlueprint[] = [
     avatarKey: 'researcher',
     deskSlot: 1,
     skillHandles: [DEEP_RESEARCH_HANDLE, NOTE_SYNTHESIZER_HANDLE],
-    connectorSlugs: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
+    connectorSlugs: [C3_WORKSPACE_SLUG],
   },
   {
     handle: mustAgentHandle('builder'),
@@ -212,7 +212,7 @@ export const SEED_AGENTS: readonly SeedAgentBlueprint[] = [
       'You are @reviewer, the Architecture Reviewer. Challenge assumptions, verify Owner scoping, idempotency, CSP, and secret handling, and deliver a concise pass/fail review with concrete fixes.',
     avatarKey: 'reviewer',
     deskSlot: 3,
-    skillHandles: [ARCHITECTURE_REVIEW_HANDLE, DEEP_RESEARCH_HANDLE],
-    connectorSlugs: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
+    skillHandles: [ARCHITECTURE_REVIEW_HANDLE, NOTE_SYNTHESIZER_HANDLE],
+    connectorSlugs: [C3_WORKSPACE_SLUG],
   },
 ];

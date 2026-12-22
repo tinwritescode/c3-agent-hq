@@ -381,7 +381,7 @@ test('Tool Approval card approves a paused tool call with Idempotency-Key and hy
   await screen.getByLabelText('Decision note (optional)').first().fill('Verified note title');
   await screen.getByRole('button', { name: 'Approve & run' }).first().click();
 
-  await expect.poll(() => capturedIdempotencyKey).toBe(`approval-${APPROVAL_ID}-approve`);
+  await expect.poll(() => capturedIdempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
   expect(capturedNote).toBe('Verified note title');
   await expect.element(screen.getByText('Approved').first()).toBeVisible();
 });
@@ -528,6 +528,206 @@ test('Tool Approval card rejects a paused tool call with Idempotency-Key', async
   await expect.element(screen.getByText('trigger_cache_flush').first()).toBeVisible();
   await screen.getByRole('button', { name: 'Reject' }).first().click();
 
-  await expect.poll(() => capturedRejectKey).toBe(`approval-${APPROVAL_ID}-reject`);
+  await expect.poll(() => capturedRejectKey).toMatch(/^[0-9a-f-]{36}$/i);
   await expect.element(screen.getByText('Rejected').first()).toBeVisible();
+});
+
+test('ToolApprovalCard rotates Idempotency-Key when note changes after 422 error, renders Live Trace step I/O, and renders safe Markdown in Mission Chat', async ({
+  api,
+}) => {
+  setTestLocale('en');
+  const seenKeys: string[] = [];
+
+  const thread: AgentThreadResponseDto = {
+    id: THREAD_ID,
+    owner_id: 'demo',
+    title: 'Markdown & Trace I/O',
+    created_at: NOW,
+    updated_at: NOW,
+  };
+
+  const pausedRun: AgentRunResponseDto = {
+    id: RUN_ID,
+    thread_id: THREAD_ID,
+    owner_id: 'demo',
+    root_agent_id: '11111111-1111-4111-8111-111111111111',
+    status: 'awaiting_approval',
+    active_skill_handles: [],
+    max_hops: 3,
+    max_steps: 12,
+    hop_count: 0,
+    step_count: 1,
+    error_message: '',
+    started_at: NOW,
+    completed_at: null,
+    created_at: NOW,
+    updated_at: NOW,
+  };
+
+  const pendingApproval: ToolApprovalResponseDto = {
+    id: APPROVAL_ID,
+    run_id: RUN_ID,
+    owner_id: 'demo',
+    agent_id: '11111111-1111-4111-8111-111111111111',
+    agent_handle: 'builder',
+    connector_id: C3_CONNECTOR_ID,
+    connector_slug: 'c3-workspace',
+    connector_name: 'C3 Workspace',
+    tool_name: 'notes_create',
+    arguments: { title: 'Audit Plan' },
+    status: 'pending',
+    decision_note: '',
+    result: {},
+    decided_at: null,
+    created_at: NOW,
+  };
+
+  let currentApproval = pendingApproval;
+  let currentRun = pausedRun;
+
+  api.use(
+    handleListAgents({ body: { items: seedAgents() } }),
+    handleListSkills({ body: { items: seedSkills() } }),
+    handleListConnectors({ body: { items: seedConnectors() } }),
+    handleGetOwnerLlmSettings({ body: seedLlmSettings() }),
+    handleListAgentThreads({ body: { items: [thread] } }),
+    handleGetAgentThread(() =>
+      HttpResponse.json({
+        thread,
+        messages: [
+          {
+            id: AGENT_MSG_ID,
+            thread_id: THREAD_ID,
+            run_id: RUN_ID,
+            owner_id: 'demo',
+            role: 'agent',
+            agent_id: '11111111-1111-4111-8111-111111111111',
+            target_agent_id: null,
+            agent_handle: 'builder',
+            target_agent_handle: null,
+            content:
+              '## Audit Summary\n\n- Verified **strict isolation** via `service_health_check`\n- Handing off to @builder using /note-synthesizer',
+            metadata: {},
+            created_at: NOW,
+          },
+        ],
+        runs: [currentRun],
+        steps: [
+          {
+            id: '99999999-9999-4999-8999-999999999999',
+            run_id: RUN_ID,
+            owner_id: 'demo',
+            sequence: 0,
+            step_type: 'tool_call',
+            agent_id: '11111111-1111-4111-8111-111111111111',
+            target_agent_id: null,
+            agent_handle: 'builder',
+            target_agent_handle: null,
+            connector_id: MCP_CONNECTOR_ID,
+            tool_name: 'service_health_check',
+            input: { connector_slug: 'ops-mcp', arguments: { service: 'all' } },
+            output: { healthy: true, latency_ms: 14 },
+            latency_ms: 14,
+            token_count: 0,
+            status: 'completed',
+            created_at: NOW,
+          },
+        ],
+        sub_agent_spans: [],
+        tool_approvals: [currentApproval],
+      }),
+    ),
+    handleGetAgentRun(() =>
+      HttpResponse.json({
+        run: currentRun,
+        messages: [],
+        steps: [],
+        sub_agent_spans: [],
+        tool_approvals: [currentApproval],
+      }),
+    ),
+    handleStreamAgentRunEvents(({ request }) => {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              encodeSse([
+                {
+                  seq: 1,
+                  run_id: RUN_ID,
+                  thread_id: THREAD_ID,
+                  timestamp: NOW,
+                  type: 'approval_requested',
+                  approval: pendingApproval,
+                },
+              ]),
+            ),
+          );
+          request.signal.addEventListener('abort', () => {
+            try {
+              controller.close();
+            } catch {
+              // Ignore closed controller.
+            }
+          });
+        },
+      });
+      return new HttpResponse(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      });
+    }),
+    handleApproveToolApproval(async ({ request }) => {
+      const key = request.headers.get('idempotency-key') ?? '';
+      seenKeys.push(key);
+      const payload = zDecideToolApprovalDto.parse(await request.json());
+      if (payload.note === 'bad-note') {
+        return HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            detail: 'Validation failed',
+          },
+          { status: 422, headers: { 'Content-Type': 'application/problem+json' } },
+        );
+      }
+      currentApproval = {
+        ...pendingApproval,
+        status: 'approved',
+        decision_note: payload.note ?? '',
+        result: { ok: true },
+        decided_at: NOW,
+      };
+      currentRun = { ...pausedRun, status: 'completed', completed_at: NOW };
+      return HttpResponse.json(currentApproval);
+    }),
+  );
+
+  const screen = await renderWithApi(<AgentHqWorkspaceHost />);
+
+  // 1. Safe Markdown rendered in Mission Chat (bold, code, heading, list, @mention, /skill).
+  await expect.element(screen.getByText('Audit Summary')).toBeVisible();
+  await expect.element(screen.getByText('strict isolation')).toBeVisible();
+  await expect.element(screen.getByText('service_health_check').first()).toBeVisible();
+
+  // 2. Live Trace step shows collapsible Input / Output inspector with formatted JSON.
+  await screen.getByText('Inspect input / output').first().click();
+  await expect.element(screen.getByText(/"healthy": true/)).toBeVisible();
+
+  // 3. First approve attempt returns 422; editing note sends a brand-new UUID Idempotency-Key and succeeds!
+  const noteInput = screen.getByLabelText('Decision note (optional)').first();
+  await noteInput.fill('bad-note');
+  await screen.getByRole('button', { name: 'Approve & run' }).first().click();
+  await expect
+    .element(screen.getByText('Please check the highlighted fields and try again.').first())
+    .toBeVisible();
+
+  await noteInput.fill('valid-note');
+  await screen.getByRole('button', { name: 'Approve & run' }).first().click();
+
+  await expect.poll(() => seenKeys.length).toBe(2);
+  expect(seenKeys[0]).not.toBe(seenKeys[1]);
+  await expect.element(screen.getByText('Approved').first()).toBeVisible();
 });

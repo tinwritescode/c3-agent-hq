@@ -229,7 +229,9 @@ test('renders seeded Agent Roster, Skill Shelf, Connector Stations, and handles 
   await screen.getByLabelText('Name').fill('Duplicate Lead');
   await screen.getByLabelText('Role').fill('Duplicate test');
   await screen.getByRole('button', { name: 'Create Agent' }).click();
-  await expect.element(screen.getByRole('alert')).toMatchTextContent(/already exists/i);
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/conflicts with an existing resource/i);
 
   await screen.getByLabelText('Handle').fill('security-auditor');
   await screen.getByLabelText('Name').fill('Security Auditor');

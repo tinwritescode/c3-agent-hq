@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@c3/w
 import { AlertIcon, TrashIcon } from '@c3/web-ui/icon';
 import { Label } from '@c3/web-ui/label';
 import { Textarea } from '@c3/web-ui/textarea';
-import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } from 'react';
 
 import type { FormattedAgentHqError } from './agent-hq-error';
 import { type DemoScenario, type DemoScenarioId, getDemoScenarios } from './demo-scenarios';
@@ -104,10 +104,10 @@ function extractMessageSkillHandles(metadata: Readonly<Record<string, unknown>>)
   return handles;
 }
 
-function renderMessageContent(content: string) {
-  const parts = content.split(/(@[a-z][a-z0-9-]{1,31}|\/[a-z][a-z0-9-]{1,31})/gi);
+function renderMentionPills(text: string, keyPrefix: string): ReactNode[] {
+  const parts = text.split(/(@[a-z][a-z0-9-]{1,31}|\/[a-z][a-z0-9-]{1,31})/gi);
   return parts.map((segment, index) => {
-    const key = `${index}-${segment}`;
+    const key = `${keyPrefix}-${index}`;
     if (segment.startsWith('@') && segment.length > 2) {
       return (
         <span
@@ -130,6 +130,138 @@ function renderMessageContent(content: string) {
     }
     return <span key={key}>{segment}</span>;
   });
+}
+
+function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
+  const tokens = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g);
+  const nodes: ReactNode[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (token === undefined || token === '') {
+      continue;
+    }
+    const key = `${keyPrefix}-tok-${i}`;
+    if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
+      nodes.push(
+        <code
+          key={key}
+          className="bg-muted border-border/60 rounded border px-1 py-0.5 font-mono text-xs"
+        >
+          {token.slice(1, -1)}
+        </code>,
+      );
+    } else if (token.startsWith('**') && token.endsWith('**') && token.length >= 4) {
+      nodes.push(
+        <strong key={key} className="font-semibold">
+          {renderMentionPills(token.slice(2, -2), `${key}-b`)}
+        </strong>,
+      );
+    } else {
+      nodes.push(...renderMentionPills(token, `${key}-t`));
+    }
+  }
+  return nodes;
+}
+
+function renderMessageContent(content: string): ReactNode {
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const blocks: ReactNode[] = [];
+  let idx = 0;
+
+  while (idx < lines.length) {
+    const rawLine = lines[idx] ?? '';
+    const trimmed = rawLine.trim();
+
+    if (trimmed === '') {
+      idx += 1;
+      continue;
+    }
+
+    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (headingMatch?.[2] !== undefined) {
+      const level = headingMatch[1]?.length ?? 1;
+      const headingClass =
+        level === 1 ? 'text-base font-semibold' : 'text-sm font-semibold tracking-tight';
+      blocks.push(
+        <p key={`h-${idx}`} className={headingClass}>
+          {renderInlineMarkdown(headingMatch[2], `h-${idx}`)}
+        </p>,
+      );
+      idx += 1;
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(trimmed)) {
+      const items: ReactNode[] = [];
+      const listStart = idx;
+      while (idx < lines.length) {
+        const itemTrimmed = (lines[idx] ?? '').trim();
+        const bulletMatch = /^[-*]\s+(.+)$/.exec(itemTrimmed);
+        if (bulletMatch?.[1] === undefined) {
+          break;
+        }
+        items.push(
+          <li key={`ul-${idx}`} className="leading-relaxed">
+            {renderInlineMarkdown(bulletMatch[1], `ul-${idx}`)}
+          </li>,
+        );
+        idx += 1;
+      }
+      blocks.push(
+        <ul key={`ul-blk-${listStart}`} className="flex list-disc flex-col gap-1 pl-5">
+          {items}
+        </ul>,
+      );
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items: ReactNode[] = [];
+      const listStart = idx;
+      while (idx < lines.length) {
+        const itemTrimmed = (lines[idx] ?? '').trim();
+        const orderedMatch = /^\d+\.\s+(.+)$/.exec(itemTrimmed);
+        if (orderedMatch?.[1] === undefined) {
+          break;
+        }
+        items.push(
+          <li key={`ol-${idx}`} className="leading-relaxed">
+            {renderInlineMarkdown(orderedMatch[1], `ol-${idx}`)}
+          </li>,
+        );
+        idx += 1;
+      }
+      blocks.push(
+        <ol key={`ol-blk-${listStart}`} className="flex list-decimal flex-col gap-1 pl-5">
+          {items}
+        </ol>,
+      );
+      continue;
+    }
+
+    const paraStart = idx;
+    const paraLines: string[] = [];
+    while (idx < lines.length) {
+      const candidate = (lines[idx] ?? '').trim();
+      if (
+        candidate === '' ||
+        /^(#{1,3})\s+/.test(candidate) ||
+        /^[-*]\s+/.test(candidate) ||
+        /^\d+\.\s+/.test(candidate)
+      ) {
+        break;
+      }
+      paraLines.push(lines[idx] ?? '');
+      idx += 1;
+    }
+    blocks.push(
+      <p key={`p-${paraStart}`} className="leading-relaxed whitespace-pre-wrap">
+        {renderInlineMarkdown(paraLines.join('\n'), `p-${paraStart}`)}
+      </p>,
+    );
+  }
+
+  return <div className="flex flex-col gap-1.5 break-words">{blocks}</div>;
 }
 
 function formatLiveStateText(handle: string, status: AgentLiveStatus): string | undefined {
@@ -499,7 +631,7 @@ export function MissionChatPanel({
                     </Badge>
                   ))}
                 </div>
-                <div className="leading-relaxed break-words whitespace-pre-wrap">
+                <div className="leading-relaxed break-words">
                   {renderMessageContent(msg.content)}
                 </div>
               </article>
@@ -516,7 +648,7 @@ export function MissionChatPanel({
                   {m.agents_chat_streaming_badge()}
                 </Badge>
               </div>
-              <div className="leading-relaxed break-words whitespace-pre-wrap">
+              <div className="leading-relaxed break-words">
                 {renderMessageContent(streamingMessage.content)}
               </div>
             </article>
@@ -529,6 +661,7 @@ export function MissionChatPanel({
             <ToolApprovalCard
               key={approval.id}
               approval={approval}
+              anchorId={`tool-approval-${approval.id}`}
               onResolved={onApprovalResolved}
             />
           ))}

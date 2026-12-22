@@ -30,11 +30,13 @@ import {
   SkillHandleConflictError,
   SkillNotFoundError,
   type SkillRecord,
+  ToolApprovalAlreadyDecidedError,
   ToolApprovalNotFoundError,
 } from '../domain/agent-hq.model';
 import type {
   AgentHqRepository,
   AgentSkillLinkParams,
+  ClaimPendingToolApprovalParams,
   CreateAgentMessageRecordParams,
   CreateAgentRecordParams,
   CreateAgentRunRecordParams,
@@ -60,6 +62,7 @@ import type {
   ListThreadRunsParams,
   ListToolApprovalsByOwnerParams,
   OwnerQueryParams,
+  RejectPendingToolApprovalsByRunParams,
   SetAgentSkillsParams,
   UpdateAgentRecordParams,
   UpdateAgentRunRecordParams,
@@ -2330,6 +2333,77 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
     }
   }
 
+  async claimPendingToolApproval(
+    params: ClaimPendingToolApprovalParams,
+  ): Promise<ToolApprovalRecord> {
+    const { ownerId, approvalId, status, decisionNote, resultJson, decidedAt, signal, timeoutMs } =
+      params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const claimedRaw: unknown = await db.$queryRaw`
+          UPDATE tool_approvals ta
+          SET status = ${status},
+              decision_note = ${decisionNote},
+              result_json = ${JSON.stringify(resultJson)}::jsonb,
+              decided_at = ${decidedAt}
+          FROM agent_runs r
+          WHERE ta.id = ${approvalId}::uuid
+            AND ta.owner_id = ${ownerId}
+            AND ta.status = 'pending'
+            AND r.id = ta.run_id
+            AND r.owner_id = ta.owner_id
+            AND r.status = 'awaiting_approval'
+          RETURNING ta.id
+        `;
+        const claimedIds = idRowsSchema.parse(claimedRaw);
+        if (claimedIds.length === 0) {
+          const existingRaw: unknown = await db.$queryRaw`
+            SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+            FROM tool_approvals ta
+            LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+            LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+            WHERE ta.id = ${approvalId}::uuid
+              AND ta.owner_id = ${ownerId}
+          `;
+          const existing = rawToolApprovalRowsSchema.parse(existingRaw)[0];
+          if (!existing) {
+            throw new ToolApprovalNotFoundError();
+          }
+          if (existing.status !== 'pending') {
+            throw new ToolApprovalAlreadyDecidedError(existing.status);
+          }
+          const runRaw: unknown = await db.$queryRaw`
+            SELECT ${RUN_SELECT_COLUMNS}
+            FROM agent_runs
+            WHERE id = ${existing.run_id}::uuid
+              AND owner_id = ${ownerId}
+          `;
+          const runRow = rawRunRowsSchema.parse(runRaw)[0];
+          if (!runRow) {
+            throw new AgentRunNotFoundError();
+          }
+          throw new ToolApprovalAlreadyDecidedError(`run is ${runRow.status}`);
+        }
+
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+          FROM tool_approvals ta
+          LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+          LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+          WHERE ta.id = ${approvalId}::uuid
+            AND ta.owner_id = ${ownerId}
+        `;
+        const row = rawToolApprovalRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new ToolApprovalNotFoundError();
+        }
+        return rawToolApprovalToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
   async updateToolApproval(params: UpdateToolApprovalRecordParams): Promise<ToolApprovalRecord> {
     const { ownerId, approvalId, status, decisionNote, resultJson, decidedAt, signal, timeoutMs } =
       params;
@@ -2357,6 +2431,43 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
           throw new ToolApprovalNotFoundError();
         }
         return rawToolApprovalToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async rejectPendingToolApprovalsByRun(
+    params: RejectPendingToolApprovalsByRunParams,
+  ): Promise<ToolApprovalRecord[]> {
+    const { ownerId, runId, decisionNote, resultJson, decidedAt, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const updatedIdsRaw: unknown = await db.$queryRaw`
+          UPDATE tool_approvals
+          SET status = 'rejected',
+              decision_note = ${decisionNote},
+              result_json = ${JSON.stringify(resultJson)}::jsonb,
+              decided_at = ${decidedAt}
+          WHERE run_id = ${runId}::uuid
+            AND owner_id = ${ownerId}
+            AND status = 'pending'
+          RETURNING id
+        `;
+        const updatedIds = idRowsSchema.parse(updatedIdsRaw).map((row) => row.id);
+        if (updatedIds.length === 0) {
+          return [];
+        }
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${TOOL_APPROVAL_SELECT_COLUMNS}
+          FROM tool_approvals ta
+          LEFT JOIN agents a ON a.id = ta.agent_id AND a.owner_id = ta.owner_id
+          LEFT JOIN connectors c ON c.id = ta.connector_id AND c.owner_id = ta.owner_id
+          WHERE ta.owner_id = ${ownerId}
+            AND ta.id = ANY(${updatedIds}::uuid[])
+          ORDER BY ta.created_at ASC, ta.id ASC
+        `;
+        return rawToolApprovalRowsSchema.parse(rawRows).map(rawToolApprovalToDomain);
       });
     } catch (err) {
       return translateDbError(err);

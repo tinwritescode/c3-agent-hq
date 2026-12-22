@@ -53,6 +53,7 @@ export interface AgentHqModuleOptions {
   readonly defaultLlm: DefaultLlmConfig;
   readonly loopbackMcpServer?: LoopbackMcpServer | undefined;
   readonly connectorSsrfOptions?: SsrfGuardOptions | undefined;
+  readonly llmSsrfOptions?: SsrfGuardOptions | undefined;
 }
 
 @Module({})
@@ -162,6 +163,7 @@ export class AgentHqModule {
               repo,
               vault,
               defaultLlm: options.defaultLlm,
+              llmSsrfOptions: options.llmSsrfOptions,
               log: log.child({ module: 'agent-hq' }),
             }),
         },

@@ -28,6 +28,7 @@ import {
   type SkillId,
   SkillNotFoundError,
   type SkillRecord,
+  ToolApprovalAlreadyDecidedError,
   ToolApprovalNotFoundError,
 } from './agent-hq.model';
 import {
@@ -206,6 +207,21 @@ export interface UpdateToolApprovalRecordParams extends OwnerQueryParams {
   readonly decidedAt: Date;
 }
 
+export interface ClaimPendingToolApprovalParams extends OwnerQueryParams {
+  readonly approvalId: ToolApprovalId;
+  readonly status: Exclude<ToolApprovalStatus, 'pending'>;
+  readonly decisionNote: string;
+  readonly resultJson: Readonly<Record<string, unknown>>;
+  readonly decidedAt: Date;
+}
+
+export interface RejectPendingToolApprovalsByRunParams extends OwnerQueryParams {
+  readonly runId: AgentRunId;
+  readonly decisionNote: string;
+  readonly resultJson: Readonly<Record<string, unknown>>;
+  readonly decidedAt: Date;
+}
+
 export interface UpsertOwnerLlmSettingsParams extends OwnerQueryParams {
   readonly provider: LlmProvider;
   readonly baseUrl: string;
@@ -373,7 +389,11 @@ export interface AgentHqRepository {
 
   createToolApproval(params: CreateToolApprovalRecordParams): Promise<ToolApprovalRecord>;
   getToolApprovalById(params: GetToolApprovalByIdParams): Promise<ToolApprovalRecord>;
+  claimPendingToolApproval(params: ClaimPendingToolApprovalParams): Promise<ToolApprovalRecord>;
   updateToolApproval(params: UpdateToolApprovalRecordParams): Promise<ToolApprovalRecord>;
+  rejectPendingToolApprovalsByRun(
+    params: RejectPendingToolApprovalsByRunParams,
+  ): Promise<ToolApprovalRecord[]>;
   listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]>;
   listToolApprovalsByOwner(params: ListToolApprovalsByOwnerParams): Promise<ToolApprovalRecord[]>;
 }
@@ -1224,6 +1244,34 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
     return found;
   }
 
+  async claimPendingToolApproval(
+    params: ClaimPendingToolApprovalParams,
+  ): Promise<ToolApprovalRecord> {
+    const existing = this.toolApprovals.get(params.approvalId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new ToolApprovalNotFoundError();
+    }
+    if (existing.status !== 'pending') {
+      throw new ToolApprovalAlreadyDecidedError(existing.status);
+    }
+    const run = this.runs.get(existing.runId);
+    if (run?.ownerId !== params.ownerId) {
+      throw new AgentRunNotFoundError();
+    }
+    if (run.status !== 'awaiting_approval') {
+      throw new ToolApprovalAlreadyDecidedError(`run is ${run.status}`);
+    }
+    const updated: ToolApprovalRecord = {
+      ...existing,
+      status: params.status,
+      decisionNote: params.decisionNote,
+      resultJson: { ...params.resultJson },
+      decidedAt: params.decidedAt,
+    };
+    this.toolApprovals.set(updated.id, updated);
+    return updated;
+  }
+
   async updateToolApproval(params: UpdateToolApprovalRecordParams): Promise<ToolApprovalRecord> {
     const existing = this.toolApprovals.get(params.approvalId);
     if (existing?.ownerId !== params.ownerId) {
@@ -1238,6 +1286,30 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
     };
     this.toolApprovals.set(updated.id, updated);
     return updated;
+  }
+
+  async rejectPendingToolApprovalsByRun(
+    params: RejectPendingToolApprovalsByRunParams,
+  ): Promise<ToolApprovalRecord[]> {
+    const rejected: ToolApprovalRecord[] = [];
+    for (const [id, existing] of this.toolApprovals.entries()) {
+      if (
+        existing.ownerId === params.ownerId &&
+        existing.runId === params.runId &&
+        existing.status === 'pending'
+      ) {
+        const updated: ToolApprovalRecord = {
+          ...existing,
+          status: 'rejected',
+          decisionNote: params.decisionNote,
+          resultJson: { ...params.resultJson },
+          decidedAt: params.decidedAt,
+        };
+        this.toolApprovals.set(id, updated);
+        rejected.push(updated);
+      }
+    }
+    return rejected;
   }
 
   async listToolApprovalsByRun(params: ListRunChildrenParams): Promise<ToolApprovalRecord[]> {

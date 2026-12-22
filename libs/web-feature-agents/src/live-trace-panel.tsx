@@ -345,6 +345,8 @@ export function LiveTracePanel({
                   {steps.map((step) => {
                     const stepSkills = extractStepSkills(step.input);
                     const blockedBySkillScope = step.output['blocked_by_skill_scope'] === true;
+                    const hasInput = Object.keys(step.input).length > 0;
+                    const hasOutput = Object.keys(step.output).length > 0;
                     return (
                       <li
                         key={step.id}
@@ -404,6 +406,35 @@ export function LiveTracePanel({
                           <p className="text-destructive text-xs">
                             {m.agents_trace_step_tool_blocked({ tool: step.tool_name })}
                           </p>
+                        ) : null}
+                        {hasInput || hasOutput ? (
+                          <details className="border-border/60 bg-muted/20 mt-0.5 rounded-lg border px-2.5 py-1.5">
+                            <summary className="text-muted-foreground cursor-pointer font-medium select-none">
+                              {m.agents_trace_step_io_summary()}
+                            </summary>
+                            <div className="mt-2 flex flex-col gap-2">
+                              {hasInput ? (
+                                <div className="flex flex-col gap-1">
+                                  <span className="text-muted-foreground font-medium">
+                                    {m.agents_trace_step_input_label()}
+                                  </span>
+                                  <pre className="bg-background/80 border-border/60 max-h-36 overflow-auto rounded-md border p-2 font-mono text-xs leading-relaxed">
+                                    {JSON.stringify(step.input, null, 2)}
+                                  </pre>
+                                </div>
+                              ) : null}
+                              {hasOutput ? (
+                                <div className="flex flex-col gap-1">
+                                  <span className="text-muted-foreground font-medium">
+                                    {m.agents_trace_step_output_label()}
+                                  </span>
+                                  <pre className="bg-background/80 border-border/60 max-h-36 overflow-auto rounded-md border p-2 font-mono text-xs leading-relaxed">
+                                    {JSON.stringify(step.output, null, 2)}
+                                  </pre>
+                                </div>
+                              ) : null}
+                            </div>
+                          </details>
                         ) : null}
                       </li>
                     );

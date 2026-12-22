@@ -6,6 +6,7 @@ import { parseEnv } from 'node:util';
 import {
   AUTH_PROVIDER_CLERK,
   AUTH_PROVIDER_LOCAL,
+  DEFAULT_AGENT_ENCRYPTION_KEY,
   DEFAULT_GO_ENGINE_INTERNAL_SECRET,
   DEFAULT_JWT_SECRET,
   isProduction,
@@ -53,6 +54,7 @@ describe('config', () => {
       JWT_SECRET: 'super-secret-production-signing-key-32b',
       JWT_ISSUER: 'c3-prod',
       JWT_TTL: '30m',
+      AGENT_ENCRYPTION_KEY: 'prod-agent-encryption-master-key-32b',
       DATABASE_URL: 'postgres://user:pass@db:5432/app?sslmode=disable',
       DB_AUTO_MIGRATE: 'false',
     });
@@ -77,6 +79,7 @@ describe('config', () => {
       AUTH_PROVIDER: ' CLERK ',
       CLERK_SECRET_KEY: 'sk_live_example_key',
       CLERK_AUTHORIZED_PARTIES: 'https://app.tinwritescode.xyz,http://localhost:3000',
+      AGENT_ENCRYPTION_KEY: 'prod-agent-encryption-master-key-32b',
     });
 
     expect(cfg.authProvider).toBe(AUTH_PROVIDER_CLERK);
@@ -155,6 +158,7 @@ describe('config', () => {
       GO_ENGINE_URL: 'http://c3-go-engine.internal:8081///',
       GO_ENGINE_INTERNAL_SECRET: 'prod-internal-engine-secret-32-bytes',
       GO_ENGINE_TIMEOUT: '45s',
+      AGENT_ENCRYPTION_KEY: 'prod-agent-encryption-master-key-32b',
     });
     expect(cfg.goEngineUrl).toBe('http://c3-go-engine.internal:8081');
     expect(cfg.goEngineTimeoutMs).toBe(45_000);
@@ -229,5 +233,38 @@ describe('config', () => {
     expect(liveCfg.aiModel).toBe('gpt-4.1-mini');
     expect(liveCfg.aiApiKey).toBe('sk-test-1234');
     expect(liveCfg.agentEncryptionKey).toBe('custom-secret-master-key-32bytes!');
+
+    const hyphenatedCfg = loadConfig({
+      AI_PROVIDER: 'openai-compatible',
+    });
+    expect(hyphenatedCfg.aiProvider).toBe('openai_compatible');
+  });
+
+  test('rejects default or short AGENT_ENCRYPTION_KEY in production', () => {
+    expect(() =>
+      loadConfig({
+        APP_ENV: 'production',
+        AUTH_PROVIDER: 'clerk',
+        CLERK_SECRET_KEY: 'sk_live_example_key',
+      }),
+    ).toThrow('AGENT_ENCRYPTION_KEY');
+
+    expect(() =>
+      loadConfig({
+        APP_ENV: 'production',
+        AUTH_PROVIDER: 'clerk',
+        CLERK_SECRET_KEY: 'sk_live_example_key',
+        AGENT_ENCRYPTION_KEY: DEFAULT_AGENT_ENCRYPTION_KEY,
+      }),
+    ).toThrow('AGENT_ENCRYPTION_KEY');
+
+    expect(() =>
+      loadConfig({
+        APP_ENV: 'production',
+        AUTH_PROVIDER: 'clerk',
+        CLERK_SECRET_KEY: 'sk_live_example_key',
+        AGENT_ENCRYPTION_KEY: 'too-short-key',
+      }),
+    ).toThrow('32 bytes');
   });
 });

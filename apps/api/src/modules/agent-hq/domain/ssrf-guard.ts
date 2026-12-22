@@ -245,6 +245,10 @@ export function isBlockedIpv6(
   if (allZeroPrefix && g5 === 0 && g6 === 0 && g7 === 1) {
     return options?.allowLoopback === true ? undefined : 'IPv6 loopback address ::1 is blocked';
   }
+  // ::/96 (deprecated IPv4-compatible IPv6, e.g. ::127.0.0.1, ::169.254.169.254)
+  if (allZeroPrefix && g5 === 0) {
+    return 'deprecated IPv4-compatible IPv6 range ::/96 is blocked';
+  }
   // ::ffff:0:0/96 (IPv4-mapped IPv6)
   if (allZeroPrefix && g5 === 0xffff) {
     const mappedV4 = groupsToIpv4(g6, g7);
@@ -257,6 +261,14 @@ export function isBlockedIpv6(
     const reason = isBlockedIpv4(mappedV4, options);
     return reason !== undefined ? `NAT64 IPv6 (${mappedV4}): ${reason}` : undefined;
   }
+  // 2001::/32 (Teredo tunneling)
+  if (g0 === 0x2001 && g1 === 0x0000) {
+    return 'Teredo IPv6 range 2001::/32 is blocked';
+  }
+  // 2002::/16 (6to4 tunneling)
+  if (g0 === 0x2002) {
+    return '6to4 IPv6 range 2002::/16 is blocked';
+  }
   // fc00::/7 (unique local private range)
   if ((g0 & 0xfe00) === 0xfc00) {
     return 'unique local IPv6 range fc00::/7 is blocked';
@@ -264,6 +276,10 @@ export function isBlockedIpv6(
   // fe80::/10 (link-local)
   if ((g0 & 0xffc0) === 0xfe80) {
     return 'link-local IPv6 range fe80::/10 is blocked';
+  }
+  // fec0::/10 (deprecated site-local)
+  if ((g0 & 0xffc0) === 0xfec0) {
+    return 'deprecated site-local IPv6 range fec0::/10 is blocked';
   }
   // ff00::/8 (multicast)
   if ((g0 & 0xff00) === 0xff00) {

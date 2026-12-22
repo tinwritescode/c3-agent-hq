@@ -1,5 +1,5 @@
 import type { AgentResponseDto } from '@c3/api-contract';
-import { m } from '@c3/web-i18n';
+import { getLocale, m } from '@c3/web-i18n';
 import { Badge } from '@c3/web-ui/badge';
 import { Button } from '@c3/web-ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@c3/web-ui/card';
@@ -172,23 +172,27 @@ export default function PixelHqStage({
     [subAgentSpans],
   );
 
-  const labels: PixelHqCanvasLabels = {
-    stationSkills: m.agents_hq_station_skills(),
-    stationMeeting: m.agents_hq_station_meeting(),
-    stationHotDesks: m.agents_hq_station_hot_desks(),
-    stationC3Workspace: m.agents_hq_station_c3_workspace(),
-    stationMcpHttp: m.agents_hq_station_mcp_http(),
-    stationHttpWebhook: m.agents_hq_station_http_webhook(),
-    bubbleThinking: m.agents_hq_state_thinking(),
-    bubbleDelegating: m.agents_hq_state_delegating(),
-    bubbleUsingC3: m.agents_hq_bubble_using_c3(),
-    bubbleUsingMcp: m.agents_hq_bubble_using_mcp(),
-    bubbleUsingWebhook: m.agents_hq_bubble_using_webhook(),
-    bubbleApprovalAlert: m.agents_hq_bubble_approval_alert(),
-    bubbleCompleted: m.agents_hq_state_completed(),
-    bubbleError: m.agents_hq_state_error(),
-    formatHandoffBubble: (toHandle: string) => m.agents_hq_bubble_handoff({ to: toHandle }),
-  };
+  const locale = getLocale();
+  const labels = useMemo<PixelHqCanvasLabels>(() => {
+    const opts = { locale };
+    return {
+      stationSkills: m.agents_hq_station_skills({}, opts),
+      stationMeeting: m.agents_hq_station_meeting({}, opts),
+      stationHotDesks: m.agents_hq_station_hot_desks({}, opts),
+      stationC3Workspace: m.agents_hq_station_c3_workspace({}, opts),
+      stationMcpHttp: m.agents_hq_station_mcp_http({}, opts),
+      stationHttpWebhook: m.agents_hq_station_http_webhook({}, opts),
+      bubbleThinking: m.agents_hq_state_thinking({}, opts),
+      bubbleDelegating: m.agents_hq_state_delegating({}, opts),
+      bubbleUsingC3: m.agents_hq_bubble_using_c3({}, opts),
+      bubbleUsingMcp: m.agents_hq_bubble_using_mcp({}, opts),
+      bubbleUsingWebhook: m.agents_hq_bubble_using_webhook({}, opts),
+      bubbleApprovalAlert: m.agents_hq_bubble_approval_alert({}, opts),
+      bubbleCompleted: m.agents_hq_state_completed({}, opts),
+      bubbleError: m.agents_hq_state_error({}, opts),
+      formatHandoffBubble: (toHandle: string) => m.agents_hq_bubble_handoff({ to: toHandle }, opts),
+    };
+  }, [locale]);
 
   function handleCanvasHit(hit: PixelHqHitResult): void {
     if (hit.kind === 'agent') {

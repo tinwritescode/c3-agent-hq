@@ -1151,7 +1151,11 @@ export default function AgentHqWorkspace({
             kind: 'connector',
             connectorKind: matchedConnector?.kind ?? 'c3_workspace',
           });
-          setConnectorFocusNonce((prev) => prev + 1);
+          const target = document.getElementById(`tool-approval-${approval.id}`);
+          if (target !== null) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.focus({ preventScroll: true });
+          }
           onFocusApproval?.(approval);
         }}
       />

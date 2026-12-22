@@ -97,7 +97,7 @@ describe('Agent HQ HTTP endpoints', () => {
       'incident-webhook',
     ]);
     expect(connectors.items[0]?.approval_policy).toBe('require_approval');
-    expect(connectors.items[1]?.approval_policy).toBe('auto');
+    expect(connectors.items[1]?.approval_policy).toBe('require_approval');
     expect(connectors.items[2]?.approval_policy).toBe('require_approval');
     expect(connectors.items[0]?.header_keys).toEqual([]);
 
@@ -252,5 +252,70 @@ describe('Agent HQ HTTP endpoints', () => {
     expect(cleared.provider).toBe('mock');
     expect(cleared.has_api_key).toBe(false);
     expect(cleared.masked_api_key).toBeNull();
+  });
+
+  test('rejects SSRF targets on BYOK LLM base_url with 422 and blocks loopback in production', async () => {
+    const { baseUrl, aliceToken } = await bootWithUsers();
+
+    // Cloud metadata and RFC1918 private networks are rejected even in development mode.
+    for (const blockedUrl of [
+      'http://169.254.169.254/latest/meta-data',
+      'http://10.0.0.1:8080/v1',
+      'http://192.168.1.50:11434/v1',
+      'http://metadata.google.internal/computeMetadata/v1',
+    ]) {
+      const res = await fetch(`${baseUrl}/api/v1/agent-settings/llm`, {
+        method: 'PUT',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: 'openai_compatible',
+          base_url: blockedUrl,
+          model: 'gpt-4o-mini',
+        }),
+      });
+      expect(res.status).toBe(422);
+      const problem = await parseJsonResponse(res, problemSchema);
+      expect(problem.detail).toContain('SSRF');
+    }
+
+    // Loopback (e.g. local Ollama) is allowed in non-production development mode.
+    const devLoopbackRes = await fetch(`${baseUrl}/api/v1/agent-settings/llm`, {
+      method: 'PUT',
+      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'openai_compatible',
+        base_url: 'http://127.0.0.1:11434/v1',
+        model: 'llama3.2',
+      }),
+    });
+    expect(devLoopbackRes.status).toBe(200);
+
+    // In production mode, loopback base_url is also blocked!
+    await server?.close();
+    const prodCfg = createTestConfig({
+      appEnv: 'production',
+      jwtSecret: 'prod-agent-hq-jwt-secret-32-bytes!',
+      agentEncryptionKey: 'prod-agent-hq-enc-secret-32-bytes!',
+    });
+    const prodTokenManager = new LocalTokenManager({
+      secret: prodCfg.jwtSecret,
+      issuer: prodCfg.jwtIssuer,
+      ttlMs: prodCfg.jwtTtlMs,
+    });
+    server = await startTestServer({ cfg: prodCfg, tokenManager: prodTokenManager });
+    const prodToken = `Bearer ${(await prodTokenManager.issue({ userId: 'alice', role: 'member' })).accessToken}`;
+
+    const prodLoopbackRes = await fetch(`${server.baseUrl}/api/v1/agent-settings/llm`, {
+      method: 'PUT',
+      headers: { Authorization: prodToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'openai_compatible',
+        base_url: 'http://127.0.0.1:11434/v1',
+        model: 'llama3.2',
+      }),
+    });
+    expect(prodLoopbackRes.status).toBe(422);
+    const prodProblem = await parseJsonResponse(prodLoopbackRes, problemSchema);
+    expect(prodProblem.detail).toContain('SSRF');
   });
 });

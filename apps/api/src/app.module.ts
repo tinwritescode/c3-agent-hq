@@ -1,6 +1,6 @@
 import { type DynamicModule, Global, Module, type Provider } from '@nestjs/common';
 
-import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
+import { APP_CONFIG_TOKEN, type AppConfig, isProduction } from './config/config';
 import { AgentHqModule } from './modules/agent-hq/agent-hq.module';
 import type { AgentHqRepository } from './modules/agent-hq/domain/agent-hq.repository';
 import type { AgentRunEventBus } from './modules/agent-hq/domain/agent-run-event.bus';
@@ -64,6 +64,7 @@ export interface AppModuleOptions {
   readonly secretVault?: SecretVault | undefined;
   readonly loopbackMcpServer?: LoopbackMcpServer | undefined;
   readonly connectorSsrfOptions?: SsrfGuardOptions | undefined;
+  readonly llmSsrfOptions?: SsrfGuardOptions | undefined;
   readonly idempotencyStore: IdempotencyStore;
   readonly prismaService?: PrismaService | undefined;
   readonly verifier?: AuthVerifier | undefined;
@@ -154,6 +155,9 @@ export class AppModule {
           secretVault,
           loopbackMcpServer: options.loopbackMcpServer,
           connectorSsrfOptions: options.connectorSsrfOptions,
+          llmSsrfOptions: options.llmSsrfOptions ?? {
+            allowLoopback: !isProduction(options.cfg),
+          },
           defaultLlm: {
             provider: options.cfg.aiProvider,
             baseUrl: options.cfg.aiBaseUrl,

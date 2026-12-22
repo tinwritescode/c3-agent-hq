@@ -1,4 +1,4 @@
-import type { AgentRecord, LlmProvider, SkillRecord } from './agent-hq.model';
+import type { AgentRecord, ConnectorKind, LlmProvider, SkillRecord } from './agent-hq.model';
 import type { SubAgentSpanStatus } from './agent-orchestration.model';
 
 export interface LlmResolvedConfig {
@@ -22,6 +22,7 @@ export interface LlmToolDefinition {
   readonly description: string;
   readonly parametersSchema: Readonly<Record<string, unknown>>;
   readonly connectorSlug?: string | undefined;
+  readonly connectorKind?: ConnectorKind | undefined;
 }
 
 export interface LlmToolCallRequest {

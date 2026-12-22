@@ -8,7 +8,6 @@ import {
   type AgentHqCancellation,
   type AgentId,
   type AgentRecord,
-  type ConnectorSummary,
   EmptyAgentUpdateError,
   EmptySkillUpdateError,
   InvalidAgentFieldError,
@@ -49,6 +48,7 @@ import {
   validateSkillInstructions,
   validateSkillName,
 } from './skill-document';
+import { assertSsrfSafeUrl, SsrfBlockedError, type SsrfGuardOptions } from './ssrf-guard';
 
 export interface DefaultLlmConfig {
   readonly provider: LlmProvider;
@@ -62,6 +62,7 @@ export interface AgentHqServiceDeps {
   readonly vault: SecretVault;
   readonly defaultLlm: DefaultLlmConfig;
   readonly log: AppLogger;
+  readonly llmSsrfOptions?: SsrfGuardOptions | undefined;
   readonly now?: () => Date;
 }
 
@@ -154,37 +155,12 @@ export interface UpdateOwnerLlmSettingsCommand extends AgentHqCancellation {
   readonly clearApiKey?: boolean | undefined;
 }
 
-/**
- * Extracts only header names from an encrypted JSON header map.
- * Never returns header values to callers or logs.
- */
-function extractHeaderKeys(
-  encryptedHeaders: string | null,
-  ownerId: OwnerId,
-  vault: SecretVault,
-  log: AppLogger,
-): string[] {
-  if (encryptedHeaders === null || encryptedHeaders === '') {
-    return [];
-  }
-  try {
-    const raw = vault.decrypt(encryptedHeaders, ownerId);
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      return [];
-    }
-    return Object.keys(parsed).toSorted();
-  } catch (err) {
-    log.warn({ err, ownerId }, 'failed to inspect encrypted connector header keys');
-    return [];
-  }
-}
-
 export class AgentHqService {
   private readonly repo: AgentHqRepository;
   private readonly vault: SecretVault;
   private readonly defaultLlm: DefaultLlmConfig;
   private readonly log: AppLogger;
+  private readonly llmSsrfOptions: SsrfGuardOptions | undefined;
   private readonly now: () => Date;
 
   constructor(deps: AgentHqServiceDeps) {
@@ -192,6 +168,7 @@ export class AgentHqService {
     this.vault = deps.vault;
     this.defaultLlm = deps.defaultLlm;
     this.log = deps.log;
+    this.llmSsrfOptions = deps.llmSsrfOptions;
     this.now = deps.now ?? (() => new Date());
   }
 
@@ -587,22 +564,6 @@ export class AgentHqService {
     return restored;
   }
 
-  async listConnectors(
-    params: { ownerId: OwnerId } & AgentHqCancellation,
-  ): Promise<ConnectorSummary[]> {
-    await this.ensureSeeded(params.ownerId, params);
-    const connectors = await this.repo.listConnectors(params);
-    return connectors.map((connector) => ({
-      connector,
-      headerKeys: extractHeaderKeys(
-        connector.encryptedHeaders,
-        params.ownerId,
-        this.vault,
-        this.log,
-      ),
-    }));
-  }
-
   async getOwnerLlmSettings(
     params: { ownerId: OwnerId } & AgentHqCancellation,
   ): Promise<OwnerLlmSettingsSummary> {
@@ -631,7 +592,17 @@ export class AgentHqService {
     if (!isLlmProvider(providerRaw)) {
       throw new InvalidLlmSettingsError(`unsupported LLM provider "${cmd.provider}"`);
     }
-    const baseUrl = validateLlmBaseUrl(cmd.baseUrl ?? '');
+    const baseUrl = validateLlmBaseUrl(cmd.baseUrl ?? '', this.llmSsrfOptions);
+    if (baseUrl !== '') {
+      try {
+        await assertSsrfSafeUrl(baseUrl, this.llmSsrfOptions);
+      } catch (err) {
+        if (err instanceof SsrfBlockedError) {
+          throw new InvalidLlmSettingsError(err.message);
+        }
+        throw err;
+      }
+    }
     const model = validateLlmModel(cmd.model);
 
     const existing = await this.repo.getOwnerLlmSettings({

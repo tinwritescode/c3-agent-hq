@@ -6,6 +6,8 @@ import {
   type OwnerId,
 } from '../../note/domain/note.model';
 
+import { SsrfBlockedError, type SsrfGuardOptions, validateStaticConnectorUrl } from './ssrf-guard';
+
 export const MIN_AGENT_HANDLE_LENGTH = 2;
 export const MAX_AGENT_HANDLE_LENGTH = 32;
 export const MAX_AGENT_NAME_RUNES = 80;
@@ -231,7 +233,7 @@ export function validateDeskSlot(slot: number): number {
   return slot;
 }
 
-export function validateLlmBaseUrl(raw: string): string {
+export function validateLlmBaseUrl(raw: string, ssrfOptions?: SsrfGuardOptions): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (trimmed === '') {
     return '';
@@ -241,14 +243,13 @@ export function validateLlmBaseUrl(raw: string): string {
       `LLM base URL must be at most ${MAX_LLM_BASE_URL_RUNES} characters`,
     );
   }
-  let parsed: URL;
   try {
-    parsed = new URL(trimmed);
-  } catch {
+    validateStaticConnectorUrl(trimmed, ssrfOptions);
+  } catch (err) {
+    if (err instanceof SsrfBlockedError) {
+      throw new InvalidLlmSettingsError(err.message);
+    }
     throw new InvalidLlmSettingsError('LLM base URL must be a valid http or https URL');
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new InvalidLlmSettingsError('LLM base URL must use http or https protocol');
   }
   return trimmed;
 }
@@ -401,6 +402,14 @@ export class BuiltinConnectorProtectedError extends AgentHqDomainError {
   constructor() {
     super('built-in connectors cannot be deleted');
     this.name = 'BuiltinConnectorProtectedError';
+  }
+}
+
+export class BuiltinConnectorConfigProtectedError extends AgentHqDomainError {
+  readonly kind = 'bad_request' as const;
+  constructor() {
+    super('built-in connector configuration cannot be modified');
+    this.name = 'BuiltinConnectorConfigProtectedError';
   }
 }
 

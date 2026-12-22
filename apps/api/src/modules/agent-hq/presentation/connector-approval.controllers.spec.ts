@@ -12,7 +12,13 @@ import {
 } from '../../../test/http-test-helper';
 import { MockLlmProvider } from '../domain/mock-llm.provider';
 
-import { connectorListResponseSchema, connectorResponseSchema } from './agent-hq.dto';
+import {
+  agentListResponseSchema,
+  agentResponseSchema,
+  connectorListResponseSchema,
+  connectorResponseSchema,
+  skillListResponseSchema,
+} from './agent-hq.dto';
 import {
   agentRunDetailResponseSchema,
   agentRunEventSchema,
@@ -300,7 +306,7 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
     expect(notesFinal.items.some((n) => n.title === 'Should Not Exist')).toBe(false);
   });
 
-  test('Ops MCP Connector discovers real loopback tools and honors require_approval for mutating MCP tools', async () => {
+  test('Ops MCP Connector discovers real loopback tools, auto-runs read-only tools, and pauses for HITL approval on mutating tools by default', async () => {
     const { baseUrl, aliceToken } = await bootServer();
 
     const listRes = await fetch(`${baseUrl}/api/v1/connectors`, {
@@ -312,6 +318,23 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
     if (opsMcp === undefined) {
       return;
     }
+    // Seeded with require_approval by default so mutating MCP tools pause while read-only tools auto-run.
+    expect(opsMcp.approval_policy).toBe('require_approval');
+
+    // Built-in Connector rejects config mutations (400) while allowing metadata/policy updates (200).
+    const badConfigPatch = await fetch(`${baseUrl}/api/v1/connectors/${opsMcp.id}`, {
+      method: 'PATCH',
+      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config: { url: 'http://169.254.169.254/' } }),
+    });
+    expect(badConfigPatch.status).toBe(400);
+
+    const okMetadataPatch = await fetch(`${baseUrl}/api/v1/connectors/${opsMcp.id}`, {
+      method: 'PATCH',
+      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description: 'Loopback Ops MCP server' }),
+    });
+    expect(okMetadataPatch.status).toBe(200);
 
     // Live MCP discovery test over real Streamable HTTP MCP protocol.
     const testRes = await fetch(`${baseUrl}/api/v1/connectors/${opsMcp.id}/test`, {
@@ -324,14 +347,6 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
     expect(probe.tools.map((t) => t.name)).toContain('service_health_check');
     expect(probe.tools.map((t) => t.name)).toContain('trigger_cache_flush');
 
-    // Switch ops-mcp approval policy to require_approval and verify trigger_cache_flush pauses!
-    const patchRes = await fetch(`${baseUrl}/api/v1/connectors/${opsMcp.id}`, {
-      method: 'PATCH',
-      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ approval_policy: 'require_approval' }),
-    });
-    expect(patchRes.status).toBe(200);
-
     const threadRes = await fetch(`${baseUrl}/api/v1/agent-threads`, {
       method: 'POST',
       headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
@@ -339,6 +354,33 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
     });
     const thread = await parseJsonResponse(threadRes, agentThreadResponseSchema);
 
+    // Read-only MCP tool (service_health_check) auto-executes AND emits running tool_call SSE event with connector_kind!
+    const healthRunRes = await fetch(`${baseUrl}/api/v1/agent-threads/${thread.id}/runs`, {
+      method: 'POST',
+      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: '@builder run service_health_check via ops-mcp' }),
+    });
+    const healthRun = await parseJsonResponse(healthRunRes, startAgentRunResponseSchema);
+    const healthEvents = await consumeSseEvents(
+      await fetch(`${baseUrl}/api/v1/agent-runs/${healthRun.run.id}/events`, {
+        headers: { Authorization: aliceToken, Accept: 'text/event-stream' },
+      }),
+    );
+    const runningToolEvent = healthEvents.find(
+      (e) => e.type === 'tool_call' && e.status === 'running',
+    );
+    expect(runningToolEvent).toBeDefined();
+    if (runningToolEvent?.type === 'tool_call') {
+      expect(runningToolEvent.agent_handle).toBe('builder');
+      expect(runningToolEvent.connector_slug).toBe('ops-mcp');
+      expect(runningToolEvent.connector_kind).toBe('mcp_http');
+      expect(runningToolEvent.tool_name).toBe('service_health_check');
+    }
+    const healthDetail = await waitForTerminalRun(baseUrl, aliceToken, healthRun.run.id);
+    expect(healthDetail.run.status).toBe('completed');
+    expect(healthDetail.tool_approvals).toHaveLength(0);
+
+    // Mutating MCP tool (trigger_cache_flush) pauses for HITL approval by default without patching policy!
     const flushRunRes = await fetch(`${baseUrl}/api/v1/agent-threads/${thread.id}/runs`, {
       method: 'POST',
       headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
@@ -448,6 +490,21 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
     expect(probe.ok).toBe(true);
     expect(probe.status_code).toBe(200);
 
+    // Assign deploy-hook to a dedicated Agent so Per-Agent Allowed Connectors is explicitly granted.
+    const hookAgentRes = await fetch(`${baseUrl}/api/v1/agents`, {
+      method: 'POST',
+      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handle: 'deploy-bot',
+        name: 'Deploy Bot',
+        role: 'Dispatches deployment webhooks.',
+        connector_ids: [created.id],
+      }),
+    });
+    expect(hookAgentRes.status).toBe(201);
+    const hookAgent = await parseJsonResponse(hookAgentRes, agentResponseSchema);
+    expect(hookAgent.connector_slugs).toEqual(['deploy-hook']);
+
     // Trigger webhook through an Agent Run -> pauses for approval -> approve -> real HTTP request sent!
     const threadRes = await fetch(`${baseUrl}/api/v1/agent-threads`, {
       method: 'POST',
@@ -459,7 +516,7 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
     const runRes = await fetch(`${baseUrl}/api/v1/agent-threads/${thread.id}/runs`, {
       method: 'POST',
       headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: '@builder call the deploy-hook webhook now' }),
+      body: JSON.stringify({ content: '@deploy-bot call the deploy-hook webhook now' }),
     });
     const started = await parseJsonResponse(runRes, startAgentRunResponseSchema);
     const pending = await waitForPendingApproval(baseUrl, aliceToken, started.run.id);
@@ -675,5 +732,216 @@ describe('Three-tier Connectors & Idempotent HITL Tool Approvals HTTP + SSE test
         (s) => s.step_type === 'tool_call' && s.tool_name === 'webhook_incident_webhook',
       ),
     ).toBe(true);
+  });
+
+  test('enforces Per-Agent Allowed Connectors and equipped starter Skill tool/connector constraints', async () => {
+    const { baseUrl, aliceToken } = await bootServer();
+
+    const [agentsRes, connectorsRes, skillsRes] = await Promise.all([
+      fetch(`${baseUrl}/api/v1/agents`, { headers: { Authorization: aliceToken } }),
+      fetch(`${baseUrl}/api/v1/connectors`, { headers: { Authorization: aliceToken } }),
+      fetch(`${baseUrl}/api/v1/skills`, { headers: { Authorization: aliceToken } }),
+    ]);
+    const [agents, connectors, skills] = await Promise.all([
+      parseJsonResponse(agentsRes, agentListResponseSchema),
+      parseJsonResponse(connectorsRes, connectorListResponseSchema),
+      parseJsonResponse(skillsRes, skillListResponseSchema),
+    ]);
+
+    // 1. @researcher only has c3-workspace assigned — it cannot invoke ops-mcp or incident-webhook!
+    const researcher = agents.items.find((a) => a.handle === 'researcher');
+    expect(researcher?.connector_slugs).toEqual(['c3-workspace']);
+
+    const thread = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Connector & Skill Scope Guard' }),
+      }),
+      agentThreadResponseSchema,
+    );
+
+    const unallowedMcpRun = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads/${thread.id}/runs`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: '@researcher run service_health_check via ops-mcp',
+        }),
+      }),
+      startAgentRunResponseSchema,
+    );
+    const unallowedMcpDetail = await waitForTerminalRun(
+      baseUrl,
+      aliceToken,
+      unallowedMcpRun.run.id,
+    );
+    expect(unallowedMcpDetail.run.status).toBe('completed');
+    expect(
+      unallowedMcpDetail.steps.some(
+        (s) => s.step_type === 'tool_call' && s.tool_name === 'service_health_check',
+      ),
+    ).toBe(false);
+
+    // 2. Equipping starter Skill `note-synthesizer` onto an Agent with BOTH c3-workspace and ops-mcp
+    //    restricts its effective tools to c3-workspace and prevents calling service_health_check!
+    const c3Conn = connectors.items.find((c) => c.slug === 'c3-workspace');
+    const opsConn = connectors.items.find((c) => c.slug === 'ops-mcp');
+    const noteSynthSkill = skills.items.find((s) => s.handle === 'note-synthesizer');
+    expect(c3Conn).toBeDefined();
+    expect(opsConn).toBeDefined();
+    expect(noteSynthSkill).toBeDefined();
+
+    const scopedAgentRes = await fetch(`${baseUrl}/api/v1/agents`, {
+      method: 'POST',
+      headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        handle: 'scoped-writer',
+        name: 'Scoped Writer',
+        role: 'Writes notes only.',
+        connector_ids: [c3Conn?.id ?? '', opsConn?.id ?? ''],
+        skill_ids: [noteSynthSkill?.id ?? ''],
+      }),
+    });
+    expect(scopedAgentRes.status).toBe(201);
+
+    const skillBlockedRun = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads/${thread.id}/runs`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: '@scoped-writer run service_health_check via ops-mcp',
+        }),
+      }),
+      startAgentRunResponseSchema,
+    );
+    const skillBlockedDetail = await waitForTerminalRun(
+      baseUrl,
+      aliceToken,
+      skillBlockedRun.run.id,
+    );
+    expect(skillBlockedDetail.run.status).toBe('completed');
+    expect(
+      skillBlockedDetail.steps.some(
+        (s) => s.step_type === 'tool_call' && s.tool_name === 'service_health_check',
+      ),
+    ).toBe(false);
+    const turnStep = skillBlockedDetail.steps.find((s) => s.step_type === 'agent_turn');
+    expect(turnStep?.input['allowed_connectors']).toEqual(['c3-workspace']);
+  });
+
+  test('prevents concurrent Tool Approval double-execution (409) and blocks approving a cancelled run', async () => {
+    const { baseUrl, aliceToken } = await bootServer();
+
+    const thread = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Approval Concurrency & Cancel' }),
+      }),
+      agentThreadResponseSchema,
+    );
+
+    // 1. Concurrent approval race with two DIFFERENT Idempotency-Keys -> exactly one succeeds (200),
+    //    the second receives 409 Conflict, and ONLY ONE Note is persisted!
+    const raceRun = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads/${thread.id}/runs`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: '@builder create a note titled "Single Atomic Note" with body "Once only"',
+        }),
+      }),
+      startAgentRunResponseSchema,
+    );
+    const racePending = await waitForPendingApproval(baseUrl, aliceToken, raceRun.run.id);
+
+    const [resA, resB] = await Promise.all([
+      fetch(`${baseUrl}/api/v1/tool-approvals/${racePending.id}/approve`, {
+        method: 'POST',
+        headers: {
+          Authorization: aliceToken,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'race-key-a',
+        },
+        body: JSON.stringify({ note: 'First caller' }),
+      }),
+      fetch(`${baseUrl}/api/v1/tool-approvals/${racePending.id}/approve`, {
+        method: 'POST',
+        headers: {
+          Authorization: aliceToken,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'race-key-b',
+        },
+        body: JSON.stringify({ note: 'Second caller' }),
+      }),
+    ]);
+
+    const statuses = [resA.status, resB.status].toSorted((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+
+    await waitForTerminalRun(baseUrl, aliceToken, raceRun.run.id);
+
+    const notesAfterRace = z
+      .object({ items: z.array(z.object({ title: z.string() })) })
+      .parse(
+        await (
+          await fetch(`${baseUrl}/api/v1/notes`, { headers: { Authorization: aliceToken } })
+        ).json(),
+      );
+    expect(notesAfterRace.items.filter((n) => n.title === 'Single Atomic Note')).toHaveLength(1);
+
+    // 2. Cancelling a paused run rejects its pending Tool Approval and blocks subsequent approval!
+    const cancelRun = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/agent-threads/${thread.id}/runs`, {
+        method: 'POST',
+        headers: { Authorization: aliceToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: '@builder create a note titled "Cancelled Run Note" with body "Never saved"',
+        }),
+      }),
+      startAgentRunResponseSchema,
+    );
+    const cancelPending = await waitForPendingApproval(baseUrl, aliceToken, cancelRun.run.id);
+
+    const cancelRes = await fetch(`${baseUrl}/api/v1/agent-runs/${cancelRun.run.id}/cancel`, {
+      method: 'POST',
+      headers: { Authorization: aliceToken },
+    });
+    expect(cancelRes.status).toBe(200);
+
+    // Verify pending approval was transitioned to rejected with decision_note 'Run cancelled'.
+    const approvalsAfterCancel = await parseJsonResponse(
+      await fetch(`${baseUrl}/api/v1/tool-approvals?run_id=${cancelRun.run.id}`, {
+        headers: { Authorization: aliceToken },
+      }),
+      toolApprovalListResponseSchema,
+    );
+    expect(approvalsAfterCancel.items[0]?.status).toBe('rejected');
+    expect(approvalsAfterCancel.items[0]?.decision_note).toBe('Run cancelled');
+
+    // Attempting to approve the cancelled run's approval returns 409 and NEVER creates the Note!
+    const staleApproveRes = await fetch(
+      `${baseUrl}/api/v1/tool-approvals/${cancelPending.id}/approve`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: aliceToken,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'stale-approve-after-cancel',
+        },
+        body: JSON.stringify({}),
+      },
+    );
+    expect(staleApproveRes.status).toBe(409);
+
+    const notesAfterCancel = z
+      .object({ items: z.array(z.object({ title: z.string() })) })
+      .parse(
+        await (
+          await fetch(`${baseUrl}/api/v1/notes`, { headers: { Authorization: aliceToken } })
+        ).json(),
+      );
+    expect(notesAfterCancel.items.some((n) => n.title === 'Cancelled Run Note')).toBe(false);
   });
 });

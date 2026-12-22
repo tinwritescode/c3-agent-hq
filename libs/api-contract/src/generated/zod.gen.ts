@@ -876,6 +876,11 @@ export const zAgentRunEventDto = z.union([
         type: z.literal('tool_call'),
         agent_handle: z.string(),
         connector_slug: z.string(),
+        connector_kind: z.enum([
+            'c3_workspace',
+            'mcp_http',
+            'http_webhook'
+        ]).optional(),
         tool_name: z.string(),
         status: z.enum([
             'running',

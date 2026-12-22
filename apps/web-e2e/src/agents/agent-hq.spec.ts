@@ -159,8 +159,9 @@ test('persists self-service HQ Config changes across reload (custom Agent, custo
   await opsMcpCard.getByRole('button', { name: 'Test connection' }).click();
   await expect(opsMcpCard.getByText(/Connected \(/i)).toBeVisible();
   await expect(opsMcpCard.getByText('service_health_check')).toBeVisible();
-  await opsMcpCard.getByRole('button', { name: 'Switch to approval' }).click();
   await expect(opsMcpCard.getByText('Require approval')).toBeVisible();
+  await opsMcpCard.getByRole('button', { name: 'Switch to auto' }).click();
+  await expect(opsMcpCard.getByText('Auto approve')).toBeVisible();
 
   // 4. Switch BYOK LLM settings live without restarting the API (never leaks plaintext key).
   await page.getByRole('button', { name: 'HQ Settings' }).click();
@@ -182,6 +183,6 @@ test('persists self-service HQ Config changes across reload (custom Agent, custo
   await expect(page.getByText('/release-gate').first()).toBeVisible();
   await expect(page.getByText('OpenAI-compatible').first()).toBeVisible();
   await expect(page.getByText('gpt-4.1-mini').first()).toBeVisible();
-  await expect(opsMcpCard.getByText('Require approval')).toBeVisible();
+  await expect(opsMcpCard.getByText('Auto approve')).toBeVisible();
   expect(problems).toEqual([]);
 });

@@ -7,6 +7,7 @@ import {
   type AgentHqCancellation,
   type AgentRecord,
   type ApprovalPolicy,
+  BuiltinConnectorConfigProtectedError,
   type ConnectorId,
   type ConnectorKind,
   type ConnectorRecord,
@@ -544,14 +545,13 @@ export class ConnectorService implements ToolExecutionPort {
     let configJson: Record<string, unknown> | undefined;
     if (cmd.config !== undefined) {
       if (existing.isBuiltin) {
-        configJson = { ...existing.configJson, ...cmd.config };
-      } else {
-        configJson = validateCustomConnectorConfig(
-          existing.kind,
-          { ...existing.configJson, ...cmd.config },
-          this.ssrfOptions,
-        );
+        throw new BuiltinConnectorConfigProtectedError();
       }
+      configJson = validateCustomConnectorConfig(
+        existing.kind,
+        { ...existing.configJson, ...cmd.config },
+        this.ssrfOptions,
+      );
     }
 
     let encryptedHeaders: string | null | undefined;
@@ -623,8 +623,14 @@ export class ConnectorService implements ToolExecutionPort {
     readonly agent: AgentRecord;
     readonly activeSkills: readonly SkillRecord[];
   }): Promise<readonly LlmToolDefinition[]> {
+    const allowedSlugs = new Set(params.agent.connectorSlugs.map((slug) => slug.toLowerCase()));
+    if (allowedSlugs.size === 0) {
+      return [];
+    }
     const connectors = await this.repo.listConnectors({ ownerId: params.ownerId });
-    const enabledConnectors = connectors.filter((c) => c.enabled);
+    const enabledConnectors = connectors.filter(
+      (c) => c.enabled && allowedSlugs.has(String(c.slug).toLowerCase()),
+    );
 
     const results: LlmToolDefinition[] = [];
     for (const connector of enabledConnectors) {
@@ -639,6 +645,7 @@ export class ConnectorService implements ToolExecutionPort {
             description: tool.description,
             parametersSchema: tool.parametersSchema,
             connectorSlug: String(connector.slug),
+            connectorKind: connector.kind,
           });
         }
       } catch (err) {
@@ -652,8 +659,11 @@ export class ConnectorService implements ToolExecutionPort {
   }
 
   async executeToolCall(ctx: ToolExecutionContext): Promise<ToolExecutionOutcome> {
+    const allowedSlugs = new Set(ctx.agent.connectorSlugs.map((slug) => slug.toLowerCase()));
     const connectors = await this.repo.listConnectors({ ownerId: ctx.ownerId });
-    const enabledConnectors = connectors.filter((c) => c.enabled);
+    const enabledConnectors = connectors.filter(
+      (c) => c.enabled && allowedSlugs.has(String(c.slug).toLowerCase()),
+    );
 
     let matchedConnector: ConnectorRecord | undefined;
     let matchedTool: ConnectorToolDescriptor | undefined;
@@ -684,7 +694,7 @@ export class ConnectorService implements ToolExecutionPort {
         status: 'failed',
         connectorSlug: 'unknown',
         connectorId: null,
-        errorMessage: `No enabled Connector provides tool "${ctx.toolCall.toolName}"`,
+        errorMessage: `No enabled Connector assigned to @${ctx.agent.handle} provides tool "${ctx.toolCall.toolName}"`,
       };
     }
 
@@ -693,6 +703,23 @@ export class ConnectorService implements ToolExecutionPort {
       (matchedTool.mutating || matchedConnector.kind === 'http_webhook');
 
     if (requiresApproval) {
+      if (ctx.signal.aborted) {
+        return {
+          status: 'failed',
+          connectorSlug: String(matchedConnector.slug),
+          connectorKind: matchedConnector.kind,
+          connectorId: matchedConnector.id,
+          errorMessage: 'Run was cancelled before Tool Approval could be requested',
+        };
+      }
+      const now = this.now();
+      await this.repo.updateRun({
+        ownerId: ctx.ownerId,
+        runId: ctx.runId,
+        status: 'awaiting_approval',
+        now,
+        signal: ctx.signal,
+      });
       const approval = await this.repo.createToolApproval({
         ownerId: ctx.ownerId,
         id: parseToolApprovalId(randomUUID()),
@@ -704,12 +731,13 @@ export class ConnectorService implements ToolExecutionPort {
         connectorName: matchedConnector.name,
         toolName: matchedTool.name,
         argumentsJson: ctx.toolCall.args,
-        now: this.now(),
+        now,
       });
 
       return {
         status: 'awaiting_approval',
         connectorSlug: String(matchedConnector.slug),
+        connectorKind: matchedConnector.kind,
         connectorId: matchedConnector.id,
         approval,
         summary: `Awaiting Owner Tool Approval for ${matchedConnector.name}.${matchedTool.name}`,
@@ -728,6 +756,7 @@ export class ConnectorService implements ToolExecutionPort {
       return {
         status: 'failed',
         connectorSlug: String(matchedConnector.slug),
+        connectorKind: matchedConnector.kind,
         connectorId: matchedConnector.id,
         errorMessage: invocation.errorMessage ?? invocation.summary,
       };
@@ -736,6 +765,7 @@ export class ConnectorService implements ToolExecutionPort {
     return {
       status: 'completed',
       connectorSlug: String(matchedConnector.slug),
+      connectorKind: matchedConnector.kind,
       connectorId: matchedConnector.id,
       output: invocation.output,
       summary: invocation.summary,

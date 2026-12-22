@@ -91,8 +91,8 @@ describe('AgentHqService domain rules', () => {
       'incident-triage',
     ]);
 
-    const connectors = await service.listConnectors({ ownerId: alice });
-    expect(connectors.map((c) => String(c.connector.slug))).toEqual([
+    const connectors = await repo.listConnectors({ ownerId: alice });
+    expect(connectors.map((c) => String(c.slug))).toEqual([
       'c3-workspace',
       'ops-mcp',
       'incident-webhook',

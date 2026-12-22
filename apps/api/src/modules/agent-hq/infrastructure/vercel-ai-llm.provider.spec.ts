@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { parseOwnerId } from '../../note/domain/note.model';
 import { type AgentRecord, normalizeAgentHandle, parseAgentId } from '../domain/agent-hq.model';
 import { MockLlmProvider } from '../domain/mock-llm.provider';
+import { SsrfBlockedError } from '../domain/ssrf-guard';
 
 import { VercelAiLlmProvider } from './vercel-ai-llm.provider';
 
@@ -95,7 +96,7 @@ describe('VercelAiLlmProvider', () => {
     });
 
     try {
-      const provider = new VercelAiLlmProvider();
+      const provider = new VercelAiLlmProvider(undefined, { allowLoopback: true });
       const agent = makeAgent();
       const deltas: string[] = [];
 
@@ -125,5 +126,54 @@ describe('VercelAiLlmProvider', () => {
     } finally {
       await fakeServer.stop(true);
     }
+  });
+
+  test('blocks SSRF targets on BYOK base_url including cloud metadata, RFC1918, and loopback in production mode', async () => {
+    const prodProvider = new VercelAiLlmProvider(undefined, { allowLoopback: false });
+    const agent = makeAgent();
+
+    for (const badUrl of [
+      'http://169.254.169.254/latest/meta-data',
+      'http://10.0.0.1:8080/v1',
+      'http://127.0.0.1:11434/v1',
+      'http://[::1]:11434/v1',
+    ]) {
+      await expect(
+        prodProvider.streamAgentTurn({
+          config: {
+            provider: 'openai_compatible',
+            baseUrl: badUrl,
+            model: 'gpt-4o-mini',
+            apiKey: 'sk-test',
+          },
+          agent,
+          availableAgents: [agent],
+          activeSkills: [],
+          conversation: [{ role: 'user', content: 'hi' }],
+          allowHandoff: false,
+          allowSubAgents: false,
+          hopCount: 0,
+          stepCount: 1,
+          visitedHandles: ['lead'],
+          onTokenDelta: () => {},
+        }),
+      ).rejects.toBeInstanceOf(SsrfBlockedError);
+    }
+
+    await expect(
+      prodProvider.runSubAgentTask({
+        config: {
+          provider: 'openai_compatible',
+          baseUrl: 'http://169.254.169.254/latest/meta-data',
+          model: 'gpt-4o-mini',
+          apiKey: 'sk-test',
+        },
+        parentAgent: agent,
+        label: 'Worker',
+        task: 'Check',
+        contextSummary: 'Test',
+        activeSkills: [],
+      }),
+    ).rejects.toBeInstanceOf(SsrfBlockedError);
   });
 });

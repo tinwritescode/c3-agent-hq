@@ -17,6 +17,7 @@ export type AiProvider = typeof AI_PROVIDER_MOCK | typeof AI_PROVIDER_OPENAI_COM
  * Override AGENT_ENCRYPTION_KEY in production deployments with a high-entropy 32+ byte secret.
  */
 export const DEFAULT_AGENT_ENCRYPTION_KEY = 'dev-only-agent-encryption-key-change-me-32b';
+export const MIN_PRODUCTION_AGENT_ENCRYPTION_KEY_BYTES = 32;
 export const DEFAULT_AI_MODEL = 'gpt-4o-mini';
 
 /**
@@ -449,7 +450,7 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     );
   }
 
-  const aiProviderRaw = parsed.AI_PROVIDER.trim().toLowerCase();
+  const aiProviderRaw = parsed.AI_PROVIDER.trim().toLowerCase().replace(/-/g, '_');
   let aiProvider: AiProvider;
   if (aiProviderRaw === AI_PROVIDER_MOCK) {
     aiProvider = AI_PROVIDER_MOCK;
@@ -478,7 +479,20 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
 
   const aiModel = parsed.AI_MODEL.trim() || DEFAULT_AI_MODEL;
   const aiApiKey = parsed.AI_API_KEY.trim();
-  const agentEncryptionKey = parsed.AGENT_ENCRYPTION_KEY.trim() || DEFAULT_AGENT_ENCRYPTION_KEY;
+  const rawAgentEncryptionKey = parsed.AGENT_ENCRYPTION_KEY.trim();
+  if (parsed.APP_ENV === 'production') {
+    const keyBytes = Buffer.byteLength(rawAgentEncryptionKey, 'utf8');
+    if (
+      rawAgentEncryptionKey === '' ||
+      rawAgentEncryptionKey === DEFAULT_AGENT_ENCRYPTION_KEY ||
+      keyBytes < MIN_PRODUCTION_AGENT_ENCRYPTION_KEY_BYTES
+    ) {
+      throw new Error(
+        `AGENT_ENCRYPTION_KEY must be set to a strong secret of at least ${MIN_PRODUCTION_AGENT_ENCRYPTION_KEY_BYTES} bytes in production`,
+      );
+    }
+  }
+  const agentEncryptionKey = rawAgentEncryptionKey || DEFAULT_AGENT_ENCRYPTION_KEY;
 
   return {
     appEnv: parsed.APP_ENV,

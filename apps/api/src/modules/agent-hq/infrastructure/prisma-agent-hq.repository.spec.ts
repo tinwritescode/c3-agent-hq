@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 
+import { z } from 'zod';
+
 import { runMigrations } from '../../../platform/database/migrator';
 import { PrismaService } from '../../../platform/database/prisma.service';
 import { createSilentLogger } from '../../../platform/logger/logger';
@@ -96,7 +98,7 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
 
       const skills = await service.listSkills({ ownerId: alice });
       expect(skills).toHaveLength(4);
-      const connectors = await service.listConnectors({ ownerId: alice });
+      const connectors = await repo.listConnectors({ ownerId: alice });
       expect(connectors).toHaveLength(3);
 
       // 2. Agent CRUD + duplicate handle conflict + strict Owner isolation.
@@ -166,7 +168,7 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
       expect(vault.decrypt(storedCiphertext, alice)).toBe(plaintextKey);
 
       // 4. Encrypted connector headers only expose header keys, never values.
-      const c3Connector = connectors[0]?.connector;
+      const c3Connector = connectors[0];
       expect(c3Connector).toBeDefined();
       if (c3Connector) {
         const encryptedHeaders = vault.encrypt(
@@ -177,9 +179,15 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
           `UPDATE connectors SET encrypted_headers = $1 WHERE id = $2::uuid AND owner_id = $3`,
           [encryptedHeaders, c3Connector.id, alice],
         );
-        const reloadedConnectors = await service.listConnectors({ ownerId: alice });
-        const reloadedC3 = reloadedConnectors.find((c) => c.connector.id === c3Connector.id);
-        expect(reloadedC3?.headerKeys).toEqual(['Authorization', 'X-Api-Token']);
+        const reloadedConnector = await repo.getConnectorById({
+          ownerId: alice,
+          connectorId: c3Connector.id,
+        });
+        expect(reloadedConnector.encryptedHeaders).toBe(encryptedHeaders);
+        const decryptedHeaders = z
+          .record(z.string(), z.string())
+          .parse(JSON.parse(vault.decrypt(reloadedConnector.encryptedHeaders ?? '', alice)));
+        expect(Object.keys(decryptedHeaders).toSorted()).toEqual(['Authorization', 'X-Api-Token']);
       }
 
       // 5. Skill CRUD, starter protection/reset, Owner isolation, and persistent Agent Skill equipping.

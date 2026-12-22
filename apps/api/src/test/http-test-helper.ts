@@ -163,6 +163,7 @@ export async function startTestServer(
       secretVault: options.secretVault,
       loopbackMcpServer: options.loopbackMcpServer,
       connectorSsrfOptions: options.connectorSsrfOptions,
+      llmSsrfOptions: options.llmSsrfOptions,
       idempotencyStore: options.idempotencyStore ?? new MemoryIdempotencyStore(),
       verifier: options.verifier,
       tokenManager: options.tokenManager,

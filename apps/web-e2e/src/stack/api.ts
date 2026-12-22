@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 
 import { type Server, startServer } from './process';
@@ -29,6 +30,7 @@ export async function startApi(options: ApiOptions): Promise<Server> {
       DATABASE_URL: databaseUrl,
       AUTH_PROVIDER: 'local',
       JWT_SECRET: jwtSecret,
+      AGENT_ENCRYPTION_KEY: randomBytes(32).toString('hex'),
       // All tests share one address. A test about the limits starts its own API.
       RATE_LIMIT_RPS: '500',
       RATE_LIMIT_BURST: '1000',

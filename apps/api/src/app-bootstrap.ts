@@ -83,7 +83,9 @@ export async function createC3App(): Promise<C3AppContext> {
     const noteImportRepository = new PrismaNoteImportRepository(prismaService);
     const attachmentRepository = new PrismaAttachmentRepository(prismaService);
     const agentHqRepository = new PrismaAgentHqRepository(prismaService);
-    const agentLlmProvider = new VercelAiLlmProvider();
+    const agentLlmProvider = new VercelAiLlmProvider(undefined, {
+      allowLoopback: !isProduction(cfg),
+    });
 
     const objectStorage: ObjectStoragePort =
       cfg.s3Bucket !== ''

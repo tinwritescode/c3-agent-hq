@@ -1,7 +1,7 @@
 import { formatRfc3339Utc } from '../../../platform/pagination/pagination';
 import { countCodePoints, isUuid, type OwnerId } from '../../note/domain/note.model';
 
-import { AgentHqDomainError, InvalidAgentFieldError } from './agent-hq.model';
+import { AgentHqDomainError, type ConnectorKind, InvalidAgentFieldError } from './agent-hq.model';
 
 export const DEFAULT_MAX_HOPS = 3;
 export const DEFAULT_MAX_STEPS = 12;
@@ -674,6 +674,7 @@ export type AgentRunEvent =
       readonly type: 'tool_call';
       readonly agent_handle: string;
       readonly connector_slug: string;
+      readonly connector_kind?: ConnectorKind | undefined;
       readonly tool_name: string;
       readonly status: AgentStepStatus;
       readonly summary: string;

@@ -18,7 +18,7 @@
 
 ## Why C3 Agent HQ
 
-**C3 Agent HQ** turns a production-hardened Nx monorepo (C3 TS Notes + Attachments + Go data-plane sidecar) into a live multi-agent orchestration studio at `/agents` while keeping the **C3 Core API** wire contract and core PostgreSQL tables strictly untouched ([ADR 0007](docs/adr/0007-api-surface.md), [ADR 0012](docs/adr/0012-agent-hq-architecture.md)).
+**C3 Agent HQ** turns a production-hardened Nx monorepo (C3 TS Notes + Attachments + Go data-plane sidecar) into a live multi-agent orchestration studio at `/agents` while keeping the **C3 Core API** wire contract and core PostgreSQL tables strictly untouched ([ADR 0007](docs/adr/0007-core-api-and-extensions.md), [ADR 0012](docs/adr/0012-agent-hq-architecture.md)).
 
 ### Showcase Highlights
 

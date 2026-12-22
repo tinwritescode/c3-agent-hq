@@ -3,6 +3,7 @@ import {
   rejectToolApprovalMutation,
 } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
+import { apiFailure } from '@c3/web-data-access/errors';
 import { m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Badge } from '@c3/web-ui/badge';
@@ -18,6 +19,7 @@ import type { ToolApprovalItem } from './use-agent-run-stream';
 
 export interface ToolApprovalCardProps {
   readonly approval: ToolApprovalItem;
+  readonly anchorId?: string | undefined;
   readonly onResolved?: ((updated: ToolApprovalItem) => void) | undefined;
 }
 
@@ -53,23 +55,41 @@ function approvalStatusVariant(
   }
 }
 
-export function ToolApprovalCard({ approval, onResolved }: ToolApprovalCardProps) {
+export function ToolApprovalCard({ approval, anchorId, onResolved }: ToolApprovalCardProps) {
   const client = useApiClient();
   const noteInputId = useId();
   const [note, setNote] = useState('');
   const [decisionError, setDecisionError] = useState<FormattedAgentHqError | undefined>(undefined);
 
-  // Stable per-approval, per-action Idempotency-Key so retries or double-clicks never duplicate execution.
-  const keysRef = useRef<{ approve?: string; reject?: string }>({});
+  // Key UUID Idempotency-Keys by (approvalId, action, trimmedNote) so retries of the exact
+  // same payload deduplicate cleanly while editing the note after a 4xx validation error
+  // never locks the user out with a payload-mismatch error.
+  const keysRef = useRef<Map<string, string>>(new Map());
 
-  function getIdempotencyKey(action: 'approve' | 'reject'): string {
-    const existing = keysRef.current[action];
+  function buildKeySlot(action: 'approve' | 'reject', trimmedNote: string): string {
+    return `${approval.id}:${action}:${trimmedNote}`;
+  }
+
+  function getIdempotencyKey(action: 'approve' | 'reject', trimmedNote: string): string {
+    const slot = buildKeySlot(action, trimmedNote);
+    const existing = keysRef.current.get(slot);
     if (existing !== undefined) {
       return existing;
     }
-    const generated = `approval-${approval.id}-${action}`;
-    keysRef.current[action] = generated;
+    const generated = crypto.randomUUID();
+    keysRef.current.set(slot, generated);
     return generated;
+  }
+
+  function clearKeyOnClientError(
+    action: 'approve' | 'reject',
+    trimmedNote: string,
+    err: unknown,
+  ): void {
+    const failure = apiFailure(err);
+    if (failure !== undefined && (failure.kind === 'invalid' || failure.kind === 'rejected')) {
+      keysRef.current.delete(buildKeySlot(action, trimmedNote));
+    }
   }
 
   const approveMutation = useMutation({
@@ -78,7 +98,8 @@ export function ToolApprovalCard({ approval, onResolved }: ToolApprovalCardProps
       setDecisionError(undefined);
       onResolved?.(updated);
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      clearKeyOnClientError('approve', variables.body?.note?.trim() ?? '', err);
       setDecisionError(formatAgentHqError(err));
     },
   });
@@ -89,7 +110,8 @@ export function ToolApprovalCard({ approval, onResolved }: ToolApprovalCardProps
       setDecisionError(undefined);
       onResolved?.(updated);
     },
-    onError: (err) => {
+    onError: (err, variables) => {
+      clearKeyOnClientError('reject', variables.body?.note?.trim() ?? '', err);
       setDecisionError(formatAgentHqError(err));
     },
   });
@@ -103,6 +125,8 @@ export function ToolApprovalCard({ approval, onResolved }: ToolApprovalCardProps
 
   return (
     <section
+      id={anchorId}
+      tabIndex={anchorId !== undefined ? -1 : undefined}
       aria-label={m.agents_approval_heading()}
       className={`flex flex-col gap-3 rounded-xl border p-3.5 text-xs ${
         isPending
@@ -174,7 +198,7 @@ export function ToolApprovalCard({ approval, onResolved }: ToolApprovalCardProps
                 rejectMutation.mutate({
                   client,
                   path: { approvalId: approval.id },
-                  headers: { 'Idempotency-Key': getIdempotencyKey('reject') },
+                  headers: { 'Idempotency-Key': getIdempotencyKey('reject', trimmedNote) },
                   body: trimmedNote !== '' ? { note: trimmedNote } : {},
                 });
               }}
@@ -193,7 +217,7 @@ export function ToolApprovalCard({ approval, onResolved }: ToolApprovalCardProps
                 approveMutation.mutate({
                   client,
                   path: { approvalId: approval.id },
-                  headers: { 'Idempotency-Key': getIdempotencyKey('approve') },
+                  headers: { 'Idempotency-Key': getIdempotencyKey('approve', trimmedNote) },
                   body: trimmedNote !== '' ? { note: trimmedNote } : {},
                 });
               }}

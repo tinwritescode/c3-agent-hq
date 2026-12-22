@@ -319,7 +319,8 @@ export function syncOfficeSimulation(
         agentPendingApproval !== undefined
           ? resolveConnectorKindById(agentPendingApproval.connector_id, input.connectors)
           : isToolCallAgent
-            ? resolveConnectorKindBySlug(input.activeToolCall?.connectorSlug, input.connectors)
+            ? (input.activeToolCall?.connectorKind ??
+              resolveConnectorKindBySlug(input.activeToolCall?.connectorSlug, input.connectors))
             : resolveConnectorKindBySlug(dto.connector_slugs[0], input.connectors);
       desiredTile = getConnectorStation(connectorKind).interactTile;
       targetActivity = 'waiting_approval';
@@ -330,7 +331,8 @@ export function syncOfficeSimulation(
       phase === 'using_tool'
     ) {
       connectorKind = isToolCallAgent
-        ? resolveConnectorKindBySlug(input.activeToolCall?.connectorSlug, input.connectors)
+        ? (input.activeToolCall?.connectorKind ??
+          resolveConnectorKindBySlug(input.activeToolCall?.connectorSlug, input.connectors))
         : resolveConnectorKindBySlug(dto.connector_slugs[0], input.connectors);
       desiredTile = getConnectorStation(connectorKind).interactTile;
       targetActivity = 'using_connector';

@@ -7,9 +7,9 @@ import type { OwnerId } from '../../note/domain/note.model';
 import {
   type AgentHqCancellation,
   type AgentRecord,
+  type ConnectorKind,
   normalizeAgentHandle,
   type SkillRecord,
-  ToolApprovalAlreadyDecidedError,
 } from './agent-hq.model';
 import type { AgentHqRepository } from './agent-hq.repository';
 import { SEED_AGENTS, SEED_CONNECTORS, SEED_SKILLS } from './agent-hq.seed';
@@ -101,6 +101,7 @@ export type ToolExecutionOutcome =
   | {
       readonly status: 'completed';
       readonly connectorSlug: string;
+      readonly connectorKind?: ConnectorKind | undefined;
       readonly connectorId: string | null;
       readonly output: Readonly<Record<string, unknown>>;
       readonly summary: string;
@@ -108,6 +109,7 @@ export type ToolExecutionOutcome =
   | {
       readonly status: 'awaiting_approval';
       readonly connectorSlug: string;
+      readonly connectorKind?: ConnectorKind | undefined;
       readonly connectorId: string | null;
       readonly approval: ToolApprovalRecord;
       readonly summary: string;
@@ -115,6 +117,7 @@ export type ToolExecutionOutcome =
   | {
       readonly status: 'failed';
       readonly connectorSlug: string;
+      readonly connectorKind?: ConnectorKind | undefined;
       readonly connectorId: string | null;
       readonly errorMessage: string;
     };
@@ -565,8 +568,18 @@ export class AgentOrchestrationService {
       });
     }
 
-    // No active in-memory controller (e.g. run survived a restart): persist cancellation directly.
+    // No active in-memory controller (e.g. run paused for approval or survived a restart):
+    // reject any pending Tool Approvals and persist cancellation directly.
     const now = this.now();
+    const rejectedApprovals = await this.repo.rejectPendingToolApprovalsByRun({
+      ownerId: cmd.ownerId,
+      runId: existing.id,
+      decisionNote: 'Run cancelled',
+      resultJson: { declined: true, reason },
+      decidedAt: now,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
     const cancelled = await this.repo.updateRun({
       ownerId: cmd.ownerId,
       runId: existing.id,
@@ -577,8 +590,21 @@ export class AgentOrchestrationService {
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,
     });
+    let eventSeq = this.nextEventSeq(cmd.ownerId, existing.id);
+    for (const rejected of rejectedApprovals) {
+      eventSeq += 1;
+      this.eventBus.publish(cmd.ownerId, existing.id, {
+        seq: eventSeq,
+        run_id: existing.id,
+        thread_id: existing.threadId,
+        timestamp: formatRfc3339Utc(now),
+        type: 'approval_resolved',
+        approval: toToolApprovalJson(rejected),
+      });
+    }
+    eventSeq += 1;
     this.eventBus.publish(cmd.ownerId, existing.id, {
-      seq: 1,
+      seq: eventSeq,
       run_id: existing.id,
       thread_id: existing.threadId,
       timestamp: formatRfc3339Utc(now),
@@ -602,15 +628,20 @@ export class AgentOrchestrationService {
 
   async approveToolApproval(cmd: DecideToolApprovalCommand): Promise<ToolApprovalRecord> {
     await this.ensureSeeded(cmd.ownerId, cmd);
-    const approval = await this.repo.getToolApprovalById({
+    const claimNow = this.now();
+    const decisionNote = cmd.note?.trim() ?? '';
+    // Atomically claim the pending approval while verifying the parent run is awaiting_approval
+    // BEFORE invoking any Connector side effects, eliminating concurrent double-execution races.
+    const approval = await this.repo.claimPendingToolApproval({
       ownerId: cmd.ownerId,
       approvalId: cmd.approvalId,
+      status: 'approved',
+      decisionNote,
+      resultJson: {},
+      decidedAt: claimNow,
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,
     });
-    if (approval.status !== 'pending') {
-      throw new ToolApprovalAlreadyDecidedError(approval.status);
-    }
 
     const run = await this.repo.getRunById({
       ownerId: cmd.ownerId,
@@ -636,7 +667,6 @@ export class AgentOrchestrationService {
     const latencyMs = Math.max(1, Date.now() - startMs);
 
     const now = this.now();
-    const decisionNote = cmd.note?.trim() ?? '';
     const updatedApproval = await this.repo.updateToolApproval({
       ownerId: cmd.ownerId,
       approvalId: approval.id,
@@ -761,23 +791,6 @@ export class AgentOrchestrationService {
 
   async rejectToolApproval(cmd: DecideToolApprovalCommand): Promise<ToolApprovalRecord> {
     await this.ensureSeeded(cmd.ownerId, cmd);
-    const approval = await this.repo.getToolApprovalById({
-      ownerId: cmd.ownerId,
-      approvalId: cmd.approvalId,
-      signal: cmd.signal,
-      timeoutMs: cmd.timeoutMs,
-    });
-    if (approval.status !== 'pending') {
-      throw new ToolApprovalAlreadyDecidedError(approval.status);
-    }
-
-    const run = await this.repo.getRunById({
-      ownerId: cmd.ownerId,
-      runId: approval.runId,
-      signal: cmd.signal,
-      timeoutMs: cmd.timeoutMs,
-    });
-
     const now = this.now();
     const decisionNote = cmd.note?.trim() ?? '';
     const reason =
@@ -785,13 +798,20 @@ export class AgentOrchestrationService {
         ? `Owner rejected tool call: ${decisionNote}`
         : 'Owner rejected tool call';
 
-    const updatedApproval = await this.repo.updateToolApproval({
+    const updatedApproval = await this.repo.claimPendingToolApproval({
       ownerId: cmd.ownerId,
-      approvalId: approval.id,
+      approvalId: cmd.approvalId,
       status: 'rejected',
       decisionNote,
       resultJson: { declined: true, reason },
       decidedAt: now,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+
+    const run = await this.repo.getRunById({
+      ownerId: cmd.ownerId,
+      runId: updatedApproval.runId,
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,
     });
@@ -1318,6 +1338,19 @@ export class AgentOrchestrationService {
     const cancelRunNow = async (): Promise<void> => {
       const now = this.now();
       const reason = activeState.cancelReason ?? 'Cancelled by Owner';
+      const rejectedApprovals = await this.repo.rejectPendingToolApprovalsByRun({
+        ownerId,
+        runId: currentRun.id,
+        decisionNote: 'Run cancelled',
+        resultJson: { declined: true, reason },
+        decidedAt: now,
+      });
+      for (const rejected of rejectedApprovals) {
+        emit({
+          type: 'approval_resolved',
+          approval: toToolApprovalJson(rejected),
+        });
+      }
       currentRun = await this.repo.updateRun({
         ownerId,
         runId: currentRun.id,
@@ -1392,14 +1425,7 @@ export class AgentOrchestrationService {
           allSkills,
           invokedSkillHandles,
         });
-        const invokedHandleSet = new Set(invokedSkillHandles.map((h) => h.toLowerCase()));
-        // Enforce strict Connector/Tool scope for custom Skills and any Skill explicitly
-        // invoked via `/skill-handle`. Passively pre-equipped starter Skills still inject
-        // their SKILL.md guidance without blocking Owner-added custom Connectors/Webhooks.
-        const scopingSkills = activeSkills.filter(
-          (skill) => !skill.isStarter || invokedHandleSet.has(String(skill.handle).toLowerCase()),
-        );
-        const skillScope = resolveEffectiveSkillScope(scopingSkills);
+        const skillScope = resolveEffectiveSkillScope(activeSkills);
         const rawExternalTools = this.toolExecutor
           ? await this.toolExecutor.listAvailableTools({
               ownerId,
@@ -1409,9 +1435,13 @@ export class AgentOrchestrationService {
           : [];
         const externalTools = filterToolsBySkillScope(rawExternalTools, skillScope);
         const connectorSlugByTool = new Map<string, string>();
+        const connectorKindByTool = new Map<string, ConnectorKind>();
         for (const toolDef of rawExternalTools) {
           if (toolDef.connectorSlug !== undefined) {
             connectorSlugByTool.set(toolDef.name, toolDef.connectorSlug);
+          }
+          if (toolDef.connectorKind !== undefined) {
+            connectorKindByTool.set(toolDef.name, toolDef.connectorKind);
           }
         }
 
@@ -1785,11 +1815,21 @@ export class AgentOrchestrationService {
               continue;
             }
 
+            const targetConnectorKind = connectorKindByTool.get(toolCall.toolName);
             emit({
               type: 'agent_state',
               agent_handle: String(currentAgent.handle),
               state: 'using_tool',
               detail: `Calling ${toolCall.toolName}`,
+            });
+            emit({
+              type: 'tool_call',
+              agent_handle: String(currentAgent.handle),
+              connector_slug: targetConnectorSlug ?? 'connector',
+              ...(targetConnectorKind !== undefined ? { connector_kind: targetConnectorKind } : {}),
+              tool_name: toolCall.toolName,
+              status: 'running',
+              summary: `Calling ${toolCall.toolName}`,
             });
             const toolStartMs = Date.now();
             const outcome = await this.toolExecutor.executeToolCall({
@@ -1803,6 +1843,14 @@ export class AgentOrchestrationService {
             const toolLatencyMs = Math.max(1, Date.now() - toolStartMs);
 
             if (outcome.status === 'awaiting_approval') {
+              currentRun = await this.repo.updateRun({
+                ownerId,
+                runId: currentRun.id,
+                status: 'awaiting_approval',
+                hopCount,
+                stepCount,
+                now: this.now(),
+              });
               const gateStep = await this.repo.createRunStep({
                 ownerId,
                 id: parseAgentRunStepId(randomUUID()),
@@ -1828,15 +1876,6 @@ export class AgentOrchestrationService {
               });
               stepSequence += 1;
               emit({ type: 'step_recorded', step: toAgentRunStepJson(gateStep) });
-
-              currentRun = await this.repo.updateRun({
-                ownerId,
-                runId: currentRun.id,
-                status: 'awaiting_approval',
-                hopCount,
-                stepCount,
-                now: this.now(),
-              });
               emit({
                 type: 'agent_state',
                 agent_handle: String(currentAgent.handle),
@@ -1876,10 +1915,12 @@ export class AgentOrchestrationService {
             stepSequence += 1;
             emit({ type: 'step_recorded', step: toAgentRunStepJson(toolStep) });
 
+            const resolvedKind = outcome.connectorKind ?? targetConnectorKind;
             emit({
               type: 'tool_call',
               agent_handle: String(currentAgent.handle),
               connector_slug: outcome.connectorSlug,
+              ...(resolvedKind !== undefined ? { connector_kind: resolvedKind } : {}),
               tool_name: toolCall.toolName,
               status: outcome.status === 'completed' ? 'completed' : 'failed',
               summary: outcome.status === 'completed' ? outcome.summary : outcome.errorMessage,
