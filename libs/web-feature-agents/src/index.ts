@@ -1,6 +1,7 @@
 export { AgentHqWorkspaceHost } from './agent-hq-workspace-host';
 export { LiveTracePanel, type LiveTracePanelProps } from './live-trace-panel';
 export { MissionChatPanel, type MissionChatPanelProps } from './mission-chat-panel';
+export type { SkillShelfDrawerProps } from './skill-shelf-drawer';
 export {
   type AgentLiveHandoff,
   type AgentLivePhase,

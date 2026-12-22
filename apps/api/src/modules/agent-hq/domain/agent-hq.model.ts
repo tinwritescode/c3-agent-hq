@@ -196,6 +196,7 @@ export function validateLlmModel(raw: string): string {
 export type AgentHqDomainErrorKind =
   | 'not_found'
   | 'handle_conflict'
+  | 'starter_skill_protected'
   | 'invalid_handle'
   | 'invalid_field'
   | 'empty_update'
@@ -219,6 +220,48 @@ export class AgentHandleConflictError extends AgentHqDomainError {
   constructor(handle: string) {
     super(`an agent with handle "@${handle}" already exists`);
     this.name = 'AgentHandleConflictError';
+  }
+}
+
+export class SkillNotFoundError extends AgentHqDomainError {
+  readonly kind = 'not_found' as const;
+  constructor() {
+    super('skill not found');
+    this.name = 'SkillNotFoundError';
+  }
+}
+
+export class SkillHandleConflictError extends AgentHqDomainError {
+  readonly kind = 'handle_conflict' as const;
+  constructor(handle: string) {
+    super(`a skill with handle "/${handle}" already exists`);
+    this.name = 'SkillHandleConflictError';
+  }
+}
+
+export class StarterSkillProtectedError extends AgentHqDomainError {
+  readonly kind = 'starter_skill_protected' as const;
+  constructor(handle: string) {
+    super(
+      `starter skill "/${handle}" cannot be deleted; use reset to restore its default SKILL.md`,
+    );
+    this.name = 'StarterSkillProtectedError';
+  }
+}
+
+export class InvalidSkillDocumentError extends AgentHqDomainError {
+  readonly kind = 'invalid_field' as const;
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidSkillDocumentError';
+  }
+}
+
+export class EmptySkillUpdateError extends AgentHqDomainError {
+  readonly kind = 'empty_update' as const;
+  constructor() {
+    super('at least one skill field or skill_md document must be provided to update');
+    this.name = 'EmptySkillUpdateError';
   }
 }
 
@@ -276,6 +319,7 @@ export interface AgentRecord {
   readonly avatarKey: AgentAvatarKey;
   readonly deskSlot: number;
   readonly isSeeded: boolean;
+  readonly skillIds: readonly string[];
   readonly skillHandles: readonly string[];
   readonly connectorSlugs: readonly string[];
   readonly createdAt: Date;
@@ -294,6 +338,7 @@ export interface AgentJson {
   readonly avatar_key: AgentAvatarKey;
   readonly desk_slot: number;
   readonly is_seeded: boolean;
+  readonly skill_ids: string[];
   readonly skill_handles: string[];
   readonly connector_slugs: string[];
   readonly created_at: string;
@@ -311,6 +356,7 @@ export function toAgentJson(agent: AgentRecord): AgentJson {
     avatar_key: agent.avatarKey,
     desk_slot: agent.deskSlot,
     is_seeded: agent.isSeeded,
+    skill_ids: [...agent.skillIds],
     skill_handles: [...agent.skillHandles],
     connector_slugs: [...agent.connectorSlugs],
     created_at: formatRfc3339Utc(agent.createdAtIso ?? agent.createdAt),
@@ -328,6 +374,7 @@ export interface SkillRecord {
   readonly allowedConnectors: readonly string[];
   readonly allowedTools: readonly string[];
   readonly isStarter: boolean;
+  readonly equippedAgentIds: readonly string[];
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly createdAtIso?: string | undefined;
@@ -341,27 +388,13 @@ export interface SkillJson {
   readonly name: string;
   readonly description: string;
   readonly instructions: string;
+  readonly skill_md: string;
   readonly allowed_connectors: string[];
   readonly allowed_tools: string[];
   readonly is_starter: boolean;
+  readonly equipped_agent_ids: string[];
   readonly created_at: string;
   readonly updated_at: string;
-}
-
-export function toSkillJson(skill: SkillRecord): SkillJson {
-  return {
-    id: skill.id,
-    owner_id: skill.ownerId,
-    handle: skill.handle,
-    name: skill.name,
-    description: skill.description,
-    instructions: skill.instructions,
-    allowed_connectors: [...skill.allowedConnectors],
-    allowed_tools: [...skill.allowedTools],
-    is_starter: skill.isStarter,
-    created_at: formatRfc3339Utc(skill.createdAtIso ?? skill.createdAt),
-    updated_at: formatRfc3339Utc(skill.updatedAtIso ?? skill.updatedAt),
-  };
 }
 
 export interface ConnectorRecord {

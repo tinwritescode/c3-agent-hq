@@ -24,29 +24,37 @@ import {
   isSkillHandle,
   isSkillId,
   type OwnerLlmSettingsRecord,
+  SkillHandleConflictError,
+  SkillNotFoundError,
   type SkillRecord,
 } from '../domain/agent-hq.model';
 import type {
   AgentHqRepository,
+  AgentSkillLinkParams,
   CreateAgentMessageRecordParams,
   CreateAgentRecordParams,
   CreateAgentRunRecordParams,
   CreateAgentRunStepRecordParams,
   CreateAgentThreadRecordParams,
+  CreateSkillRecordParams,
   CreateSubAgentSpanRecordParams,
   DeleteAgentParams,
   DeleteAgentThreadParams,
+  DeleteSkillParams,
   EnsureOwnerSeededParams,
   GetAgentByIdParams,
   GetAgentRunParams,
   GetAgentThreadParams,
+  GetSkillByIdParams,
   ListRunChildrenParams,
   ListThreadMessagesParams,
   ListThreadRunsParams,
   OwnerQueryParams,
+  SetAgentSkillsParams,
   UpdateAgentRecordParams,
   UpdateAgentRunRecordParams,
   UpdateAgentThreadRecordParams,
+  UpdateSkillRecordParams,
   UpdateSubAgentSpanRecordParams,
   UpsertOwnerLlmSettingsParams,
 } from '../domain/agent-hq.repository';
@@ -80,6 +88,15 @@ const AGENT_SELECT_COLUMNS = Prisma.sql`
   to_char(a.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at_iso,
   COALESCE(
     (
+      SELECT array_agg(s.id::text ORDER BY s.handle ASC)
+      FROM agent_skills ags
+      INNER JOIN skills s ON s.id = ags.skill_id
+      WHERE ags.agent_id = a.id AND s.owner_id = a.owner_id
+    ),
+    ARRAY[]::text[]
+  ) AS skill_ids,
+  COALESCE(
+    (
       SELECT array_agg(s.handle ORDER BY s.handle ASC)
       FROM agent_skills ags
       INNER JOIN skills s ON s.id = ags.skill_id
@@ -99,10 +116,19 @@ const AGENT_SELECT_COLUMNS = Prisma.sql`
 `;
 
 const SKILL_SELECT_COLUMNS = Prisma.sql`
-  id, owner_id, handle, name, description, instructions, allowed_connectors, allowed_tools,
-  is_starter, created_at, updated_at,
-  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso,
-  to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at_iso
+  s.id, s.owner_id, s.handle, s.name, s.description, s.instructions, s.allowed_connectors, s.allowed_tools,
+  s.is_starter, s.created_at, s.updated_at,
+  to_char(s.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at_iso,
+  to_char(s.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at_iso,
+  COALESCE(
+    (
+      SELECT array_agg(a.id::text ORDER BY a.created_at ASC, a.id ASC)
+      FROM agent_skills ags
+      INNER JOIN agents a ON a.id = ags.agent_id
+      WHERE ags.skill_id = s.id AND a.owner_id = s.owner_id
+    ),
+    ARRAY[]::text[]
+  ) AS equipped_agent_ids
 `;
 
 const CONNECTOR_SELECT_COLUMNS = Prisma.sql`
@@ -178,6 +204,7 @@ const rawAgentRowSchema = z.object({
   avatar_key: z.string().refine(isAgentAvatarKey, { error: 'invalid avatar_key from database' }),
   desk_slot: z.coerce.number().int(),
   is_seeded: z.boolean(),
+  skill_ids: z.array(z.string()),
   skill_handles: z.array(z.string()),
   connector_slugs: z.array(z.string()),
   created_at: z.union([z.date(), z.string()]),
@@ -196,6 +223,7 @@ const rawSkillRowSchema = z.object({
   allowed_connectors: z.array(z.string()),
   allowed_tools: z.array(z.string()),
   is_starter: z.boolean(),
+  equipped_agent_ids: z.array(z.string()),
   created_at: z.union([z.date(), z.string()]),
   updated_at: z.union([z.date(), z.string()]),
   created_at_iso: z.string(),
@@ -369,6 +397,7 @@ function rawAgentToDomain(row: z.infer<typeof rawAgentRowSchema>): AgentRecord {
     avatarKey: row.avatar_key,
     deskSlot: row.desk_slot,
     isSeeded: row.is_seeded,
+    skillIds: row.skill_ids,
     skillHandles: row.skill_handles,
     connectorSlugs: row.connector_slugs,
     createdAt: toDate(row.created_at),
@@ -389,6 +418,7 @@ function rawSkillToDomain(row: z.infer<typeof rawSkillRowSchema>): SkillRecord {
     allowedConnectors: row.allowed_connectors,
     allowedTools: row.allowed_tools,
     isStarter: row.is_starter,
+    equippedAgentIds: row.equipped_agent_ids,
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
     createdAtIso: formatRfc3339Utc(row.created_at_iso),
@@ -569,15 +599,25 @@ function isUniqueConstraintError(err: unknown): boolean {
     return isUniqueConstraintError(err.cause);
   }
   const message = err instanceof Error ? err.message : '';
-  return message.includes('uq_agents_owner_handle') || message.includes('23505');
+  return (
+    message.includes('uq_agents_owner_handle') ||
+    message.includes('uq_skills_owner_handle') ||
+    message.includes('23505')
+  );
 }
 
-function translateDbError(err: unknown, handleForConflict?: string): never {
+function translateDbError(
+  err: unknown,
+  conflict?: { readonly entity: 'agent' | 'skill'; readonly handle: string },
+): never {
   if (err instanceof QueryCanceledError) {
     throw new AgentHqAbortedError(err.message);
   }
-  if (handleForConflict !== undefined && isUniqueConstraintError(err)) {
-    throw new AgentHandleConflictError(handleForConflict);
+  if (conflict !== undefined && isUniqueConstraintError(err)) {
+    if (conflict.entity === 'skill') {
+      throw new SkillHandleConflictError(conflict.handle);
+    }
+    throw new AgentHandleConflictError(conflict.handle);
   }
   throw err;
 }
@@ -778,12 +818,26 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
       instructions,
       avatarKey,
       deskSlot,
+      skillIds,
       now,
       signal,
       timeoutMs,
     } = params;
     try {
       return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const uniqueSkillIds = skillIds !== undefined ? [...new Set(skillIds)] : undefined;
+        if (uniqueSkillIds !== undefined && uniqueSkillIds.length > 0) {
+          const foundRaw: unknown = await db.$queryRaw`
+            SELECT id
+            FROM skills
+            WHERE owner_id = ${ownerId}
+              AND id = ANY(${uniqueSkillIds}::uuid[])
+          `;
+          if (idRowsSchema.parse(foundRaw).length !== uniqueSkillIds.length) {
+            throw new SkillNotFoundError();
+          }
+        }
+
         await db.$executeRaw`
           INSERT INTO agents (
             id, owner_id, handle, name, role, instructions,
@@ -803,6 +857,17 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
             ${now}
           )
         `;
+
+        if (uniqueSkillIds !== undefined && uniqueSkillIds.length > 0) {
+          for (const skillId of uniqueSkillIds) {
+            await db.$executeRaw`
+              INSERT INTO agent_skills (agent_id, skill_id)
+              VALUES (${id}::uuid, ${skillId}::uuid)
+              ON CONFLICT (agent_id, skill_id) DO NOTHING
+            `;
+          }
+        }
+
         const rawRows: unknown = await db.$queryRaw`
           SELECT ${AGENT_SELECT_COLUMNS}
           FROM agents a
@@ -816,7 +881,7 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
         return rawAgentToDomain(row);
       });
     } catch (err) {
-      return translateDbError(err, handle);
+      return translateDbError(err, { entity: 'agent', handle });
     }
   }
 
@@ -830,6 +895,7 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
       instructions,
       avatarKey,
       deskSlot,
+      skillIds,
       now,
       signal,
       timeoutMs,
@@ -845,6 +911,19 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
         const existing = rawAgentRowsSchema.parse(existingRaw)[0];
         if (!existing) {
           throw new AgentNotFoundError();
+        }
+
+        const uniqueSkillIds = skillIds !== undefined ? [...new Set(skillIds)] : undefined;
+        if (uniqueSkillIds !== undefined && uniqueSkillIds.length > 0) {
+          const foundRaw: unknown = await db.$queryRaw`
+            SELECT id
+            FROM skills
+            WHERE owner_id = ${ownerId}
+              AND id = ANY(${uniqueSkillIds}::uuid[])
+          `;
+          if (idRowsSchema.parse(foundRaw).length !== uniqueSkillIds.length) {
+            throw new SkillNotFoundError();
+          }
         }
 
         const nextHandle = handle ?? existing.handle;
@@ -867,6 +946,20 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
             AND owner_id = ${ownerId}
         `;
 
+        if (uniqueSkillIds !== undefined) {
+          await db.$executeRaw`
+            DELETE FROM agent_skills
+            WHERE agent_id = ${agentId}::uuid
+          `;
+          for (const skillId of uniqueSkillIds) {
+            await db.$executeRaw`
+              INSERT INTO agent_skills (agent_id, skill_id)
+              VALUES (${agentId}::uuid, ${skillId}::uuid)
+              ON CONFLICT (agent_id, skill_id) DO NOTHING
+            `;
+          }
+        }
+
         const updatedRaw: unknown = await db.$queryRaw`
           SELECT ${AGENT_SELECT_COLUMNS}
           FROM agents a
@@ -880,7 +973,7 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
         return rawAgentToDomain(updated);
       });
     } catch (err) {
-      return translateDbError(err, handle);
+      return translateDbError(err, handle !== undefined ? { entity: 'agent', handle } : undefined);
     }
   }
 
@@ -909,11 +1002,329 @@ export class PrismaAgentHqRepository implements AgentHqRepository {
       return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
         const rawRows: unknown = await db.$queryRaw`
           SELECT ${SKILL_SELECT_COLUMNS}
-          FROM skills
-          WHERE owner_id = ${ownerId}
-          ORDER BY created_at ASC, id ASC
+          FROM skills s
+          WHERE s.owner_id = ${ownerId}
+          ORDER BY s.created_at ASC, s.id ASC
         `;
         return rawSkillRowsSchema.parse(rawRows).map(rawSkillToDomain);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async getSkillById(params: GetSkillByIdParams): Promise<SkillRecord> {
+    const { ownerId, skillId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${SKILL_SELECT_COLUMNS}
+          FROM skills s
+          WHERE s.id = ${skillId}::uuid
+            AND s.owner_id = ${ownerId}
+        `;
+        const row = rawSkillRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new SkillNotFoundError();
+        }
+        return rawSkillToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async createSkill(params: CreateSkillRecordParams): Promise<SkillRecord> {
+    const {
+      ownerId,
+      id,
+      handle,
+      name,
+      description,
+      instructions,
+      allowedConnectors,
+      allowedTools,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        await db.$executeRaw`
+          INSERT INTO skills (
+            id, owner_id, handle, name, description, instructions,
+            allowed_connectors, allowed_tools, is_starter, created_at, updated_at
+          )
+          VALUES (
+            ${id}::uuid,
+            ${ownerId},
+            ${handle},
+            ${name},
+            ${description},
+            ${instructions},
+            ${[...allowedConnectors]}::text[],
+            ${[...allowedTools]}::text[],
+            FALSE,
+            ${now},
+            ${now}
+          )
+        `;
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${SKILL_SELECT_COLUMNS}
+          FROM skills s
+          WHERE s.id = ${id}::uuid
+            AND s.owner_id = ${ownerId}
+        `;
+        const row = rawSkillRowsSchema.parse(rawRows)[0];
+        if (!row) {
+          throw new Error('failed to load created skill');
+        }
+        return rawSkillToDomain(row);
+      });
+    } catch (err) {
+      return translateDbError(err, { entity: 'skill', handle });
+    }
+  }
+
+  async updateSkill(params: UpdateSkillRecordParams): Promise<SkillRecord> {
+    const {
+      ownerId,
+      skillId,
+      handle,
+      name,
+      description,
+      instructions,
+      allowedConnectors,
+      allowedTools,
+      now,
+      signal,
+      timeoutMs,
+    } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const existingRaw: unknown = await db.$queryRaw`
+          SELECT ${SKILL_SELECT_COLUMNS}
+          FROM skills s
+          WHERE s.id = ${skillId}::uuid
+            AND s.owner_id = ${ownerId}
+        `;
+        const existing = rawSkillRowsSchema.parse(existingRaw)[0];
+        if (!existing) {
+          throw new SkillNotFoundError();
+        }
+
+        const nextHandle = handle ?? existing.handle;
+        const nextName = name ?? existing.name;
+        const nextDescription = description ?? existing.description;
+        const nextInstructions = instructions ?? existing.instructions;
+        const nextAllowedConnectors =
+          allowedConnectors !== undefined ? [...allowedConnectors] : existing.allowed_connectors;
+        const nextAllowedTools =
+          allowedTools !== undefined ? [...allowedTools] : existing.allowed_tools;
+
+        await db.$executeRaw`
+          UPDATE skills
+          SET handle = ${nextHandle},
+              name = ${nextName},
+              description = ${nextDescription},
+              instructions = ${nextInstructions},
+              allowed_connectors = ${nextAllowedConnectors}::text[],
+              allowed_tools = ${nextAllowedTools}::text[],
+              updated_at = ${now}
+          WHERE id = ${skillId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+
+        const updatedRaw: unknown = await db.$queryRaw`
+          SELECT ${SKILL_SELECT_COLUMNS}
+          FROM skills s
+          WHERE s.id = ${skillId}::uuid
+            AND s.owner_id = ${ownerId}
+        `;
+        const updated = rawSkillRowsSchema.parse(updatedRaw)[0];
+        if (!updated) {
+          throw new SkillNotFoundError();
+        }
+        return rawSkillToDomain(updated);
+      });
+    } catch (err) {
+      return translateDbError(err, handle !== undefined ? { entity: 'skill', handle } : undefined);
+    }
+  }
+
+  async deleteSkill(params: DeleteSkillParams): Promise<void> {
+    const { ownerId, skillId, signal, timeoutMs } = params;
+    try {
+      await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          DELETE FROM skills
+          WHERE id = ${skillId}::uuid
+            AND owner_id = ${ownerId}
+          RETURNING id
+        `;
+        if (idRowsSchema.parse(rawRows).length === 0) {
+          throw new SkillNotFoundError();
+        }
+      });
+    } catch (err) {
+      translateDbError(err);
+    }
+  }
+
+  async setAgentSkills(params: SetAgentSkillsParams): Promise<AgentRecord> {
+    const { ownerId, agentId, skillIds, now, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const agentRaw: unknown = await db.$queryRaw`
+          SELECT id FROM agents
+          WHERE id = ${agentId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        if (idRowsSchema.parse(agentRaw).length === 0) {
+          throw new AgentNotFoundError();
+        }
+
+        const uniqueSkillIds = [...new Set(skillIds)];
+        if (uniqueSkillIds.length > 0) {
+          const skillsRaw: unknown = await db.$queryRaw`
+            SELECT id FROM skills
+            WHERE owner_id = ${ownerId}
+              AND id = ANY(${uniqueSkillIds}::uuid[])
+          `;
+          if (idRowsSchema.parse(skillsRaw).length !== uniqueSkillIds.length) {
+            throw new SkillNotFoundError();
+          }
+        }
+
+        await db.$executeRaw`
+          DELETE FROM agent_skills
+          WHERE agent_id = ${agentId}::uuid
+        `;
+        for (const skillId of uniqueSkillIds) {
+          await db.$executeRaw`
+            INSERT INTO agent_skills (agent_id, skill_id)
+            VALUES (${agentId}::uuid, ${skillId}::uuid)
+            ON CONFLICT (agent_id, skill_id) DO NOTHING
+          `;
+        }
+        await db.$executeRaw`
+          UPDATE agents
+          SET updated_at = ${now}
+          WHERE id = ${agentId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+
+        const updatedRaw: unknown = await db.$queryRaw`
+          SELECT ${AGENT_SELECT_COLUMNS}
+          FROM agents a
+          WHERE a.id = ${agentId}::uuid
+            AND a.owner_id = ${ownerId}
+        `;
+        const updated = rawAgentRowsSchema.parse(updatedRaw)[0];
+        if (!updated) {
+          throw new AgentNotFoundError();
+        }
+        return rawAgentToDomain(updated);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async equipAgentSkill(params: AgentSkillLinkParams): Promise<AgentRecord> {
+    const { ownerId, agentId, skillId, now, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const agentRaw: unknown = await db.$queryRaw`
+          SELECT id FROM agents
+          WHERE id = ${agentId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        if (idRowsSchema.parse(agentRaw).length === 0) {
+          throw new AgentNotFoundError();
+        }
+        const skillRaw: unknown = await db.$queryRaw`
+          SELECT id FROM skills
+          WHERE id = ${skillId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        if (idRowsSchema.parse(skillRaw).length === 0) {
+          throw new SkillNotFoundError();
+        }
+
+        await db.$executeRaw`
+          INSERT INTO agent_skills (agent_id, skill_id)
+          VALUES (${agentId}::uuid, ${skillId}::uuid)
+          ON CONFLICT (agent_id, skill_id) DO NOTHING
+        `;
+        await db.$executeRaw`
+          UPDATE agents
+          SET updated_at = ${now}
+          WHERE id = ${agentId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+
+        const updatedRaw: unknown = await db.$queryRaw`
+          SELECT ${AGENT_SELECT_COLUMNS}
+          FROM agents a
+          WHERE a.id = ${agentId}::uuid
+            AND a.owner_id = ${ownerId}
+        `;
+        const updated = rawAgentRowsSchema.parse(updatedRaw)[0];
+        if (!updated) {
+          throw new AgentNotFoundError();
+        }
+        return rawAgentToDomain(updated);
+      });
+    } catch (err) {
+      return translateDbError(err);
+    }
+  }
+
+  async unequipAgentSkill(params: AgentSkillLinkParams): Promise<AgentRecord> {
+    const { ownerId, agentId, skillId, now, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const agentRaw: unknown = await db.$queryRaw`
+          SELECT id FROM agents
+          WHERE id = ${agentId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        if (idRowsSchema.parse(agentRaw).length === 0) {
+          throw new AgentNotFoundError();
+        }
+        const skillRaw: unknown = await db.$queryRaw`
+          SELECT id FROM skills
+          WHERE id = ${skillId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+        if (idRowsSchema.parse(skillRaw).length === 0) {
+          throw new SkillNotFoundError();
+        }
+
+        await db.$executeRaw`
+          DELETE FROM agent_skills
+          WHERE agent_id = ${agentId}::uuid
+            AND skill_id = ${skillId}::uuid
+        `;
+        await db.$executeRaw`
+          UPDATE agents
+          SET updated_at = ${now}
+          WHERE id = ${agentId}::uuid
+            AND owner_id = ${ownerId}
+        `;
+
+        const updatedRaw: unknown = await db.$queryRaw`
+          SELECT ${AGENT_SELECT_COLUMNS}
+          FROM agents a
+          WHERE a.id = ${agentId}::uuid
+            AND a.owner_id = ${ownerId}
+        `;
+        const updated = rawAgentRowsSchema.parse(updatedRaw)[0];
+        if (!updated) {
+          throw new AgentNotFoundError();
+        }
+        return rawAgentToDomain(updated);
       });
     } catch (err) {
       return translateDbError(err);

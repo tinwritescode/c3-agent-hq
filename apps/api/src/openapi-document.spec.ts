@@ -353,6 +353,16 @@ describe('live responses match the document', () => {
     );
     await expectCase(
       'create-agent',
+      404,
+      await call('POST', '/api/v1/agents', {
+        handle: 'ghost-skill-agent',
+        name: 'Ghost Skill',
+        role: 'Missing skill test',
+        skill_ids: [missingId],
+      }),
+    );
+    await expectCase(
+      'create-agent',
       422,
       await call('POST', '/api/v1/agents', {
         handle: 'Bad Handle!',
@@ -381,9 +391,131 @@ describe('live responses match the document', () => {
         name: 'Missing',
       }),
     );
+
+    const skillsListRes = await call('GET', '/api/v1/skills');
+    const seededSkills = z
+      .object({ items: z.array(z.object({ id: z.string(), handle: z.string() })) })
+      .parse(await skillsListRes.clone().json()).items;
+    await expectCase('list-skills', 200, skillsListRes);
+
+    const starterSkillId = seededSkills[0]?.id ?? missingId;
+    const createdSkillRes = await call('POST', '/api/v1/skills', {
+      skill_md: [
+        '---',
+        'handle: release-checklist',
+        'name: Release Checklist',
+        'description: Validates migrations and OpenAPI parity before shipping.',
+        'allowedConnectors: [c3-workspace]',
+        'allowedTools: [list_notes, get_note]',
+        '---',
+        '',
+        '# Release Checklist',
+        '',
+        '1. Check forward-only SQL migrations.',
+      ].join('\n'),
+    });
+    const createdSkillId = z
+      .object({ id: z.string() })
+      .parse(await createdSkillRes.clone().json()).id;
+    await expectCase('create-skill', 201, createdSkillRes);
+    await expectCase(
+      'create-skill',
+      409,
+      await call('POST', '/api/v1/skills', {
+        handle: 'release-checklist',
+        name: 'Duplicate Skill',
+        description: 'Duplicate handle check',
+        instructions: '# Duplicate',
+      }),
+    );
+    await expectCase(
+      'create-skill',
+      422,
+      await call('POST', '/api/v1/skills', {
+        skill_md: 'missing frontmatter',
+      }),
+    );
+    await expectCase('get-skill', 200, await call('GET', `/api/v1/skills/${createdSkillId}`));
+    await expectCase('get-skill', 404, await call('GET', `/api/v1/skills/${missingId}`));
+    await expectCase(
+      'update-skill',
+      200,
+      await call('PATCH', `/api/v1/skills/${createdSkillId}`, {
+        name: 'Release Readiness Checklist',
+      }),
+    );
+    await expectCase(
+      'update-skill',
+      409,
+      await call('PATCH', `/api/v1/skills/${createdSkillId}`, {
+        handle: 'deep-research',
+      }),
+    );
+    await expectCase(
+      'update-skill',
+      404,
+      await call('PATCH', `/api/v1/skills/${missingId}`, {
+        name: 'Missing Skill',
+      }),
+    );
+    await expectCase(
+      'update-skill',
+      422,
+      await call('PATCH', `/api/v1/skills/${createdSkillId}`, {}),
+    );
+    await expectCase(
+      'reset-skill',
+      200,
+      await call('POST', `/api/v1/skills/${starterSkillId}/reset`),
+    );
+    await expectCase('reset-skill', 404, await call('POST', `/api/v1/skills/${missingId}/reset`));
+    await expectCase(
+      'reset-skill',
+      422,
+      await call('POST', `/api/v1/skills/${createdSkillId}/reset`),
+    );
+
+    await expectCase(
+      'set-agent-skills',
+      200,
+      await call('PUT', `/api/v1/agents/${createdAgentId}/skills`, {
+        skill_ids: [createdSkillId],
+      }),
+    );
+    await expectCase(
+      'set-agent-skills',
+      404,
+      await call('PUT', `/api/v1/agents/${createdAgentId}/skills`, {
+        skill_ids: [missingId],
+      }),
+    );
+    await expectCase(
+      'equip-agent-skill',
+      200,
+      await call('POST', `/api/v1/agents/${createdAgentId}/skills/${starterSkillId}`),
+    );
+    await expectCase(
+      'equip-agent-skill',
+      404,
+      await call('POST', `/api/v1/agents/${createdAgentId}/skills/${missingId}`),
+    );
+    await expectCase(
+      'unequip-agent-skill',
+      200,
+      await call('DELETE', `/api/v1/agents/${createdAgentId}/skills/${starterSkillId}`),
+    );
+    await expectCase(
+      'unequip-agent-skill',
+      404,
+      await call('DELETE', `/api/v1/agents/${createdAgentId}/skills/${missingId}`),
+    );
+
+    await expectCase('delete-skill', 409, await call('DELETE', `/api/v1/skills/${starterSkillId}`));
+    await expectCase('delete-skill', 204, await call('DELETE', `/api/v1/skills/${createdSkillId}`));
+    await expectCase('delete-skill', 404, await call('DELETE', `/api/v1/skills/${createdSkillId}`));
+
     await expectCase('delete-agent', 204, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
     await expectCase('delete-agent', 404, await call('DELETE', `/api/v1/agents/${createdAgentId}`));
-    await expectCase('list-skills', 200, await call('GET', '/api/v1/skills'));
     await expectCase('list-connectors', 200, await call('GET', '/api/v1/connectors'));
     await expectCase(
       'get-owner-llm-settings',

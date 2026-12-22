@@ -12,8 +12,11 @@ import {
   handleCancelAgentRun,
   handleCreateAgent,
   handleCreateAgentThread,
+  handleCreateSkill,
   handleDeleteAgent,
   handleDeleteAgentThread,
+  handleDeleteSkill,
+  handleEquipAgentSkill,
   handleGetAgentRun,
   handleGetAgentThread,
   handleGetOwnerLlmSettings,
@@ -21,15 +24,20 @@ import {
   handleListAgentThreads,
   handleListConnectors,
   handleListSkills,
+  handleResetSkill,
   handleStartAgentRun,
   handleStreamAgentRunEvents,
+  handleUnequipAgentSkill,
   handleUpdateOwnerLlmSettings,
+  handleUpdateSkill,
   problemResponse,
 } from '@c3/api-contract/msw';
 import {
   zCreateAgentBody,
+  zCreateSkillBody,
   zStartAgentRunBody,
   zUpdateOwnerLlmSettingsBody,
+  zUpdateSkillBody,
 } from '@c3/api-contract/zod';
 import { renderWithApi, test } from '@c3/web-data-access/testing';
 import { setTestLocale } from '@c3/web-i18n/testing';
@@ -65,6 +73,7 @@ function seedAgents(): AgentResponseDto[] {
       avatar_key: 'lead',
       desk_slot: 0,
       is_seeded: true,
+      skill_ids: [],
       skill_handles: ['architecture-review', 'incident-triage'],
       connector_slugs: ['c3-workspace', 'ops-mcp'],
       created_at: NOW,
@@ -80,6 +89,7 @@ function seedAgents(): AgentResponseDto[] {
       avatar_key: 'researcher',
       desk_slot: 1,
       is_seeded: true,
+      skill_ids: ['33333333-3333-4333-8333-333333333333'],
       skill_handles: ['deep-research'],
       connector_slugs: ['c3-workspace', 'ops-mcp'],
       created_at: NOW,
@@ -96,10 +106,13 @@ function seedSkills(): SkillListResponseDto['items'] {
       handle: 'deep-research',
       name: 'Deep Research',
       description: 'Multi-source investigation with parallel checks.',
-      instructions: '# Deep Research',
+      instructions: '# Deep Research\n\n1. Gather evidence.',
+      skill_md:
+        '---\nhandle: deep-research\nname: Deep Research\ndescription: Multi-source investigation with parallel checks.\nallowedConnectors: [c3-workspace, ops-mcp]\nallowedTools: [list_notes, get_note]\n---\n\n# Deep Research\n\n1. Gather evidence.',
       allowed_connectors: ['c3-workspace', 'ops-mcp'],
       allowed_tools: ['list_notes', 'get_note'],
       is_starter: true,
+      equipped_agent_ids: ['22222222-2222-4222-8222-222222222222'],
       created_at: NOW,
       updated_at: NOW,
     },
@@ -183,6 +196,7 @@ test('renders seeded Agent Roster, Skill Shelf, Connector Stations, and handles 
         avatar_key: payload.avatar_key ?? 'operator',
         desk_slot: 2,
         is_seeded: false,
+        skill_ids: [],
         skill_handles: [],
         connector_slugs: [],
         created_at: NOW,
@@ -727,7 +741,407 @@ test('renders Vietnamese labels when locale is vi', async ({ api }) => {
   await expect.element(screen.getByText('Trò chuyện Nhiệm vụ')).toBeVisible();
   await expect.element(screen.getByText('Nhật ký Trực tiếp & Cây Sub-Agent')).toBeVisible();
   await expect.element(screen.getByRole('heading', { name: 'Đội ngũ Agent' })).toBeVisible();
-  await expect.element(screen.getByText('Kệ Skill')).toBeVisible();
+  await expect.element(screen.getByText('Kệ Skill').first()).toBeVisible();
   await expect.element(screen.getByText('Trạm Connector')).toBeVisible();
   await expect.element(screen.getByText('Cần phê duyệt')).toBeVisible();
+});
+
+test('manages SKILL.md creation, live validation, editing, starter reset, and Agent equipping in Skill Shelf drawer', async ({
+  api,
+}) => {
+  setTestLocale('en');
+  let agents = seedAgents();
+  let skills = seedSkills();
+
+  const customSkillId = '77777777-7777-4777-8777-777777777777';
+
+  api.use(
+    handleListAgents(() => HttpResponse.json({ items: agents })),
+    handleListSkills(() => HttpResponse.json({ items: skills })),
+    handleListConnectors({ body: { items: seedConnectors() } }),
+    handleGetOwnerLlmSettings({ body: seedLlmSettings() }),
+    handleListAgentThreads({ body: { items: [] } }),
+    handleCreateSkill(async ({ request }) => {
+      const payload = zCreateSkillBody.parse(await request.json());
+      const created: SkillListResponseDto['items'][number] = {
+        id: customSkillId,
+        owner_id: 'demo',
+        handle: 'release-checklist',
+        name: 'Release Checklist',
+        description: 'Pre-release verification steps.',
+        instructions: '# Release Checklist\n\n1. Check migrations.',
+        skill_md:
+          payload.skill_md ??
+          '---\nhandle: release-checklist\nname: Release Checklist\ndescription: Pre-release verification steps.\nallowedConnectors: [c3-workspace]\nallowedTools: [list_notes]\n---\n\n# Release Checklist\n\n1. Check migrations.',
+        allowed_connectors: ['c3-workspace'],
+        allowed_tools: ['list_notes'],
+        is_starter: false,
+        equipped_agent_ids: [],
+        created_at: NOW,
+        updated_at: NOW,
+      };
+      skills = [...skills, created];
+      return HttpResponse.json(created, { status: 201 });
+    }),
+    handleUpdateSkill(async ({ params, request }) => {
+      const payload = zUpdateSkillBody.parse(await request.json());
+      const nextSkills: SkillListResponseDto['items'] = [];
+      let updated: SkillListResponseDto['items'][number] | undefined;
+      for (const s of skills) {
+        if (s.id === params.skillId) {
+          updated = {
+            ...s,
+            name: payload.name ?? s.name,
+            description: payload.description ?? s.description,
+            updated_at: '2026-12-21T12:10:00Z',
+          };
+          nextSkills.push(updated);
+        } else {
+          nextSkills.push(s);
+        }
+      }
+      skills = nextSkills;
+      if (!updated) {
+        return problemResponse({ title: 'Not Found', status: 404, detail: 'missing' });
+      }
+      return HttpResponse.json(updated);
+    }),
+    handleResetSkill(({ params }) => {
+      const target = skills.find((s) => s.id === params.skillId);
+      if (!target) {
+        return problemResponse({ title: 'Not Found', status: 404, detail: 'missing' });
+      }
+      return HttpResponse.json(target);
+    }),
+    handleDeleteSkill(({ params }) => {
+      skills = skills.filter((s) => s.id !== params.skillId);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    handleEquipAgentSkill(({ params }) => {
+      const skill = skills.find((s) => s.id === params.skillId);
+      if (!skill) {
+        return problemResponse({ title: 'Not Found', status: 404, detail: 'missing' });
+      }
+      const nextAgents: AgentResponseDto[] = [];
+      let updatedAgent: AgentResponseDto | undefined;
+      for (const a of agents) {
+        if (a.id === params.agentId) {
+          updatedAgent = {
+            ...a,
+            skill_ids: [...new Set([...a.skill_ids, skill.id])],
+            skill_handles: [...new Set([...a.skill_handles, skill.handle])],
+          };
+          nextAgents.push(updatedAgent);
+        } else {
+          nextAgents.push(a);
+        }
+      }
+      agents = nextAgents;
+
+      const nextSkills: SkillListResponseDto['items'] = [];
+      for (const s of skills) {
+        if (s.id === params.skillId) {
+          nextSkills.push({
+            ...s,
+            equipped_agent_ids: [...new Set([...s.equipped_agent_ids, params.agentId])],
+          });
+        } else {
+          nextSkills.push(s);
+        }
+      }
+      skills = nextSkills;
+
+      if (!updatedAgent) {
+        return problemResponse({ title: 'Not Found', status: 404, detail: 'missing' });
+      }
+      return HttpResponse.json(updatedAgent);
+    }),
+    handleUnequipAgentSkill(({ params }) => {
+      const skill = skills.find((s) => s.id === params.skillId);
+      if (!skill) {
+        return problemResponse({ title: 'Not Found', status: 404, detail: 'missing' });
+      }
+      const nextAgents: AgentResponseDto[] = [];
+      let updatedAgent: AgentResponseDto | undefined;
+      for (const a of agents) {
+        if (a.id === params.agentId) {
+          updatedAgent = {
+            ...a,
+            skill_ids: a.skill_ids.filter((id) => id !== skill.id),
+            skill_handles: a.skill_handles.filter((h) => h !== skill.handle),
+          };
+          nextAgents.push(updatedAgent);
+        } else {
+          nextAgents.push(a);
+        }
+      }
+      agents = nextAgents;
+
+      const nextSkills: SkillListResponseDto['items'] = [];
+      for (const s of skills) {
+        if (s.id === params.skillId) {
+          nextSkills.push({
+            ...s,
+            equipped_agent_ids: s.equipped_agent_ids.filter((id) => id !== params.agentId),
+          });
+        } else {
+          nextSkills.push(s);
+        }
+      }
+      skills = nextSkills;
+
+      if (!updatedAgent) {
+        return problemResponse({ title: 'Not Found', status: 404, detail: 'missing' });
+      }
+      return HttpResponse.json(updatedAgent);
+    }),
+  );
+
+  const screen = await renderWithApi(<AgentHqWorkspaceHost />);
+
+  // Open Skill Shelf drawer and inspect starter Skill preview.
+  await screen.getByRole('button', { name: 'Manage Skills' }).click();
+  const dialog = screen.getByRole('dialog', { name: 'SKILL.md Skill Shelf' });
+  await expect.element(dialog).toBeVisible();
+  await expect.element(dialog.getByText(/handle: deep-research/)).toBeVisible();
+
+  // Reset starter Skill shows confirmation notice.
+  await dialog.getByRole('button', { name: 'Reset to default' }).click();
+  await expect
+    .element(dialog.getByText('Starter Skill restored to its default SKILL.md.'))
+    .toBeVisible();
+
+  // Create a custom Skill in SKILL.md raw editor mode with live validation feedback.
+  await dialog.getByRole('button', { name: 'New Skill' }).click();
+  await dialog.getByRole('button', { name: 'SKILL.md editor' }).click();
+  const rawEditor = dialog.getByLabelText('SKILL.md document (YAML frontmatter + Markdown)');
+
+  await rawEditor.fill('invalid frontmatter');
+  await expect.element(dialog.getByText(/must start and close frontmatter/i)).toBeVisible();
+
+  await rawEditor.fill(
+    [
+      '---',
+      'handle: release-checklist',
+      'name: Release Checklist',
+      'description: Pre-release verification steps.',
+      'allowedConnectors: [c3-workspace]',
+      'allowedTools: [list_notes]',
+      '---',
+      '',
+      '# Release Checklist',
+      '',
+      '1. Check migrations.',
+    ].join('\n'),
+  );
+  await expect
+    .element(dialog.getByText('Valid SKILL.md frontmatter and Markdown body.'))
+    .toBeVisible();
+  await dialog.getByRole('button', { name: 'Create Skill' }).click();
+
+  await expect.element(dialog.getByRole('heading', { name: 'Release Checklist' })).toBeVisible();
+
+  // Equip the newly created Skill onto @lead and verify it reflects immediately.
+  const leadEquipBtn = dialog.getByRole('button', { name: /@lead.*Engineering Lead/i });
+  await leadEquipBtn.click();
+  await expect.element(leadEquipBtn).toHaveAttribute('aria-pressed', 'true');
+
+  // Edit the custom Skill name.
+  await dialog.getByRole('button', { name: 'Edit Skill' }).click();
+  await dialog.getByLabelText('Skill name').fill('Release Gate Checklist');
+  await dialog.getByRole('button', { name: 'Save Skill' }).click();
+  await expect
+    .element(dialog.getByRole('heading', { name: 'Release Gate Checklist' }))
+    .toBeVisible();
+
+  // Close drawer and verify `/release-checklist` badge appears on the Agent card in the workspace.
+  await dialog.getByRole('button', { name: 'Close Skill Shelf' }).click();
+  await expect.element(screen.getByText('/release-checklist').first()).toBeVisible();
+});
+
+test('supports /skill slash autocomplete in Mission Chat and displays active Skill badges in chat and Live Trace', async ({
+  api,
+}) => {
+  setTestLocale('en');
+
+  const thread: AgentThreadResponseDto = {
+    id: THREAD_A_ID,
+    owner_id: 'demo',
+    title: 'Skill Invocation Thread',
+    created_at: NOW,
+    updated_at: NOW,
+  };
+
+  const completedRun: AgentRunResponseDto = {
+    id: RUN_ID,
+    thread_id: THREAD_A_ID,
+    owner_id: 'demo',
+    root_agent_id: '22222222-2222-4222-8222-222222222222',
+    status: 'completed',
+    active_skill_handles: ['deep-research'],
+    max_hops: 3,
+    max_steps: 12,
+    hop_count: 0,
+    step_count: 1,
+    error_message: '',
+    started_at: NOW,
+    completed_at: NOW,
+    created_at: NOW,
+    updated_at: NOW,
+  };
+
+  const turnStep: AgentThreadDetailResponseDto['steps'][number] = {
+    id: STEP_ID,
+    run_id: RUN_ID,
+    owner_id: 'demo',
+    sequence: 0,
+    step_type: 'agent_turn',
+    agent_id: '22222222-2222-4222-8222-222222222222',
+    target_agent_id: null,
+    agent_handle: 'researcher',
+    target_agent_handle: null,
+    connector_id: null,
+    tool_name: '',
+    input: { skills: ['deep-research'] },
+    output: {},
+    latency_ms: 18,
+    token_count: 64,
+    status: 'completed',
+    created_at: NOW,
+  };
+
+  let detail: AgentThreadDetailResponseDto = {
+    thread,
+    messages: [],
+    runs: [],
+    steps: [],
+    sub_agent_spans: [],
+    tool_approvals: [],
+  };
+
+  api.use(
+    handleListAgents({ body: { items: seedAgents() } }),
+    handleListSkills({ body: { items: seedSkills() } }),
+    handleListConnectors({ body: { items: seedConnectors() } }),
+    handleGetOwnerLlmSettings({ body: seedLlmSettings() }),
+    handleListAgentThreads({ body: { items: [thread] } }),
+    handleGetAgentThread(() => HttpResponse.json(detail)),
+    handleStartAgentRun(async ({ request }) => {
+      const payload = zStartAgentRunBody.parse(await request.json());
+      const ownerMsg: AgentThreadDetailResponseDto['messages'][number] = {
+        id: OWNER_MSG_ID,
+        thread_id: THREAD_A_ID,
+        run_id: RUN_ID,
+        owner_id: 'demo',
+        role: 'owner',
+        agent_id: null,
+        target_agent_id: '22222222-2222-4222-8222-222222222222',
+        agent_handle: null,
+        target_agent_handle: 'researcher',
+        content: payload.content,
+        metadata: { skills: ['deep-research'] },
+        created_at: NOW,
+      };
+      const agentMsg: AgentThreadDetailResponseDto['messages'][number] = {
+        id: AGENT_MSG_ID,
+        thread_id: THREAD_A_ID,
+        run_id: RUN_ID,
+        owner_id: 'demo',
+        role: 'agent',
+        agent_id: '22222222-2222-4222-8222-222222222222',
+        target_agent_id: null,
+        agent_handle: 'researcher',
+        target_agent_handle: null,
+        content: 'Deep Research Synthesis completed with citations.',
+        metadata: { active_skills: ['deep-research'] },
+        created_at: NOW,
+      };
+      detail = {
+        thread,
+        messages: [ownerMsg, agentMsg],
+        runs: [completedRun],
+        steps: [turnStep],
+        sub_agent_spans: [],
+        tool_approvals: [],
+      };
+      return HttpResponse.json(
+        { run: { ...completedRun, status: 'queued' }, owner_message: ownerMsg },
+        { status: 201 },
+      );
+    }),
+    handleStreamAgentRunEvents(() => {
+      const sseBody = encodeSse([
+        {
+          seq: 1,
+          run_id: RUN_ID,
+          thread_id: THREAD_A_ID,
+          timestamp: NOW,
+          type: 'run_started',
+          root_agent_handle: 'researcher',
+          active_skill_handles: ['deep-research'],
+          max_hops: 3,
+          max_steps: 12,
+        },
+        {
+          seq: 2,
+          run_id: RUN_ID,
+          thread_id: THREAD_A_ID,
+          timestamp: NOW,
+          type: 'step_recorded',
+          step: turnStep,
+        },
+        {
+          seq: 3,
+          run_id: RUN_ID,
+          thread_id: THREAD_A_ID,
+          timestamp: NOW,
+          type: 'message_created',
+          message: {
+            id: AGENT_MSG_ID,
+            thread_id: THREAD_A_ID,
+            run_id: RUN_ID,
+            owner_id: 'demo',
+            role: 'agent',
+            agent_id: '22222222-2222-4222-8222-222222222222',
+            target_agent_id: null,
+            agent_handle: 'researcher',
+            target_agent_handle: null,
+            content: 'Deep Research Synthesis completed with citations.',
+            metadata: { active_skills: ['deep-research'] },
+            created_at: NOW,
+          },
+        },
+        {
+          seq: 4,
+          run_id: RUN_ID,
+          thread_id: THREAD_A_ID,
+          timestamp: NOW,
+          type: 'run_completed',
+          run: completedRun,
+        },
+      ]);
+      return new HttpResponse(sseBody, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+      });
+    }),
+  );
+
+  const screen = await renderWithApi(<AgentHqWorkspaceHost />);
+
+  const composer = screen.getByLabelText('Mission prompt');
+  await composer.fill('/deep');
+  const skillList = screen.getByRole('list', { name: 'Skill /handle suggestions' });
+  await expect.element(skillList).toBeVisible();
+  await skillList.getByRole('button', { name: /\/deep-research/i }).click();
+  await expect.element(composer).toHaveValue('/deep-research ');
+
+  await composer.fill('/deep-research @researcher compare caching strategies');
+  await screen.getByRole('button', { name: 'Send mission' }).click();
+
+  await expect
+    .element(screen.getByText('Deep Research Synthesis completed with citations.'))
+    .toBeVisible();
+  await expect.element(screen.getByText('Active Skills')).toBeVisible();
+  await expect.element(screen.getByText('/deep-research').first()).toBeVisible();
 });

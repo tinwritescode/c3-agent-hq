@@ -31,7 +31,7 @@ import { Badge } from '@c3/web-ui/badge';
 import { Button } from '@c3/web-ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@c3/web-ui/card';
 import { Empty, EmptyDescription, EmptyTitle } from '@c3/web-ui/empty';
-import { AlertIcon, MonitorIcon, PencilIcon, TrashIcon } from '@c3/web-ui/icon';
+import { AlertIcon, FileIcon, MonitorIcon, PencilIcon, TrashIcon } from '@c3/web-ui/icon';
 import { Input } from '@c3/web-ui/input';
 import { Label } from '@c3/web-ui/label';
 import { Select } from '@c3/web-ui/select';
@@ -39,12 +39,14 @@ import { Separator } from '@c3/web-ui/separator';
 import { Skeleton } from '@c3/web-ui/skeleton';
 import { Textarea } from '@c3/web-ui/textarea';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 
 import { formatAgentHqError, type FormattedAgentHqError } from './agent-hq-error';
 import { LiveTracePanel } from './live-trace-panel';
 import { MissionChatPanel } from './mission-chat-panel';
 import { useAgentRunStream } from './use-agent-run-stream';
+
+const SkillShelfDrawer = lazy(() => import('./skill-shelf-drawer'));
 
 type SkillItem = SkillListResponseDto['items'][number];
 type ConnectorItem = ConnectorListResponseDto['items'][number];
@@ -533,34 +535,52 @@ function AgentEditorCard({
   );
 }
 
-function SkillShelfSummary({ skills }: { readonly skills: readonly SkillItem[] }) {
+function SkillShelfSummary({
+  skills,
+  onOpenDrawer,
+}: {
+  readonly skills: readonly SkillItem[];
+  readonly onOpenDrawer: (skillId?: string) => void;
+}) {
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <CardTitle>{m.agents_skills_heading()}</CardTitle>
-          <Badge variant="secondary">{m.agents_skills_count({ count: skills.length })}</Badge>
+          <div className="flex items-center gap-2">
+            <CardTitle>{m.agents_skills_heading()}</CardTitle>
+            <Badge variant="secondary">{m.agents_skills_count({ count: skills.length })}</Badge>
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => onOpenDrawer()}>
+            {m.agents_skills_open_drawer()}
+          </Button>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {skills.map((skill) => (
-          <div
+          <button
             key={skill.id}
-            className="border-border/70 flex flex-col gap-1.5 rounded-xl border p-3"
+            type="button"
+            onClick={() => onOpenDrawer(skill.id)}
+            className="border-border/70 hover:bg-muted/40 flex flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-semibold">/{skill.handle}</span>
                 <span className="text-sm font-medium">{skill.name}</span>
               </div>
-              {skill.is_starter ? (
-                <Badge variant="outline">{m.agents_skills_starter_badge()}</Badge>
-              ) : null}
+              <Badge variant={skill.is_starter ? 'outline' : 'secondary'}>
+                {skill.is_starter
+                  ? m.agents_skills_starter_badge()
+                  : m.agents_skills_custom_badge()}
+              </Badge>
             </div>
             <p className="text-muted-foreground text-xs leading-relaxed">{skill.description}</p>
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               <Badge variant="secondary">
                 {m.agents_skills_tools_count({ count: skill.allowed_tools.length })}
+              </Badge>
+              <Badge variant="outline">
+                {m.agents_skills_equipped_count({ count: skill.equipped_agent_ids.length })}
               </Badge>
               {skill.allowed_connectors.map((slug) => (
                 <Badge key={slug} variant="outline">
@@ -568,7 +588,7 @@ function SkillShelfSummary({ skills }: { readonly skills: readonly SkillItem[] }
                 </Badge>
               ))}
             </div>
-          </div>
+          </button>
         ))}
       </CardContent>
     </Card>
@@ -629,6 +649,8 @@ export default function AgentHqWorkspace() {
   const queryClient = useQueryClient();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [skillDrawerOpen, setSkillDrawerOpen] = useState(false);
+  const [drawerSkillId, setDrawerSkillId] = useState<string | undefined>(undefined);
   const [agentForm, setAgentForm] = useState<AgentFormState | undefined>(undefined);
   const [deleteError, setDeleteError] = useState<FormattedAgentHqError | undefined>(undefined);
   const [chatError, setChatError] = useState<FormattedAgentHqError | undefined>(undefined);
@@ -837,6 +859,18 @@ export default function AgentHqWorkspace() {
             type="button"
             variant="outline"
             size="sm"
+            onClick={() => {
+              setDrawerSkillId(undefined);
+              setSkillDrawerOpen(true);
+            }}
+          >
+            <FileIcon />
+            {m.agents_skills_heading()}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setAgentForm(emptyCreateForm())}
           >
             {m.agents_new_agent_button()}
@@ -874,6 +908,7 @@ export default function AgentHqWorkspace() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <MissionChatPanel
           agents={agents}
+          skills={skills}
           threads={threads}
           activeThreadId={activeThreadId}
           messages={liveRun.messages}
@@ -1001,6 +1036,19 @@ export default function AgentHqWorkspace() {
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={m.agents_skills_agent_manage_label({ name: agent.name })}
+                          onClick={() => {
+                            setDrawerSkillId(agent.skill_ids[0]);
+                            setSkillDrawerOpen(true);
+                          }}
+                        >
+                          <FileIcon />
+                          {m.agents_skills_agent_manage_button()}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
                           aria-label={m.agents_agent_edit_label({ name: agent.name })}
                           onClick={() => setAgentForm(editFormFromAgent(agent))}
                         >
@@ -1033,10 +1081,30 @@ export default function AgentHqWorkspace() {
         </section>
 
         <aside className="flex flex-col gap-4">
-          <SkillShelfSummary skills={skills} />
+          <SkillShelfSummary
+            skills={skills}
+            onOpenDrawer={(skillId) => {
+              setDrawerSkillId(skillId);
+              setSkillDrawerOpen(true);
+            }}
+          />
           <ConnectorStationsSummary connectors={connectors} />
         </aside>
       </div>
+
+      {skillDrawerOpen ? (
+        <Suspense fallback={null}>
+          <SkillShelfDrawer
+            key={drawerSkillId ?? 'default'}
+            open={skillDrawerOpen}
+            onClose={() => setSkillDrawerOpen(false)}
+            skills={skills}
+            agents={agents}
+            connectors={connectors}
+            initialSelectedSkillId={drawerSkillId}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

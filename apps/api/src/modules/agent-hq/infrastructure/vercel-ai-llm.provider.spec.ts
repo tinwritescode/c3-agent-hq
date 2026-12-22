@@ -18,6 +18,7 @@ function makeAgent(): AgentRecord {
     avatarKey: 'lead',
     deskSlot: 0,
     isSeeded: true,
+    skillIds: [],
     skillHandles: [],
     connectorSlugs: [],
     createdAt: now,

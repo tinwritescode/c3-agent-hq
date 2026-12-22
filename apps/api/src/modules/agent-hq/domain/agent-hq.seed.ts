@@ -94,11 +94,6 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
     description:
       'Multi-source investigation and evidence synthesis with parallel Sub-Agent checks.',
     instructions: [
-      '---',
-      'name: deep-research',
-      'description: Investigate complex questions with structured evidence and citations.',
-      '---',
-      '',
       '# Deep Research',
       '',
       '1. Inspect relevant Owner Notes and operational telemetry before making claims.',
@@ -110,15 +105,10 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
   },
   {
     handle: ARCHITECTURE_REVIEW_HANDLE,
-    name: 'Architecture Review',
+    name: 'Architecture & Code Review',
     description: 'Audit proposals against API contracts, security boundaries, and failure modes.',
     instructions: [
-      '---',
-      'name: architecture-review',
-      'description: Evaluate designs for security, reliability, and contract integrity.',
-      '---',
-      '',
-      '# Architecture Review',
+      '# Architecture & Code Review',
       '',
       '1. Verify strict Owner isolation, secret handling, and idempotency guarantees.',
       '2. Identify coupling risks, missing error paths, and timeout or cancellation gaps.',
@@ -132,11 +122,6 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
     name: 'Note Synthesizer',
     description: 'Distill multi-agent discussions and findings into clean, actionable C3 Notes.',
     instructions: [
-      '---',
-      'name: note-synthesizer',
-      'description: Organize research and decisions into structured C3 Notes.',
-      '---',
-      '',
       '# Note Synthesizer',
       '',
       '1. Read existing Notes to avoid duplication and maintain consistent terminology.',
@@ -152,11 +137,6 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
     description:
       'Rapidly classify production alerts, correlate recent incidents, and draft mitigations.',
     instructions: [
-      '---',
-      'name: incident-triage',
-      'description: Triage service degradation using Ops MCP telemetry and runbooks.',
-      '---',
-      '',
       '# Incident Triage',
       '',
       '1. Check live service health and recent incident history via Ops MCP.',
