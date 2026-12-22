@@ -39,11 +39,9 @@ import {
   type AgentJson,
   type ConnectorJson,
   type OwnerLlmSettingsJson,
-  type SkillJson,
   toAgentJson,
   toConnectorJson,
   toOwnerLlmSettingsJson,
-  toSkillJson,
 } from '../domain/agent-hq.model';
 import { AgentHqService } from '../domain/agent-hq.service';
 
@@ -51,10 +49,11 @@ import {
   AgentIdParamDto,
   AgentListResponseDto,
   AgentResponseDto,
+  AgentSkillParamDto,
   ConnectorListResponseDto,
   CreateAgentDto,
   OwnerLlmSettingsResponseDto,
-  SkillListResponseDto,
+  SetAgentSkillsDto,
   UpdateAgentDto,
   UpdateOwnerLlmSettingsDto,
 } from './agent-hq.dto';
@@ -104,6 +103,7 @@ export function mapAgentHqDomainError(
           detail: err.message,
         });
       case 'handle_conflict':
+      case 'starter_skill_protected':
         return new ProblemDetailsException({
           status: HttpStatus.CONFLICT,
           detail: err.message,
@@ -183,7 +183,7 @@ export class AgentsController {
       'Creates a new Owner-scoped Agent with a unique @handle, role, instructions, pixel avatar, and desk slot.',
   })
   @ApiCreatedResponse({ type: AgentResponseDto })
-  @ApiProblemResponses(HttpStatus.CONFLICT)
+  @ApiProblemResponses(HttpStatus.NOT_FOUND, HttpStatus.CONFLICT)
   async create(
     @CurrentPrincipal() principal: Principal,
     @Body() body: CreateAgentDto,
@@ -199,6 +199,7 @@ export class AgentsController {
         instructions: body.instructions,
         avatarKey: body.avatar_key,
         deskSlot: body.desk_slot,
+        skillIds: body.skill_ids,
         signal: cancellation.signal,
         timeoutMs: cancellation.timeoutMs,
       });
@@ -214,7 +215,7 @@ export class AgentsController {
     operationId: 'update-agent',
     summary: 'Update an Agent',
     description:
-      'Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints.',
+      'Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints and optional persistent Skill equipping.',
   })
   @ApiParam({
     name: 'agentId',
@@ -241,6 +242,129 @@ export class AgentsController {
         instructions: body.instructions,
         avatarKey: body.avatar_key,
         deskSlot: body.desk_slot,
+        skillIds: body.skill_ids,
+        signal: cancellation.signal,
+        timeoutMs: cancellation.timeoutMs,
+      });
+      return toAgentJson(updated);
+    } catch (err) {
+      throw mapAgentHqDomainError(err, this.log);
+    }
+  }
+
+  @Put(':agentId/skills')
+  @TsExtension()
+  @ApiOperation({
+    operationId: 'set-agent-skills',
+    summary: 'Replace Skills equipped on an Agent',
+    description:
+      'Persistently sets the exact list of Owner-scoped Skills equipped onto an Agent so they augment prompt context and tool scoping in future runs.',
+  })
+  @ApiParam({
+    name: 'agentId',
+    description: 'Agent UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiOkResponse({ type: AgentResponseDto })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
+  async setSkills(
+    @CurrentPrincipal() principal: Principal,
+    @Param() params: AgentIdParamDto,
+    @Body() body: SetAgentSkillsDto,
+    @Req() req: Request,
+  ): Promise<AgentJson> {
+    try {
+      const cancellation = getRequestCancellation(req);
+      const updated = await this.service.setAgentSkills({
+        ownerId: parseOwnerId(principal.user_id),
+        agentId: params.agentId,
+        skillIds: body.skill_ids,
+        signal: cancellation.signal,
+        timeoutMs: cancellation.timeoutMs,
+      });
+      return toAgentJson(updated);
+    } catch (err) {
+      throw mapAgentHqDomainError(err, this.log);
+    }
+  }
+
+  @Post(':agentId/skills/:skillId')
+  @TsExtension()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'equip-agent-skill',
+    summary: 'Equip a Skill onto an Agent',
+    description:
+      'Idempotently equips an Owner-scoped Skill onto an Agent so it persists across reloads and augments runs.',
+  })
+  @ApiParam({
+    name: 'agentId',
+    description: 'Agent UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiParam({
+    name: 'skillId',
+    description: 'Skill UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '660e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiOkResponse({ type: AgentResponseDto })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
+  async equipSkill(
+    @CurrentPrincipal() principal: Principal,
+    @Param() params: AgentSkillParamDto,
+    @Req() req: Request,
+  ): Promise<AgentJson> {
+    try {
+      const cancellation = getRequestCancellation(req);
+      const updated = await this.service.equipAgentSkill({
+        ownerId: parseOwnerId(principal.user_id),
+        agentId: params.agentId,
+        skillId: params.skillId,
+        signal: cancellation.signal,
+        timeoutMs: cancellation.timeoutMs,
+      });
+      return toAgentJson(updated);
+    } catch (err) {
+      throw mapAgentHqDomainError(err, this.log);
+    }
+  }
+
+  @Delete(':agentId/skills/:skillId')
+  @TsExtension()
+  @ApiOperation({
+    operationId: 'unequip-agent-skill',
+    summary: 'Unequip a Skill from an Agent',
+    description:
+      'Idempotently removes an equipped Skill from an Agent and returns the updated Agent.',
+  })
+  @ApiParam({
+    name: 'agentId',
+    description: 'Agent UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiParam({
+    name: 'skillId',
+    description: 'Skill UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '660e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiOkResponse({ type: AgentResponseDto })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
+  async unequipSkill(
+    @CurrentPrincipal() principal: Principal,
+    @Param() params: AgentSkillParamDto,
+    @Req() req: Request,
+  ): Promise<AgentJson> {
+    try {
+      const cancellation = getRequestCancellation(req);
+      const updated = await this.service.unequipAgentSkill({
+        ownerId: parseOwnerId(principal.user_id),
+        agentId: params.agentId,
+        skillId: params.skillId,
         signal: cancellation.signal,
         timeoutMs: cancellation.timeoutMs,
       });
@@ -279,47 +403,6 @@ export class AgentsController {
         signal: cancellation.signal,
         timeoutMs: cancellation.timeoutMs,
       });
-    } catch (err) {
-      throw mapAgentHqDomainError(err, this.log);
-    }
-  }
-}
-
-/**
- * Owner-scoped Skill shelf endpoints (C3 TS Extension — ADR 0007, ADR 0012).
- */
-@ApiTags('Agent HQ')
-@RequireBearerAuth()
-@Controller('/api/v1/skills')
-export class SkillsController {
-  constructor(
-    private readonly service: AgentHqService,
-    @Optional()
-    @Inject(APP_LOGGER_TOKEN)
-    private readonly log?: AppLogger,
-  ) {}
-
-  @Get()
-  @TsExtension()
-  @ApiOperation({
-    operationId: 'list-skills',
-    summary: 'List Skills in the Owner workspace',
-    description:
-      'Idempotently seeds starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.',
-  })
-  @ApiOkResponse({ type: SkillListResponseDto })
-  async list(
-    @CurrentPrincipal() principal: Principal,
-    @Req() req: Request,
-  ): Promise<{ items: SkillJson[] }> {
-    try {
-      const cancellation = getRequestCancellation(req);
-      const skills = await this.service.listSkills({
-        ownerId: parseOwnerId(principal.user_id),
-        signal: cancellation.signal,
-        timeoutMs: cancellation.timeoutMs,
-      });
-      return { items: skills.map(toSkillJson) };
     } catch (err) {
       throw mapAgentHqDomainError(err, this.log);
     }

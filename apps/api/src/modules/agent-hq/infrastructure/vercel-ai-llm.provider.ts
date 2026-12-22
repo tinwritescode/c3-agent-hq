@@ -22,6 +22,7 @@ import type {
   LlmToolCallRequest,
 } from '../domain/llm-provider.port';
 import { MockLlmProvider } from '../domain/mock-llm.provider';
+import { buildSkillPromptSection } from '../domain/skill-document';
 
 const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1';
 
@@ -61,15 +62,7 @@ function buildAgentSystemPrompt(req: LlmStreamTurnRequest): string {
     .join('\n');
 
   const skillSection =
-    req.activeSkills.length > 0
-      ? [
-          '',
-          'Active SKILL.md instructions for this turn:',
-          ...req.activeSkills.map(
-            (skill) => `### /${skill.handle} — ${skill.name}\n${skill.instructions}`,
-          ),
-        ].join('\n')
-      : '';
+    req.activeSkills.length > 0 ? `\n${buildSkillPromptSection(req.activeSkills)}` : '';
 
   const subAgentSection =
     req.subAgentFindings !== undefined && req.subAgentFindings.length > 0
@@ -239,10 +232,7 @@ export class VercelAiLlmProvider implements LlmProviderPort {
       ...(req.config.apiKey.trim() !== '' ? { apiKey: req.config.apiKey.trim() } : {}),
     });
 
-    const skillNote =
-      req.activeSkills.length > 0
-        ? `Active Skills: ${req.activeSkills.map((s) => `/${s.handle}`).join(', ')}`
-        : '';
+    const skillNote = buildSkillPromptSection(req.activeSkills);
 
     const result = await generateText({
       model: provider.chatModel(req.config.model),

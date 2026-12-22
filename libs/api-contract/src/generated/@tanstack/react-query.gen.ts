@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { authMe, cancelAgentRun, confirmNoteAttachment, createAgent, createAgentThread, createNote, deleteAgent, deleteAgentThread, deleteNote, deleteNoteAttachment, enqueueNoteImport, exportNotesCsv, getAgentRun, getAgentThread, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, healthCheck, issueToken, listAgents, listAgentThreads, listConnectors, listNoteAttachments, listNotes, listSkills, type Options, presignNoteAttachment, startAgentRun, updateAgent, updateNote, updateOwnerLlmSettings } from '../sdk.gen';
-import type { AuthMeData, AuthMeError, AuthMeResponse, CancelAgentRunData, CancelAgentRunError, CancelAgentRunResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateAgentThreadData, CreateAgentThreadError, CreateAgentThreadResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteAgentThreadData, DeleteAgentThreadError, DeleteAgentThreadResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetAgentRunData, GetAgentRunError, GetAgentRunResponse, GetAgentThreadData, GetAgentThreadError, GetAgentThreadResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListAgentThreadsData, ListAgentThreadsError, ListAgentThreadsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, StartAgentRunData, StartAgentRunError, StartAgentRunResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse } from '../types.gen';
+import { authMe, cancelAgentRun, confirmNoteAttachment, createAgent, createAgentThread, createNote, createSkill, deleteAgent, deleteAgentThread, deleteNote, deleteNoteAttachment, deleteSkill, enqueueNoteImport, equipAgentSkill, exportNotesCsv, getAgentRun, getAgentThread, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, getSkill, healthCheck, issueToken, listAgents, listAgentThreads, listConnectors, listNoteAttachments, listNotes, listSkills, type Options, presignNoteAttachment, resetSkill, setAgentSkills, startAgentRun, unequipAgentSkill, updateAgent, updateNote, updateOwnerLlmSettings, updateSkill } from '../sdk.gen';
+import type { AuthMeData, AuthMeError, AuthMeResponse, CancelAgentRunData, CancelAgentRunError, CancelAgentRunResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateAgentThreadData, CreateAgentThreadError, CreateAgentThreadResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, CreateSkillData, CreateSkillError, CreateSkillResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteAgentThreadData, DeleteAgentThreadError, DeleteAgentThreadResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, DeleteSkillData, DeleteSkillError, DeleteSkillResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, EquipAgentSkillData, EquipAgentSkillError, EquipAgentSkillResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetAgentRunData, GetAgentRunError, GetAgentRunResponse, GetAgentThreadData, GetAgentThreadError, GetAgentThreadResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, GetSkillData, GetSkillError, GetSkillResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListAgentThreadsData, ListAgentThreadsError, ListAgentThreadsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, ResetSkillData, ResetSkillError, ResetSkillResponse, SetAgentSkillsData, SetAgentSkillsError, SetAgentSkillsResponse, StartAgentRunData, StartAgentRunError, StartAgentRunResponse, UnequipAgentSkillData, UnequipAgentSkillError, UnequipAgentSkillResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse, UpdateSkillData, UpdateSkillError, UpdateSkillResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -412,7 +412,7 @@ export const deleteAgentMutation = (options?: Partial<Options<DeleteAgentData>>)
 /**
  * Update an Agent
  *
- * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints.
+ * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints and optional persistent Skill equipping.
  */
 export const updateAgentMutation = (options?: Partial<Options<UpdateAgentData>>): UseMutationOptions<UpdateAgentResponse, UpdateAgentError, Options<UpdateAgentData>> => {
     const mutationOptions: UseMutationOptions<UpdateAgentResponse, UpdateAgentError, Options<UpdateAgentData>> = {
@@ -428,12 +428,69 @@ export const updateAgentMutation = (options?: Partial<Options<UpdateAgentData>>)
     return mutationOptions;
 };
 
+/**
+ * Replace Skills equipped on an Agent
+ *
+ * Persistently sets the exact list of Owner-scoped Skills equipped onto an Agent so they augment prompt context and tool scoping in future runs.
+ */
+export const setAgentSkillsMutation = (options?: Partial<Options<SetAgentSkillsData>>): UseMutationOptions<SetAgentSkillsResponse, SetAgentSkillsError, Options<SetAgentSkillsData>> => {
+    const mutationOptions: UseMutationOptions<SetAgentSkillsResponse, SetAgentSkillsError, Options<SetAgentSkillsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setAgentSkills({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Unequip a Skill from an Agent
+ *
+ * Idempotently removes an equipped Skill from an Agent and returns the updated Agent.
+ */
+export const unequipAgentSkillMutation = (options?: Partial<Options<UnequipAgentSkillData>>): UseMutationOptions<UnequipAgentSkillResponse, UnequipAgentSkillError, Options<UnequipAgentSkillData>> => {
+    const mutationOptions: UseMutationOptions<UnequipAgentSkillResponse, UnequipAgentSkillError, Options<UnequipAgentSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await unequipAgentSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Equip a Skill onto an Agent
+ *
+ * Idempotently equips an Owner-scoped Skill onto an Agent so it persists across reloads and augments runs.
+ */
+export const equipAgentSkillMutation = (options?: Partial<Options<EquipAgentSkillData>>): UseMutationOptions<EquipAgentSkillResponse, EquipAgentSkillError, Options<EquipAgentSkillData>> => {
+    const mutationOptions: UseMutationOptions<EquipAgentSkillResponse, EquipAgentSkillError, Options<EquipAgentSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await equipAgentSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const listSkillsQueryKey = (options?: Options<ListSkillsData>) => createQueryKey('listSkills', options);
 
 /**
  * List Skills in the Owner workspace
  *
- * Idempotently seeds starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
+ * Idempotently seeds curated starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
  */
 export const listSkillsOptions = (options?: Options<ListSkillsData>) => queryOptions<ListSkillsResponse, ListSkillsError, ListSkillsResponse, ReturnType<typeof listSkillsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -447,6 +504,102 @@ export const listSkillsOptions = (options?: Options<ListSkillsData>) => queryOpt
     },
     queryKey: listSkillsQueryKey(options)
 });
+
+/**
+ * Create a custom SKILL.md Skill
+ *
+ * Validates and stores a new Owner-scoped Skill submitted either as a raw SKILL.md document with YAML frontmatter or as structured fields.
+ */
+export const createSkillMutation = (options?: Partial<Options<CreateSkillData>>): UseMutationOptions<CreateSkillResponse, CreateSkillError, Options<CreateSkillData>> => {
+    const mutationOptions: UseMutationOptions<CreateSkillResponse, CreateSkillError, Options<CreateSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete a custom Skill
+ *
+ * Deletes a custom Skill belonging to the authenticated Owner and unequips it from Agents. Curated starter Skills are protected and return 409 Conflict.
+ */
+export const deleteSkillMutation = (options?: Partial<Options<DeleteSkillData>>): UseMutationOptions<DeleteSkillResponse, DeleteSkillError, Options<DeleteSkillData>> => {
+    const mutationOptions: UseMutationOptions<DeleteSkillResponse, DeleteSkillError, Options<DeleteSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getSkillQueryKey = (options: Options<GetSkillData>) => createQueryKey('getSkill', options);
+
+/**
+ * Get a Skill by UUID
+ *
+ * Returns the full SKILL.md document, structured frontmatter fields, allowed connectors/tools, and equipped Agent IDs for an Owner-scoped Skill.
+ */
+export const getSkillOptions = (options: Options<GetSkillData>) => queryOptions<GetSkillResponse, GetSkillError, GetSkillResponse, ReturnType<typeof getSkillQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSkill({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSkillQueryKey(options)
+});
+
+/**
+ * Update a Skill
+ *
+ * Updates a custom or starter Skill from a validated SKILL.md document or structured fields while enforcing unique per-Owner handles.
+ */
+export const updateSkillMutation = (options?: Partial<Options<UpdateSkillData>>): UseMutationOptions<UpdateSkillResponse, UpdateSkillError, Options<UpdateSkillData>> => {
+    const mutationOptions: UseMutationOptions<UpdateSkillResponse, UpdateSkillError, Options<UpdateSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Reset a curated starter Skill to defaults
+ *
+ * Restores a curated starter Skill (deep-research, architecture-review, note-synthesizer, incident-triage) back to its built-in SKILL.md blueprint.
+ */
+export const resetSkillMutation = (options?: Partial<Options<ResetSkillData>>): UseMutationOptions<ResetSkillResponse, ResetSkillError, Options<ResetSkillData>> => {
+    const mutationOptions: UseMutationOptions<ResetSkillResponse, ResetSkillError, Options<ResetSkillData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await resetSkill({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const listConnectorsQueryKey = (options?: Options<ListConnectorsData>) => createQueryKey('listConnectors', options);
 

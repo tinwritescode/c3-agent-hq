@@ -6,7 +6,13 @@ import { runMigrations } from '../../../platform/database/migrator';
 import { PrismaService } from '../../../platform/database/prisma.service';
 import { createSilentLogger } from '../../../platform/logger/logger';
 import { parseOwnerId } from '../../note/domain/note.model';
-import { AgentHandleConflictError, AgentNotFoundError } from '../domain/agent-hq.model';
+import {
+  AgentHandleConflictError,
+  AgentNotFoundError,
+  SkillHandleConflictError,
+  SkillNotFoundError,
+  StarterSkillProtectedError,
+} from '../domain/agent-hq.model';
 import { AgentHqService } from '../domain/agent-hq.service';
 import {
   AgentRunNotFoundError,
@@ -161,7 +167,96 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
         expect(reloadedC3?.headerKeys).toEqual(['Authorization', 'X-Api-Token']);
       }
 
-      // 5. Delete custom Agent cleanly.
+      // 5. Skill CRUD, starter protection/reset, Owner isolation, and persistent Agent Skill equipping.
+      const customSkill = await service.createSkill({
+        ownerId: alice,
+        skillMd: [
+          '---',
+          'handle: pg-release-audit',
+          'name: PG Release Audit',
+          'description: Audits PostgreSQL migrations and indexes before release.',
+          'allowedConnectors: [c3-workspace]',
+          'allowedTools: [list_notes, get_note]',
+          '---',
+          '',
+          '# PG Release Audit',
+          '',
+          '1. Verify forward-only SQL migrations.',
+        ].join('\n'),
+      });
+      expect(String(customSkill.handle)).toBe('pg-release-audit');
+      expect(customSkill.isStarter).toBe(false);
+
+      await expect(
+        service.createSkill({
+          ownerId: alice,
+          handle: 'pg-release-audit',
+          name: 'Dup',
+          description: 'Dup',
+          instructions: '# Dup',
+        }),
+      ).rejects.toBeInstanceOf(SkillHandleConflictError);
+
+      await expect(
+        service.getSkill({ ownerId: bob, skillId: customSkill.id }),
+      ).rejects.toBeInstanceOf(SkillNotFoundError);
+      await expect(
+        service.deleteSkill({ ownerId: bob, skillId: customSkill.id }),
+      ).rejects.toBeInstanceOf(SkillNotFoundError);
+
+      const starterSkill = skills.find((s) => String(s.handle) === 'architecture-review');
+      expect(starterSkill).toBeDefined();
+      if (starterSkill) {
+        await expect(
+          service.deleteSkill({ ownerId: alice, skillId: starterSkill.id }),
+        ).rejects.toBeInstanceOf(StarterSkillProtectedError);
+
+        const editedStarter = await service.updateSkill({
+          ownerId: alice,
+          skillId: starterSkill.id,
+          name: 'Edited Starter Review',
+        });
+        expect(editedStarter.name).toBe('Edited Starter Review');
+
+        const resetStarter = await service.resetStarterSkill({
+          ownerId: alice,
+          skillId: starterSkill.id,
+        });
+        expect(resetStarter.name).toBe('Architecture & Code Review');
+      }
+
+      // Equip custom Skill persistently onto Alice's custom Agent and verify reload on both sides.
+      const equippedAgent = await service.equipAgentSkill({
+        ownerId: alice,
+        agentId: created.id,
+        skillId: customSkill.id,
+      });
+      expect(equippedAgent.skillIds).toEqual([customSkill.id]);
+      expect(equippedAgent.skillHandles).toEqual(['pg-release-audit']);
+
+      const reloadedSkill = await service.getSkill({ ownerId: alice, skillId: customSkill.id });
+      expect(reloadedSkill.equippedAgentIds).toEqual([created.id]);
+
+      const unequippedAgent = await service.unequipAgentSkill({
+        ownerId: alice,
+        agentId: created.id,
+        skillId: customSkill.id,
+      });
+      expect(unequippedAgent.skillIds).toEqual([]);
+
+      const replacedSkillsAgent = await service.setAgentSkills({
+        ownerId: alice,
+        agentId: created.id,
+        skillIds: [customSkill.id],
+      });
+      expect(replacedSkillsAgent.skillHandles).toEqual(['pg-release-audit']);
+
+      await service.deleteSkill({ ownerId: alice, skillId: customSkill.id });
+      await expect(
+        service.getSkill({ ownerId: alice, skillId: customSkill.id }),
+      ).rejects.toBeInstanceOf(SkillNotFoundError);
+
+      // 6. Delete custom Agent cleanly.
       await service.deleteAgent({ ownerId: alice, agentId: created.id });
       await expect(
         service.deleteAgent({ ownerId: alice, agentId: created.id }),

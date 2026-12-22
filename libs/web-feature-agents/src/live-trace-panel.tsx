@@ -127,6 +127,14 @@ function stepTypeLabel(stepType: StepType): string {
   }
 }
 
+function extractStepSkills(input: Readonly<Record<string, unknown>>): string[] {
+  const raw = input['skills'];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+}
+
 export function LiveTracePanel({ run, steps, subAgentSpans, selectedSpanId }: LiveTracePanelProps) {
   const [expandedSpans, setExpandedSpans] = useState<Readonly<Record<string, boolean>>>({});
 
@@ -174,6 +182,19 @@ export function LiveTracePanel({ run, steps, subAgentSpans, selectedSpanId }: Li
               </Badge>
               <Badge variant="secondary">{m.agents_trace_latency_ms({ ms: totalLatencyMs })}</Badge>
             </div>
+
+            {run.active_skill_handles.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-muted-foreground text-xs font-medium">
+                  {m.agents_trace_active_skills_label()}
+                </span>
+                {run.active_skill_handles.map((handle) => (
+                  <Badge key={handle} variant="default" className="font-mono text-xs">
+                    /{handle}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
 
             {run.error_message !== '' ? (
               <p className="text-destructive bg-destructive/5 border-destructive/30 rounded-lg border px-3 py-2 text-xs">
@@ -282,41 +303,67 @@ export function LiveTracePanel({ run, steps, subAgentSpans, selectedSpanId }: Li
                 <p className="text-muted-foreground text-xs">{m.agents_trace_steps_empty()}</p>
               ) : (
                 <ol className="flex max-h-72 flex-col gap-2 overflow-y-auto">
-                  {steps.map((step) => (
-                    <li
-                      key={step.id}
-                      className="border-border/70 flex list-none flex-col gap-1.5 rounded-xl border p-2.5 text-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-muted-foreground font-mono">
-                            {m.agents_trace_step_sequence({ seq: step.sequence + 1 })}
-                          </span>
-                          <Badge
-                            variant={step.step_type === 'guardrail' ? 'destructive' : 'secondary'}
-                          >
-                            {stepTypeLabel(step.step_type)}
-                          </Badge>
-                          {step.agent_handle ? (
-                            <span className="font-mono font-medium">@{step.agent_handle}</span>
-                          ) : null}
-                          {step.target_agent_handle ? (
+                  {steps.map((step) => {
+                    const stepSkills = extractStepSkills(step.input);
+                    const blockedBySkillScope = step.output['blocked_by_skill_scope'] === true;
+                    return (
+                      <li
+                        key={step.id}
+                        className="border-border/70 flex list-none flex-col gap-1.5 rounded-xl border p-2.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-muted-foreground font-mono">
-                              {m.agents_chat_target_badge({ handle: step.target_agent_handle })}
+                              {m.agents_trace_step_sequence({ seq: step.sequence + 1 })}
                             </span>
-                          ) : null}
+                            <Badge
+                              variant={
+                                step.step_type === 'guardrail' || blockedBySkillScope
+                                  ? 'destructive'
+                                  : 'secondary'
+                              }
+                            >
+                              {stepTypeLabel(step.step_type)}
+                            </Badge>
+                            {step.agent_handle ? (
+                              <span className="font-mono font-medium">@{step.agent_handle}</span>
+                            ) : null}
+                            {step.target_agent_handle ? (
+                              <span className="text-muted-foreground font-mono">
+                                {m.agents_chat_target_badge({ handle: step.target_agent_handle })}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="text-muted-foreground flex items-center gap-2 font-mono">
+                            <span>{m.agents_trace_latency_ms({ ms: step.latency_ms })}</span>
+                            {step.token_count > 0 ? (
+                              <span>
+                                {m.agents_trace_tokens_counter({ tokens: step.token_count })}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
-                        <div className="text-muted-foreground flex items-center gap-2 font-mono">
-                          <span>{m.agents_trace_latency_ms({ ms: step.latency_ms })}</span>
-                          {step.token_count > 0 ? (
-                            <span>
-                              {m.agents_trace_tokens_counter({ tokens: step.token_count })}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                    </li>
-                  ))}
+                        {stepSkills.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {stepSkills.map((skillHandle) => (
+                              <Badge
+                                key={skillHandle}
+                                variant="outline"
+                                className="font-mono text-xs"
+                              >
+                                /{skillHandle}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : null}
+                        {blockedBySkillScope && step.tool_name !== '' ? (
+                          <p className="text-destructive text-xs">
+                            {m.agents_trace_step_tool_blocked({ tool: step.tool_name })}
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </section>

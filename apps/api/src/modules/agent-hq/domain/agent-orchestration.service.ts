@@ -54,6 +54,11 @@ import type {
 } from './llm-provider.port';
 import { detectImplicitHandoff, parseAgentMentions, parseSkillInvocations } from './mention-parser';
 import type { SecretVault } from './secret-vault';
+import {
+  filterToolsBySkillScope,
+  isToolAllowedBySkillScope,
+  resolveEffectiveSkillScope,
+} from './skill-document';
 
 /**
  * Extension seam for Skill context & tool-scope injection (#4).
@@ -804,13 +809,21 @@ export class AgentOrchestrationService {
           allSkills,
           invokedSkillHandles,
         });
-        const externalTools = this.toolExecutor
+        const skillScope = resolveEffectiveSkillScope(activeSkills);
+        const rawExternalTools = this.toolExecutor
           ? await this.toolExecutor.listAvailableTools({
               ownerId,
               agent: currentAgent,
               activeSkills,
             })
           : [];
+        const externalTools = filterToolsBySkillScope(rawExternalTools, skillScope);
+        const connectorSlugByTool = new Map<string, string>();
+        for (const toolDef of rawExternalTools) {
+          if (toolDef.connectorSlug !== undefined) {
+            connectorSlugByTool.set(toolDef.name, toolDef.connectorSlug);
+          }
+        }
 
         stepCount += 1;
         currentRun = await this.repo.updateRun({
@@ -1097,13 +1110,61 @@ export class AgentOrchestrationService {
           turnTokenCount = turnResult.tokenCount;
         }
 
-        // External Connector tool calls seam (#5)
+        // External Connector tool calls seam (#5) with strict Skill tool-scoping enforcement (#4)
         if (
           this.toolExecutor !== undefined &&
           turnResult.toolCalls !== undefined &&
           turnResult.toolCalls.length > 0
         ) {
           for (const toolCall of turnResult.toolCalls) {
+            const targetConnectorSlug = connectorSlugByTool.get(toolCall.toolName);
+            if (
+              !isToolAllowedBySkillScope(
+                { name: toolCall.toolName, connectorSlug: targetConnectorSlug },
+                skillScope,
+              )
+            ) {
+              const deniedReason = `Blocked by active Skill scope (${skillScope.activeHandles.map((h) => `/${h}`).join(', ')}): tool "${toolCall.toolName}" is not permitted.`;
+              const blockedStep = await this.repo.createRunStep({
+                ownerId,
+                id: parseAgentRunStepId(randomUUID()),
+                runId: currentRun.id,
+                sequence: stepSequence,
+                stepType: 'tool_call',
+                agentId: currentAgent.id,
+                targetAgentId: null,
+                agentHandle: String(currentAgent.handle),
+                targetAgentHandle: null,
+                connectorId: null,
+                toolName: toolCall.toolName,
+                inputJson: {
+                  args: toolCall.args,
+                  active_skills: [...skillScope.activeHandles],
+                  allowed_connectors: skillScope.restrictedConnectors,
+                  allowed_tools: skillScope.restrictedTools,
+                },
+                outputJson: {
+                  blocked_by_skill_scope: true,
+                  error: deniedReason,
+                },
+                latencyMs: 0,
+                tokenCount: 0,
+                status: 'failed',
+                now: this.now(),
+              });
+              stepSequence += 1;
+              emit({ type: 'step_recorded', step: toAgentRunStepJson(blockedStep) });
+              emit({
+                type: 'tool_call',
+                agent_handle: String(currentAgent.handle),
+                connector_slug: targetConnectorSlug ?? 'skill-scope',
+                tool_name: toolCall.toolName,
+                status: 'failed',
+                summary: deniedReason,
+              });
+              continue;
+            }
+
             emit({
               type: 'agent_state',
               agent_handle: String(currentAgent.handle),
@@ -1181,6 +1242,8 @@ export class AgentOrchestrationService {
           metadataJson: {
             token_count: turnTokenCount,
             active_skills: activeSkills.map((s) => String(s.handle)),
+            invoked_skills: [...invokedSkillHandles],
+            equipped_skills: [...currentAgent.skillHandles],
             ...(turnResult.handoff ? { handoff_reason: turnResult.handoff.reason } : {}),
           },
           now: this.now(),
@@ -1202,6 +1265,10 @@ export class AgentOrchestrationService {
           inputJson: {
             agent_handle: String(currentAgent.handle),
             skills: activeSkills.map((s) => String(s.handle)),
+            invoked_skills: [...invokedSkillHandles],
+            equipped_skills: [...currentAgent.skillHandles],
+            allowed_connectors: skillScope.restrictedConnectors,
+            allowed_tools: skillScope.restrictedTools,
           },
           outputJson: {
             message_id: agentMessage.id,

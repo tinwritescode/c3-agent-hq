@@ -3,7 +3,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AuthMeResponses, CancelAgentRunResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadResponses, CreateNoteData, CreateNoteResponses, DeleteAgentResponses, DeleteAgentThreadResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetAgentRunResponses, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListAgentsResponses, ListAgentThreadsResponses, ListConnectorsResponses, ListNoteAttachmentsResponses, ListNotesResponses, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, StartAgentRunData, StartAgentRunResponses, StreamAgentRunEventsResponses, StreamNoteEventsResponses, UpdateAgentData, UpdateAgentResponses, UpdateNoteData, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsResponses } from './types.gen';
+import type { AuthMeResponses, CancelAgentRunResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadResponses, CreateNoteData, CreateNoteResponses, CreateSkillData, CreateSkillResponses, DeleteAgentResponses, DeleteAgentThreadResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, DeleteSkillResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, EquipAgentSkillResponses, ExportNotesCsvResponses, GetAgentRunResponses, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsResponses, GetSkillResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListAgentsResponses, ListAgentThreadsResponses, ListConnectorsResponses, ListNoteAttachmentsResponses, ListNotesResponses, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, ResetSkillResponses, SetAgentSkillsData, SetAgentSkillsResponses, StartAgentRunData, StartAgentRunResponses, StreamAgentRunEventsResponses, StreamNoteEventsResponses, UnequipAgentSkillResponses, UpdateAgentData, UpdateAgentResponses, UpdateNoteData, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsResponses, UpdateSkillData, UpdateSkillResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -627,6 +627,103 @@ export function handleUpdateAgent(response?: HandleUpdateAgentResponse | HttpRes
     }, options);
 }
 
+export type HandleSetAgentSkillsResponse = {
+    body: SetAgentSkillsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `PUT /api/v1/agents/{agentId}/skills` operation.
+ */
+export function handleSetAgentSkills(response?: HandleSetAgentSkillsResponse | HttpResponseResolver<{
+    agentId: string;
+}, SetAgentSkillsData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.put<{
+        agentId: string;
+    }, SetAgentSkillsData['body']>(`${options?.baseUrl ?? '*'}/api/v1/agents/:agentId/skills`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleUnequipAgentSkillResponse = {
+    body: UnequipAgentSkillResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `DELETE /api/v1/agents/{agentId}/skills/{skillId}` operation.
+ */
+export function handleUnequipAgentSkill(response?: HandleUnequipAgentSkillResponse | HttpResponseResolver<{
+    agentId: string;
+    skillId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.delete<{
+        agentId: string;
+        skillId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/agents/:agentId/skills/:skillId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleEquipAgentSkillResponse = {
+    body: EquipAgentSkillResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/v1/agents/{agentId}/skills/{skillId}` operation.
+ */
+export function handleEquipAgentSkill(response?: HandleEquipAgentSkillResponse | HttpResponseResolver<{
+    agentId: string;
+    skillId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        agentId: string;
+        skillId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/agents/:agentId/skills/:skillId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleListSkillsResponse = {
     body: ListSkillsResponses[200];
     status?: 200;
@@ -637,6 +734,157 @@ export type HandleListSkillsResponse = {
  */
 export function handleListSkills(response?: HandleListSkillsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
     return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/v1/skills`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleCreateSkillResponse = {
+    body: CreateSkillResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/v1/skills` operation.
+ */
+export function handleCreateSkill(response?: HandleCreateSkillResponse | HttpResponseResolver<never, CreateSkillData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<never, CreateSkillData['body']>(`${options?.baseUrl ?? '*'}/api/v1/skills`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleDeleteSkillResponse = {
+    body: DeleteSkillResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `DELETE /api/v1/skills/{skillId}` operation.
+ */
+export function handleDeleteSkill(response?: HandleDeleteSkillResponse | HttpResponseResolver<{
+    skillId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.delete<{
+        skillId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/skills/:skillId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleGetSkillResponse = {
+    body: GetSkillResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/skills/{skillId}` operation.
+ */
+export function handleGetSkill(response?: HandleGetSkillResponse | HttpResponseResolver<{
+    skillId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        skillId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/skills/:skillId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleUpdateSkillResponse = {
+    body: UpdateSkillResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `PATCH /api/v1/skills/{skillId}` operation.
+ */
+export function handleUpdateSkill(response?: HandleUpdateSkillResponse | HttpResponseResolver<{
+    skillId: string;
+}, UpdateSkillData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.patch<{
+        skillId: string;
+    }, UpdateSkillData['body']>(`${options?.baseUrl ?? '*'}/api/v1/skills/:skillId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleResetSkillResponse = {
+    body: ResetSkillResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/v1/skills/{skillId}/reset` operation.
+ */
+export function handleResetSkill(response?: HandleResetSkillResponse | HttpResponseResolver<{
+    skillId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        skillId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/skills/:skillId/reset`, info => {
         if (typeof response === 'function') {
             return response(info);
         }
@@ -1061,9 +1309,41 @@ export type MswHandlerFactories = {
      */
     updateAgent: typeof handleUpdateAgent;
     /**
+     * Handler for the `PUT /api/v1/agents/{agentId}/skills` operation.
+     */
+    setAgentSkills: typeof handleSetAgentSkills;
+    /**
+     * Handler for the `DELETE /api/v1/agents/{agentId}/skills/{skillId}` operation.
+     */
+    unequipAgentSkill: typeof handleUnequipAgentSkill;
+    /**
+     * Handler for the `POST /api/v1/agents/{agentId}/skills/{skillId}` operation.
+     */
+    equipAgentSkill: typeof handleEquipAgentSkill;
+    /**
      * Handler for the `GET /api/v1/skills` operation.
      */
     listSkills: typeof handleListSkills;
+    /**
+     * Handler for the `POST /api/v1/skills` operation.
+     */
+    createSkill: typeof handleCreateSkill;
+    /**
+     * Handler for the `DELETE /api/v1/skills/{skillId}` operation.
+     */
+    deleteSkill: typeof handleDeleteSkill;
+    /**
+     * Handler for the `GET /api/v1/skills/{skillId}` operation.
+     */
+    getSkill: typeof handleGetSkill;
+    /**
+     * Handler for the `PATCH /api/v1/skills/{skillId}` operation.
+     */
+    updateSkill: typeof handleUpdateSkill;
+    /**
+     * Handler for the `POST /api/v1/skills/{skillId}/reset` operation.
+     */
+    resetSkill: typeof handleResetSkill;
     /**
      * Handler for the `GET /api/v1/connectors` operation.
      */
@@ -1146,7 +1426,15 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         createAgent: wrap(handleCreateAgent),
         deleteAgent: wrap(handleDeleteAgent),
         updateAgent: wrap(handleUpdateAgent),
+        setAgentSkills: wrap(handleSetAgentSkills),
+        unequipAgentSkill: wrap(handleUnequipAgentSkill),
+        equipAgentSkill: wrap(handleEquipAgentSkill),
         listSkills: wrap(handleListSkills),
+        createSkill: wrap(handleCreateSkill),
+        deleteSkill: wrap(handleDeleteSkill),
+        getSkill: wrap(handleGetSkill),
+        updateSkill: wrap(handleUpdateSkill),
+        resetSkill: wrap(handleResetSkill),
         listConnectors: wrap(handleListConnectors),
         getOwnerLlmSettings: wrap(handleGetOwnerLlmSettings),
         updateOwnerLlmSettings: wrap(handleUpdateOwnerLlmSettings),
@@ -1173,8 +1461,12 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.getNoteAttachmentDownloadUrl, overrides.getNoteAttachmentDownloadUrl),
             invoke(pick.presignNoteAttachment, overrides.presignNoteAttachment),
             invoke(pick.deleteNoteAttachment, overrides.deleteNoteAttachment),
+            invoke(pick.unequipAgentSkill, overrides.unequipAgentSkill),
+            invoke(pick.equipAgentSkill, overrides.equipAgentSkill),
             invoke(pick.getNoteImportJob, overrides.getNoteImportJob),
             invoke(pick.listNoteAttachments, overrides.listNoteAttachments),
+            invoke(pick.setAgentSkills, overrides.setAgentSkills),
+            invoke(pick.resetSkill, overrides.resetSkill),
             invoke(pick.startAgentRun, overrides.startAgentRun),
             invoke(pick.cancelAgentRun, overrides.cancelAgentRun),
             invoke(pick.streamAgentRunEvents, overrides.streamAgentRunEvents),
@@ -1190,6 +1482,9 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.updateNote, overrides.updateNote),
             invoke(pick.deleteAgent, overrides.deleteAgent),
             invoke(pick.updateAgent, overrides.updateAgent),
+            invoke(pick.deleteSkill, overrides.deleteSkill),
+            invoke(pick.getSkill, overrides.getSkill),
+            invoke(pick.updateSkill, overrides.updateSkill),
             invoke(pick.deleteAgentThread, overrides.deleteAgentThread),
             invoke(pick.getAgentThread, overrides.getAgentThread),
             invoke(pick.getAgentRun, overrides.getAgentRun),
@@ -1198,6 +1493,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.listAgents, overrides.listAgents),
             invoke(pick.createAgent, overrides.createAgent),
             invoke(pick.listSkills, overrides.listSkills),
+            invoke(pick.createSkill, overrides.createSkill),
             invoke(pick.listConnectors, overrides.listConnectors),
             invoke(pick.listAgentThreads, overrides.listAgentThreads),
             invoke(pick.createAgentThread, overrides.createAgentThread),

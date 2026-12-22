@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthMeData, AuthMeErrors, AuthMeResponses, CancelAgentRunData, CancelAgentRunErrors, CancelAgentRunResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadErrors, CreateAgentThreadResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteAgentThreadData, DeleteAgentThreadErrors, DeleteAgentThreadResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetAgentRunData, GetAgentRunErrors, GetAgentRunResponses, GetAgentThreadData, GetAgentThreadErrors, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListAgentThreadsData, ListAgentThreadsErrors, ListAgentThreadsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StartAgentRunData, StartAgentRunErrors, StartAgentRunResponses, StreamAgentRunEventsData, StreamAgentRunEventsErrors, StreamAgentRunEventsResponse, StreamAgentRunEventsResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses } from './types.gen';
+import type { AuthMeData, AuthMeErrors, AuthMeResponses, CancelAgentRunData, CancelAgentRunErrors, CancelAgentRunResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadErrors, CreateAgentThreadResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, CreateSkillData, CreateSkillErrors, CreateSkillResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteAgentThreadData, DeleteAgentThreadErrors, DeleteAgentThreadResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteSkillData, DeleteSkillErrors, DeleteSkillResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, EquipAgentSkillData, EquipAgentSkillErrors, EquipAgentSkillResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetAgentRunData, GetAgentRunErrors, GetAgentRunResponses, GetAgentThreadData, GetAgentThreadErrors, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, GetSkillData, GetSkillErrors, GetSkillResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListAgentThreadsData, ListAgentThreadsErrors, ListAgentThreadsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, ResetSkillData, ResetSkillErrors, ResetSkillResponses, SetAgentSkillsData, SetAgentSkillsErrors, SetAgentSkillsResponses, StartAgentRunData, StartAgentRunErrors, StartAgentRunResponses, StreamAgentRunEventsData, StreamAgentRunEventsErrors, StreamAgentRunEventsResponse, StreamAgentRunEventsResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UnequipAgentSkillData, UnequipAgentSkillErrors, UnequipAgentSkillResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses, UpdateSkillData, UpdateSkillErrors, UpdateSkillResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -260,7 +260,7 @@ export const deleteAgent = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Update an Agent
  *
- * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints.
+ * Partially updates an Agent belonging to the authenticated Owner while enforcing per-Owner unique @handle constraints and optional persistent Skill equipping.
  */
 export const updateAgent = <ThrowOnError extends boolean = false>(options: Options<UpdateAgentData, ThrowOnError>): RequestResult<UpdateAgentResponses, UpdateAgentErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAgentResponses, UpdateAgentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -273,13 +273,113 @@ export const updateAgent = <ThrowOnError extends boolean = false>(options: Optio
 });
 
 /**
+ * Replace Skills equipped on an Agent
+ *
+ * Persistently sets the exact list of Owner-scoped Skills equipped onto an Agent so they augment prompt context and tool scoping in future runs.
+ */
+export const setAgentSkills = <ThrowOnError extends boolean = false>(options: Options<SetAgentSkillsData, ThrowOnError>): RequestResult<SetAgentSkillsResponses, SetAgentSkillsErrors, ThrowOnError> => (options.client ?? client).put<SetAgentSkillsResponses, SetAgentSkillsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}/skills',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Unequip a Skill from an Agent
+ *
+ * Idempotently removes an equipped Skill from an Agent and returns the updated Agent.
+ */
+export const unequipAgentSkill = <ThrowOnError extends boolean = false>(options: Options<UnequipAgentSkillData, ThrowOnError>): RequestResult<UnequipAgentSkillResponses, UnequipAgentSkillErrors, ThrowOnError> => (options.client ?? client).delete<UnequipAgentSkillResponses, UnequipAgentSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}/skills/{skillId}',
+    ...options
+});
+
+/**
+ * Equip a Skill onto an Agent
+ *
+ * Idempotently equips an Owner-scoped Skill onto an Agent so it persists across reloads and augments runs.
+ */
+export const equipAgentSkill = <ThrowOnError extends boolean = false>(options: Options<EquipAgentSkillData, ThrowOnError>): RequestResult<EquipAgentSkillResponses, EquipAgentSkillErrors, ThrowOnError> => (options.client ?? client).post<EquipAgentSkillResponses, EquipAgentSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/agents/{agentId}/skills/{skillId}',
+    ...options
+});
+
+/**
  * List Skills in the Owner workspace
  *
- * Idempotently seeds starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
+ * Idempotently seeds curated starter Skills on first access and returns all SKILL.md bundles belonging to the authenticated Owner.
  */
 export const listSkills = <ThrowOnError extends boolean = false>(options?: Options<ListSkillsData, ThrowOnError>): RequestResult<ListSkillsResponses, ListSkillsErrors, ThrowOnError> => (options?.client ?? client).get<ListSkillsResponses, ListSkillsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/skills',
+    ...options
+});
+
+/**
+ * Create a custom SKILL.md Skill
+ *
+ * Validates and stores a new Owner-scoped Skill submitted either as a raw SKILL.md document with YAML frontmatter or as structured fields.
+ */
+export const createSkill = <ThrowOnError extends boolean = false>(options: Options<CreateSkillData, ThrowOnError>): RequestResult<CreateSkillResponses, CreateSkillErrors, ThrowOnError> => (options.client ?? client).post<CreateSkillResponses, CreateSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a custom Skill
+ *
+ * Deletes a custom Skill belonging to the authenticated Owner and unequips it from Agents. Curated starter Skills are protected and return 409 Conflict.
+ */
+export const deleteSkill = <ThrowOnError extends boolean = false>(options: Options<DeleteSkillData, ThrowOnError>): RequestResult<DeleteSkillResponses, DeleteSkillErrors, ThrowOnError> => (options.client ?? client).delete<DeleteSkillResponses, DeleteSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}',
+    ...options
+});
+
+/**
+ * Get a Skill by UUID
+ *
+ * Returns the full SKILL.md document, structured frontmatter fields, allowed connectors/tools, and equipped Agent IDs for an Owner-scoped Skill.
+ */
+export const getSkill = <ThrowOnError extends boolean = false>(options: Options<GetSkillData, ThrowOnError>): RequestResult<GetSkillResponses, GetSkillErrors, ThrowOnError> => (options.client ?? client).get<GetSkillResponses, GetSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}',
+    ...options
+});
+
+/**
+ * Update a Skill
+ *
+ * Updates a custom or starter Skill from a validated SKILL.md document or structured fields while enforcing unique per-Owner handles.
+ */
+export const updateSkill = <ThrowOnError extends boolean = false>(options: Options<UpdateSkillData, ThrowOnError>): RequestResult<UpdateSkillResponses, UpdateSkillErrors, ThrowOnError> => (options.client ?? client).patch<UpdateSkillResponses, UpdateSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reset a curated starter Skill to defaults
+ *
+ * Restores a curated starter Skill (deep-research, architecture-review, note-synthesizer, incident-triage) back to its built-in SKILL.md blueprint.
+ */
+export const resetSkill = <ThrowOnError extends boolean = false>(options: Options<ResetSkillData, ThrowOnError>): RequestResult<ResetSkillResponses, ResetSkillErrors, ThrowOnError> => (options.client ?? client).post<ResetSkillResponses, ResetSkillErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/skills/{skillId}/reset',
     ...options
 });
 

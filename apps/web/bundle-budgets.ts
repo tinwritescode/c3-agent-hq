@@ -10,8 +10,9 @@ export default {
   // 4 kB on every route, with no new package: 2 kB of styles (a light and a dark palette, six font
   // faces, more component states) and 2 kB for the header, the icons and the banners. Adding the
   // `/agents` route tree entry, SiteHeader navigation links, and shared Tailwind/contract metadata
-  // for Agent HQ Mission Chat & Live Trace added ~1.8 kB to `__root__`.
-  base: 198,
+  // for Agent HQ (Mission Chat, Live Trace, Pixel HQ Stage, and SKILL.md Shelf) added ~2.1 kB to
+  // `__root__`.
+  base: 199,
 
   // Dependencies that are planned, so this file need not change when they arrive. A route may be
   // larger by what the package weighs, up to this. Measured on 2026-12-21, plus about 15%.

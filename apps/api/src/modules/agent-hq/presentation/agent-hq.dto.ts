@@ -8,6 +8,7 @@ import {
   CONNECTOR_KINDS,
   isAgentHandle,
   isAgentId,
+  isSkillId,
   LLM_PROVIDERS,
   MAX_AGENT_HANDLE_LENGTH,
   MAX_AGENT_INSTRUCTIONS_RUNES,
@@ -45,6 +46,31 @@ export const agentIdParamSchema = z.object({
 });
 
 export class AgentIdParamDto extends createZodDto(agentIdParamSchema) {}
+
+export const agentSkillParamSchema = z.object({
+  agentId: z.uuid().refine(isAgentId, { error: 'Invalid UUID' }).meta({
+    description: 'Agent UUID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  }),
+  skillId: z.uuid().refine(isSkillId, { error: 'Invalid UUID' }).meta({
+    description: 'Skill UUID',
+    example: '660e8400-e29b-41d4-a716-446655440000',
+  }),
+});
+
+export class AgentSkillParamDto extends createZodDto(agentSkillParamSchema) {}
+
+export const setAgentSkillsBodySchema = z.strictObject({
+  skill_ids: z
+    .array(z.uuid().refine(isSkillId, { error: 'Invalid Skill UUID' }))
+    .max(32)
+    .meta({
+      description: 'Complete list of Skill UUIDs to persistently equip onto this Agent',
+      example: ['660e8400-e29b-41d4-a716-446655440000'],
+    }),
+});
+
+export class SetAgentSkillsDto extends createZodDto(setAgentSkillsBodySchema) {}
 
 export const createAgentBodySchema = z.strictObject({
   handle: z
@@ -103,6 +129,14 @@ export const createAgentBodySchema = z.strictObject({
     minimum: 0,
     maximum: MAX_DESK_SLOT,
   }),
+  skill_ids: z
+    .array(z.uuid().refine(isSkillId, { error: 'Invalid Skill UUID' }))
+    .max(32)
+    .optional()
+    .meta({
+      description: 'Optional Skill UUIDs to persistently equip onto the newly created Agent',
+      example: ['660e8400-e29b-41d4-a716-446655440000'],
+    }),
 });
 
 export class CreateAgentDto extends createZodDto(createAgentBodySchema) {}
@@ -167,6 +201,14 @@ export const updateAgentBodySchema = z
       minimum: 0,
       maximum: MAX_DESK_SLOT,
     }),
+    skill_ids: z
+      .array(z.uuid().refine(isSkillId, { error: 'Invalid Skill UUID' }))
+      .max(32)
+      .optional()
+      .meta({
+        description: 'Optional replacement list of Skill UUIDs persistently equipped on this Agent',
+        example: ['660e8400-e29b-41d4-a716-446655440000'],
+      }),
   })
   .refine(
     (body) =>
@@ -175,7 +217,8 @@ export const updateAgentBodySchema = z
       body.role !== undefined ||
       body.instructions !== undefined ||
       body.avatar_key !== undefined ||
-      body.desk_slot !== undefined,
+      body.desk_slot !== undefined ||
+      body.skill_ids !== undefined,
     { error: 'At least one field must be provided to update' },
   );
 
@@ -217,6 +260,10 @@ export const agentResponseSchema = z.object({
     description: 'Whether this Agent was part of the initial seeded specialist roster',
     example: true,
   }),
+  skill_ids: z.array(z.uuid()).meta({
+    description: 'UUIDs of Skills currently equipped onto this Agent',
+    example: ['660e8400-e29b-41d4-a716-446655440000'],
+  }),
   skill_handles: z.array(z.string()).meta({
     description: 'Handles of Skills currently equipped onto this Agent',
     example: ['architecture-review', 'incident-triage'],
@@ -245,60 +292,18 @@ export const agentListResponseSchema = z.object({
 
 export class AgentListResponseDto extends createZodDto(agentListResponseSchema) {}
 
-export const skillResponseSchema = z.object({
-  id: z.uuid().meta({
-    description: 'Unique Skill UUID',
-    example: '660e8400-e29b-41d4-a716-446655440000',
-  }),
-  owner_id: z.string().meta({
-    description: 'Authenticated owner subject identifier',
-    example: 'demo',
-  }),
-  handle: z.string().meta({
-    description: 'Unique /skill handle per Owner',
-    example: 'deep-research',
-  }),
-  name: z.string().meta({
-    description: 'Human-readable Skill name',
-    example: 'Deep Research',
-  }),
-  description: z.string().meta({
-    description: 'Short summary of when to use this Skill',
-  }),
-  instructions: z.string().meta({
-    description: 'SKILL.md Markdown body with frontmatter and step-by-step instructions',
-  }),
-  allowed_connectors: z.array(z.string()).meta({
-    description: 'Connector slugs permitted when this Skill is active',
-    example: ['c3-workspace', 'ops-mcp'],
-  }),
-  allowed_tools: z.array(z.string()).meta({
-    description: 'Tool names permitted when this Skill is active',
-    example: ['list_notes', 'get_note'],
-  }),
-  is_starter: z.boolean().meta({
-    description: 'Whether this Skill was seeded as a curated starter Skill',
-    example: true,
-  }),
-  created_at: z.string().meta({
-    description: 'UTC creation timestamp',
-    example: '2026-12-21T12:00:00Z',
-  }),
-  updated_at: z.string().meta({
-    description: 'UTC last update timestamp',
-    example: '2026-12-21T12:00:00Z',
-  }),
-});
-
-export class SkillResponseDto extends createZodDto(skillResponseSchema) {}
-
-export const skillListResponseSchema = z.object({
-  items: z.array(skillResponseSchema).meta({
-    description: 'Owner-scoped Skills ordered oldest first',
-  }),
-});
-
-export class SkillListResponseDto extends createZodDto(skillListResponseSchema) {}
+export {
+  CreateSkillDto,
+  createSkillBodySchema,
+  SkillIdParamDto,
+  skillIdParamSchema,
+  SkillListResponseDto,
+  skillListResponseSchema,
+  SkillResponseDto,
+  skillResponseSchema,
+  UpdateSkillDto,
+  updateSkillBodySchema,
+} from './skill.dto';
 
 export const connectorResponseSchema = z.object({
   id: z.uuid().meta({

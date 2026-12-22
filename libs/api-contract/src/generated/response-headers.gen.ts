@@ -538,6 +538,9 @@ export type CreateAgentResponseHeaders = {
     401: {
         'X-Request-Id': string;
     };
+    404: {
+        'X-Request-Id': string;
+    };
     409: {
         'X-Request-Id': string;
     };
@@ -627,11 +630,252 @@ export type DeleteAgentResponseHeaders = {
     };
 };
 
+export type SetAgentSkillsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type EquipAgentSkillResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type UnequipAgentSkillResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
 export type ListSkillsResponseHeaders = {
     200: {
         'X-Request-Id': string;
     };
     401: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type CreateSkillResponseHeaders = {
+    201: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type GetSkillResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type UpdateSkillResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type DeleteSkillResponseHeaders = {
+    204: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type ResetSkillResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
         'X-Request-Id': string;
     };
     429: {

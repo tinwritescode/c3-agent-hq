@@ -10,6 +10,7 @@ export type { ConnectorStationKind } from './pixel-hq/office-map';
 export type { AgentVisualActivity, PixelHqSelection } from './pixel-hq/office-simulation';
 export type { PixelHqStageProps } from './pixel-hq/pixel-hq-stage';
 export { PixelHqStageHost } from './pixel-hq/pixel-hq-stage-host';
+export type { SkillShelfDrawerProps } from './skill-shelf-drawer';
 export {
   type AgentLiveHandoff,
   type AgentLivePhase,

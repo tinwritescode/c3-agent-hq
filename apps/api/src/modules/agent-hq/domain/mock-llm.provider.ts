@@ -1,4 +1,4 @@
-import type { AgentRecord } from './agent-hq.model';
+import type { AgentRecord, SkillRecord } from './agent-hq.model';
 import type {
   LlmHandoffDirective,
   LlmProviderPort,
@@ -8,7 +8,8 @@ import type {
   LlmSubAgentTaskRequest,
   LlmSubAgentTaskResult,
 } from './llm-provider.port';
-import { parseAgentMentions } from './mention-parser';
+import { parseAgentMentions, parseSkillInvocations } from './mention-parser';
+import { extractSkillMarkdownBody, resolveEffectiveSkillScope } from './skill-document';
 
 export interface MockLlmProviderOptions {
   readonly chunkDelayMs?: number | undefined;
@@ -88,16 +89,24 @@ function shouldTriggerParallelSubAgents(req: LlmStreamTurnRequest, prompt: strin
     return false;
   }
   const lower = prompt.toLowerCase();
+  const invokedSkills = parseSkillInvocations(prompt);
   const hasParallelCue =
     /\b(parallel|sub-?agents?|fan-?out|audit|architecture\s+audit|architecture\s+review|deep\s+research|investigate)\b/i.test(
       lower,
     );
-  const hasInvokedAuditSkill = /\/(deep-research|architecture-review)\b/i.test(lower);
-  if (!hasParallelCue && !hasInvokedAuditSkill) {
+  const invokedArchReview = invokedSkills.includes('architecture-review');
+  const invokedDeepResearch = invokedSkills.includes('deep-research');
+  if (!hasParallelCue && !invokedArchReview && !invokedDeepResearch) {
     return false;
   }
   // Trigger fan-out on the specialist or lead that owns analysis/audit.
   const current = String(req.agent.handle);
+  if (
+    invokedArchReview &&
+    (current === 'lead' || current === 'reviewer' || current === 'researcher')
+  ) {
+    return true;
+  }
   if (current === 'researcher' || current === 'reviewer') {
     return true;
   }
@@ -107,8 +116,28 @@ function shouldTriggerParallelSubAgents(req: LlmStreamTurnRequest, prompt: strin
   return false;
 }
 
-function buildSubAgentSpecs(prompt: string): readonly LlmSubAgentSpec[] {
+function buildSubAgentSpecs(
+  prompt: string,
+  activeSkills: readonly SkillRecord[],
+): readonly LlmSubAgentSpec[] {
   const focus = prompt.replace(/\s+/g, ' ').trim().slice(0, 96);
+  const handles = new Set(activeSkills.map((s) => String(s.handle)));
+  if (handles.has('architecture-review')) {
+    return [
+      {
+        label: 'Security & Isolation Worker',
+        task: `Audit Owner isolation, secret encryption, and auth checks for: ${focus}`,
+      },
+      {
+        label: 'Contract & SSE Resilience Worker',
+        task: `Audit OpenAPI contract fidelity, idempotency, and SSE resilience for: ${focus}`,
+      },
+      {
+        label: 'Runtime & Budget Worker',
+        task: `Audit failure modes, cancellation timeouts, and bundle budgets for: ${focus}`,
+      },
+    ];
+  }
   return [
     {
       label: 'Security & Isolation Worker',
@@ -123,6 +152,75 @@ function buildSubAgentSpecs(prompt: string): readonly LlmSubAgentSpec[] {
       task: `Evaluate orchestration guardrails, latency, and web bundle budget impact for: ${focus}`,
     },
   ];
+}
+
+function summarizeCustomSkillLine(skill: SkillRecord): string {
+  const body = extractSkillMarkdownBody(skill.instructions);
+  const firstMeaningful = body
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !line.startsWith('#'));
+  return firstMeaningful !== undefined
+    ? `Applied /${skill.handle} (${skill.name}): ${firstMeaningful.slice(0, 140)}`
+    : `Applied /${skill.handle} (${skill.name}): ${skill.description}`;
+}
+
+function buildSkillStructuredLines(
+  activeSkills: readonly SkillRecord[],
+  invokedHandles: readonly string[],
+): string[] {
+  if (activeSkills.length === 0) {
+    return [];
+  }
+  const activeSet = new Set(activeSkills.map((s) => String(s.handle)));
+  const invokedSet = new Set(invokedHandles);
+  const lines: string[] = [];
+
+  if (
+    activeSet.has('architecture-review') &&
+    (invokedSet.has('architecture-review') || invokedSet.size === 0)
+  ) {
+    lines.push(
+      '- **Architecture & Code Review Checklist**: Verified Owner isolation, RFC 9457 error contracts, cancellation propagation, and failure-mode boundaries.',
+    );
+  }
+  if (
+    activeSet.has('deep-research') &&
+    (invokedSet.has('deep-research') || invokedSet.size === 0)
+  ) {
+    lines.push(
+      '- **Deep Research Synthesis**: Cross-checked Owner Notes, operational telemetry, key trade-offs, and open questions.',
+    );
+  }
+  if (
+    activeSet.has('note-synthesizer') &&
+    (invokedSet.has('note-synthesizer') || invokedSet.size === 0)
+  ) {
+    lines.push(
+      '- **Note Synthesizer Draft**: Organized key decisions, next actions, and scannable Markdown ready to save via C3 Workspace.',
+    );
+  }
+  if (
+    activeSet.has('incident-triage') &&
+    (invokedSet.has('incident-triage') || invokedSet.size === 0)
+  ) {
+    lines.push(
+      '- **Incident Triage Brief**: Classified blast radius, correlated Ops MCP service status, and prepared immediate rollback/mitigation steps.',
+    );
+  }
+
+  for (const skill of activeSkills) {
+    if (!skill.isStarter) {
+      lines.push(`- **Custom Skill (/${skill.handle})**: ${summarizeCustomSkillLine(skill)}`);
+    }
+  }
+
+  const scope = resolveEffectiveSkillScope(activeSkills);
+  if (scope.restrictedTools !== null) {
+    lines.push(`- **Active Skill Tool Scope**: ${scope.restrictedTools.join(', ')}`);
+  }
+
+  return lines;
 }
 
 function pickNextUnvisitedHandle(
@@ -250,7 +348,7 @@ export class MockLlmProvider implements LlmProviderPort {
 
     // Case 3: Parallel Sub-Agent fan-out trigger.
     if (shouldTriggerParallelSubAgents(req, prompt)) {
-      const specs = buildSubAgentSpecs(prompt);
+      const specs = buildSubAgentSpecs(prompt, req.activeSkills);
       const text = `${skillBanner}@${currentHandle} is launching ${specs.length} parallel isolated Sub-Agents to inspect security, contracts, and runtime budgets concurrently.`;
       await this.streamChunks(text, effectiveChunkDelayMs, req.signal, req.onTokenDelta);
       return {
@@ -385,12 +483,15 @@ export class MockLlmProvider implements LlmProviderPort {
     }
 
     // Default specialist response (completes the run cleanly).
+    const invokedHandles = parseSkillInvocations(prompt);
+    const skillDetails = buildSkillStructuredLines(req.activeSkills, invokedHandles);
     const responseText = [
       `${skillBanner}**@${currentHandle} (${req.agent.name})** completed the mission turn:`,
       '',
       `1. Reviewed objective: "${prompt.replace(/\s+/g, ' ').trim().slice(0, 140)}".`,
       `2. Applied role guidance: ${req.agent.role}`,
       '3. Outcome: Verified Owner-scoped invariants, recorded trace telemetry, and prepared the final summary.',
+      ...(skillDetails.length > 0 ? ['', ...skillDetails] : []),
     ].join('\n');
 
     await this.streamChunks(responseText, effectiveChunkDelayMs, req.signal, req.onTokenDelta);

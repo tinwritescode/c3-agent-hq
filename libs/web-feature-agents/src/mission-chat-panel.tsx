@@ -1,4 +1,4 @@
-import type { AgentResponseDto, AgentThreadResponseDto } from '@c3/api-contract';
+import type { AgentResponseDto, AgentThreadResponseDto, SkillResponseDto } from '@c3/api-contract';
 import { m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Badge } from '@c3/web-ui/badge';
@@ -24,6 +24,7 @@ export interface MissionChatMentionPrefill {
 
 export interface MissionChatPanelProps {
   readonly agents: readonly AgentResponseDto[];
+  readonly skills: readonly SkillResponseDto[];
   readonly threads: readonly AgentThreadResponseDto[];
   readonly activeThreadId: string | undefined;
   readonly messages: readonly AgentMessageItem[];
@@ -43,22 +44,57 @@ export interface MissionChatPanelProps {
   readonly onCancelRun: () => void;
 }
 
-interface MentionTokenMatch {
+interface AutocompleteTokenMatch {
+  readonly kind: 'agent' | 'skill';
   readonly start: number;
   readonly end: number;
   readonly query: string;
 }
 
-function findActiveMentionToken(text: string, caret: number): MentionTokenMatch | undefined {
+function findActiveAutocompleteToken(
+  text: string,
+  caret: number,
+): AutocompleteTokenMatch | undefined {
   const before = text.slice(0, caret);
-  const match = /(^|[^\w@./-])@([a-zA-Z0-9-]*)$/.exec(before);
-  if (!match) {
-    return undefined;
+  const agentMatch = /(^|[^\w@./-])@([a-zA-Z0-9-]*)$/.exec(before);
+  if (agentMatch) {
+    const prefixLen = agentMatch[1]?.length ?? 0;
+    const query = agentMatch[2] ?? '';
+    return {
+      kind: 'agent',
+      start: agentMatch.index + prefixLen,
+      end: caret,
+      query: query.toLowerCase(),
+    };
   }
-  const prefixLen = match[1]?.length ?? 0;
-  const query = match[2] ?? '';
-  const start = match.index + prefixLen;
-  return { start, end: caret, query: query.toLowerCase() };
+  const skillMatch = /(^|[\s([{"'])\/([a-zA-Z0-9-]*)$/.exec(before);
+  if (skillMatch) {
+    const prefixLen = skillMatch[1]?.length ?? 0;
+    const query = skillMatch[2] ?? '';
+    return {
+      kind: 'skill',
+      start: skillMatch.index + prefixLen,
+      end: caret,
+      query: query.toLowerCase(),
+    };
+  }
+  return undefined;
+}
+
+function extractMessageSkillHandles(metadata: Readonly<Record<string, unknown>>): string[] {
+  const raw = metadata['active_skills'] ?? metadata['skills'];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const handles: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim().length > 0 && !seen.has(item)) {
+      seen.add(item);
+      handles.push(item);
+    }
+  }
+  return handles;
 }
 
 function renderMessageContent(content: string) {
@@ -116,6 +152,7 @@ function formatLiveStateText(handle: string, status: AgentLiveStatus): string | 
 
 export function MissionChatPanel({
   agents,
+  skills,
   threads,
   activeThreadId,
   messages,
@@ -150,34 +187,54 @@ export function MissionChatPanel({
     setCaretPos(next.length);
   }
 
-  const mentionMatch = useMemo(() => findActiveMentionToken(draft, caretPos), [draft, caretPos]);
+  const tokenMatch = useMemo(() => findActiveAutocompleteToken(draft, caretPos), [draft, caretPos]);
 
-  const suggestions = useMemo(() => {
-    if (mentionMatch === undefined) {
+  const agentSuggestions = useMemo(() => {
+    if (tokenMatch?.kind !== 'agent') {
       return [];
     }
     return agents.filter(
       (agent) =>
-        agent.handle.toLowerCase().startsWith(mentionMatch.query) ||
-        agent.name.toLowerCase().includes(mentionMatch.query),
+        agent.handle.toLowerCase().startsWith(tokenMatch.query) ||
+        agent.name.toLowerCase().includes(tokenMatch.query),
     );
-  }, [agents, mentionMatch]);
+  }, [agents, tokenMatch]);
 
-  const showSuggestions = mentionMatch !== undefined && suggestions.length > 0;
+  const skillSuggestions = useMemo(() => {
+    if (tokenMatch?.kind !== 'skill') {
+      return [];
+    }
+    return skills.filter(
+      (skill) =>
+        skill.handle.toLowerCase().startsWith(tokenMatch.query) ||
+        skill.name.toLowerCase().includes(tokenMatch.query),
+    );
+  }, [skills, tokenMatch]);
+
+  const showAgentSuggestions = tokenMatch?.kind === 'agent' && agentSuggestions.length > 0;
+  const showSkillSuggestions = tokenMatch?.kind === 'skill' && skillSuggestions.length > 0;
+  const activeSuggestionCount = showAgentSuggestions
+    ? agentSuggestions.length
+    : showSkillSuggestions
+      ? skillSuggestions.length
+      : 0;
   const clampedIndex =
-    suggestions.length > 0 ? Math.min(selectedSuggestionIndex, suggestions.length - 1) : 0;
+    activeSuggestionCount > 0 ? Math.min(selectedSuggestionIndex, activeSuggestionCount - 1) : 0;
 
-  function applyMentionSuggestion(handle: string): void {
-    if (mentionMatch === undefined) {
+  function applyTokenSuggestion(prefixChar: '@' | '/', handle: string): void {
+    const matchesKind =
+      (prefixChar === '@' && tokenMatch?.kind === 'agent') ||
+      (prefixChar === '/' && tokenMatch?.kind === 'skill');
+    if (!matchesKind || tokenMatch === undefined) {
       const prefix = draft.trim() === '' ? '' : `${draft.trimEnd()} `;
-      const next = `${prefix}@${handle} `;
+      const next = `${prefix}${prefixChar}${handle} `;
       setDraft(next);
       setCaretPos(next.length);
       return;
     }
-    const before = draft.slice(0, mentionMatch.start);
-    const after = draft.slice(mentionMatch.end);
-    const inserted = `@${handle} `;
+    const before = draft.slice(0, tokenMatch.start);
+    const after = draft.slice(tokenMatch.end);
+    const inserted = `${prefixChar}${handle} `;
     const next = `${before}${inserted}${after}`;
     const nextCaret = before.length + inserted.length;
     setDraft(next);
@@ -190,23 +247,35 @@ export function MissionChatPanel({
   }
 
   function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
-    if (showSuggestions) {
+    if (activeSuggestionCount > 0) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        setSelectedSuggestionIndex((prev) => (prev + 1) % suggestions.length);
+        setSelectedSuggestionIndex((prev) => (prev + 1) % activeSuggestionCount);
         return;
       }
       if (event.key === 'ArrowUp') {
         event.preventDefault();
-        setSelectedSuggestionIndex((prev) => (prev - 1 + suggestions.length) % suggestions.length);
+        setSelectedSuggestionIndex(
+          (prev) => (prev - 1 + activeSuggestionCount) % activeSuggestionCount,
+        );
         return;
       }
       if (event.key === 'Enter' || event.key === 'Tab') {
-        const chosen = suggestions[clampedIndex];
-        if (chosen !== undefined) {
-          event.preventDefault();
-          applyMentionSuggestion(chosen.handle);
-          return;
+        if (showAgentSuggestions) {
+          const chosen = agentSuggestions[clampedIndex];
+          if (chosen !== undefined) {
+            event.preventDefault();
+            applyTokenSuggestion('@', chosen.handle);
+            return;
+          }
+        }
+        if (showSkillSuggestions) {
+          const chosen = skillSuggestions[clampedIndex];
+          if (chosen !== undefined) {
+            event.preventDefault();
+            applyTokenSuggestion('/', chosen.handle);
+            return;
+          }
         }
       }
       if (event.key === 'Escape') {
@@ -333,6 +402,7 @@ export function MissionChatPanel({
           {messages.map((msg) => {
             const isOwner = msg.role === 'owner';
             const isSystem = msg.role === 'system';
+            const messageSkillHandles = extractMessageSkillHandles(msg.metadata);
             const senderLabel = isOwner
               ? m.agents_chat_role_owner()
               : isSystem
@@ -366,6 +436,11 @@ export function MissionChatPanel({
                       {m.agents_chat_target_badge({ handle: msg.target_agent_handle })}
                     </Badge>
                   ) : null}
+                  {messageSkillHandles.map((skillHandle) => (
+                    <Badge key={skillHandle} variant="secondary" className="font-mono text-xs">
+                      /{skillHandle}
+                    </Badge>
+                  ))}
                 </div>
                 <div className="leading-relaxed break-words whitespace-pre-wrap">
                   {renderMessageContent(msg.content)}
@@ -411,28 +486,41 @@ export function MissionChatPanel({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  onClick={() => applyMentionSuggestion(agent.handle)}
+                  onClick={() => applyTokenSuggestion('@', agent.handle)}
                   className="h-6 px-2 font-mono text-xs"
                 >
                   @{agent.handle}
                 </Button>
               ))}
+              {skills.slice(0, 4).map((skill) => (
+                <Button
+                  key={skill.id}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label={`${m.agents_chat_skills_quick_label()} /${skill.handle}`}
+                  onClick={() => applyTokenSuggestion('/', skill.handle)}
+                  className="h-6 px-2 font-mono text-xs"
+                >
+                  /{skill.handle}
+                </Button>
+              ))}
             </div>
           </div>
 
-          {showSuggestions ? (
+          {showAgentSuggestions ? (
             <ul
               aria-label={m.agents_chat_autocomplete_label()}
               className="bg-popover border-border flex flex-col gap-1 rounded-xl border p-1.5 shadow-md"
             >
-              {suggestions.map((agent, index) => (
+              {agentSuggestions.map((agent, index) => (
                 <li key={agent.id} className="list-none">
                   <button
                     type="button"
                     aria-pressed={index === clampedIndex}
                     onMouseDown={(event) => {
                       event.preventDefault();
-                      applyMentionSuggestion(agent.handle);
+                      applyTokenSuggestion('@', agent.handle);
                     }}
                     className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs ${
                       index === clampedIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-muted'
@@ -440,6 +528,32 @@ export function MissionChatPanel({
                   >
                     <span className="font-mono font-semibold">@{agent.handle}</span>
                     <span className="text-muted-foreground truncate">{agent.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {showSkillSuggestions ? (
+            <ul
+              aria-label={m.agents_chat_skill_autocomplete_label()}
+              className="bg-popover border-border flex flex-col gap-1 rounded-xl border p-1.5 shadow-md"
+            >
+              {skillSuggestions.map((skill, index) => (
+                <li key={skill.id} className="list-none">
+                  <button
+                    type="button"
+                    aria-pressed={index === clampedIndex}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      applyTokenSuggestion('/', skill.handle);
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs ${
+                      index === clampedIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-muted'
+                    }`}
+                  >
+                    <span className="shrink-0 font-mono font-semibold">/{skill.handle}</span>
+                    <span className="text-muted-foreground truncate">{skill.description}</span>
                   </button>
                 </li>
               ))}

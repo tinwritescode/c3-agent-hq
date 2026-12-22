@@ -21,12 +21,12 @@ import {
   AgentsController,
   AgentSettingsController,
   ConnectorsController,
-  SkillsController,
 } from './presentation/agent-hq.controllers';
 import {
   AgentRunsController,
   AgentThreadsController,
 } from './presentation/agent-orchestration.controllers';
+import { SkillsController } from './presentation/skill.controllers';
 
 export interface AgentHqModuleOptions {
   readonly repository?: AgentHqRepository | undefined;

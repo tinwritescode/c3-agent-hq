@@ -269,6 +269,7 @@ export const zAgentListResponseDto = z.object({
         ]),
         desk_slot: z.int().gte(-9007199254740991).lte(9007199254740991),
         is_seeded: z.boolean(),
+        skill_ids: z.array(z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)),
         skill_handles: z.array(z.string()),
         connector_slugs: z.array(z.string()),
         created_at: z.string(),
@@ -289,7 +290,8 @@ export const zCreateAgentDto = z.object({
         'operator',
         'architect'
     ]).optional(),
-    desk_slot: z.int().gte(0).lte(32).optional()
+    desk_slot: z.int().gte(0).lte(32).optional(),
+    skill_ids: z.array(z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)).max(32).optional()
 });
 
 export const zAgentResponseDto = z.object({
@@ -309,6 +311,7 @@ export const zAgentResponseDto = z.object({
     ]),
     desk_slot: z.int().gte(-9007199254740991).lte(9007199254740991),
     is_seeded: z.boolean(),
+    skill_ids: z.array(z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)),
     skill_handles: z.array(z.string()),
     connector_slugs: z.array(z.string()),
     created_at: z.string(),
@@ -328,7 +331,12 @@ export const zUpdateAgentDto = z.object({
         'operator',
         'architect'
     ]).optional(),
-    desk_slot: z.int().gte(0).lte(32).optional()
+    desk_slot: z.int().gte(0).lte(32).optional(),
+    skill_ids: z.array(z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)).max(32).optional()
+});
+
+export const zSetAgentSkillsDto = z.object({
+    skill_ids: z.array(z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)).max(32)
 });
 
 export const zSkillListResponseDto = z.object({
@@ -339,12 +347,50 @@ export const zSkillListResponseDto = z.object({
         name: z.string(),
         description: z.string(),
         instructions: z.string(),
+        skill_md: z.string(),
         allowed_connectors: z.array(z.string()),
         allowed_tools: z.array(z.string()),
         is_starter: z.boolean(),
+        equipped_agent_ids: z.array(z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)),
         created_at: z.string(),
         updated_at: z.string()
     }))
+});
+
+export const zCreateSkillDto = z.object({
+    skill_md: z.string().min(1).check(maxCodePoints(16000)).optional(),
+    handle: z.string().min(2).check(maxCodePoints(32)).optional(),
+    name: z.string().min(1).check(maxCodePoints(80)).optional(),
+    description: z.string().min(1).check(maxCodePoints(400)).optional(),
+    instructions: z.string().min(1).check(maxCodePoints(12000)).optional(),
+    allowed_connectors: z.array(z.string()).max(16).optional(),
+    allowed_tools: z.array(z.string()).max(32).optional()
+});
+
+export const zSkillResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    handle: z.string(),
+    name: z.string(),
+    description: z.string(),
+    instructions: z.string(),
+    skill_md: z.string(),
+    allowed_connectors: z.array(z.string()),
+    allowed_tools: z.array(z.string()),
+    is_starter: z.boolean(),
+    equipped_agent_ids: z.array(z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)),
+    created_at: z.string(),
+    updated_at: z.string()
+});
+
+export const zUpdateSkillDto = z.object({
+    skill_md: z.string().min(1).check(maxCodePoints(16000)).optional(),
+    handle: z.string().min(2).check(maxCodePoints(32)).optional(),
+    name: z.string().min(1).check(maxCodePoints(80)).optional(),
+    description: z.string().min(1).check(maxCodePoints(400)).optional(),
+    instructions: z.string().min(1).check(maxCodePoints(12000)).optional(),
+    allowed_connectors: z.array(z.string()).max(16).optional(),
+    allowed_tools: z.array(z.string()).max(32).optional()
 });
 
 export const zConnectorListResponseDto = z.object({
@@ -1353,7 +1399,62 @@ export const zUpdateAgentPath = z.object({
 
 export const zUpdateAgentResponse = zAgentResponseDto;
 
+export const zSetAgentSkillsBody = zSetAgentSkillsDto;
+
+export const zSetAgentSkillsPath = z.object({
+    agentId: z.uuid()
+});
+
+export const zSetAgentSkillsResponse = zAgentResponseDto;
+
+export const zUnequipAgentSkillPath = z.object({
+    agentId: z.uuid(),
+    skillId: z.uuid()
+});
+
+export const zUnequipAgentSkillResponse = zAgentResponseDto;
+
+export const zEquipAgentSkillPath = z.object({
+    agentId: z.uuid(),
+    skillId: z.uuid()
+});
+
+export const zEquipAgentSkillResponse = zAgentResponseDto;
+
 export const zListSkillsResponse = zSkillListResponseDto;
+
+export const zCreateSkillBody = zCreateSkillDto;
+
+export const zCreateSkillResponse = zSkillResponseDto;
+
+export const zDeleteSkillPath = z.object({
+    skillId: z.uuid()
+});
+
+/**
+ * Custom Skill deleted successfully
+ */
+export const zDeleteSkillResponse = z.void();
+
+export const zGetSkillPath = z.object({
+    skillId: z.uuid()
+});
+
+export const zGetSkillResponse = zSkillResponseDto;
+
+export const zUpdateSkillBody = zUpdateSkillDto;
+
+export const zUpdateSkillPath = z.object({
+    skillId: z.uuid()
+});
+
+export const zUpdateSkillResponse = zSkillResponseDto;
+
+export const zResetSkillPath = z.object({
+    skillId: z.uuid()
+});
+
+export const zResetSkillResponse = zSkillResponseDto;
 
 export const zListConnectorsResponse = zConnectorListResponseDto;
 

@@ -628,6 +628,10 @@ export type AgentListResponseDto = {
          */
         is_seeded: boolean;
         /**
+         * UUIDs of Skills currently equipped onto this Agent
+         */
+        skill_ids: Array<string>;
+        /**
          * Handles of Skills currently equipped onto this Agent
          */
         skill_handles: Array<string>;
@@ -671,6 +675,10 @@ export type CreateAgentDto = {
      * Preferred desk slot index in Agent HQ
      */
     desk_slot?: number;
+    /**
+     * Optional Skill UUIDs to persistently equip onto the newly created Agent
+     */
+    skill_ids?: Array<string>;
 };
 
 export type AgentResponseDto = {
@@ -710,6 +718,10 @@ export type AgentResponseDto = {
      * Whether this Agent was part of the initial seeded specialist roster
      */
     is_seeded: boolean;
+    /**
+     * UUIDs of Skills currently equipped onto this Agent
+     */
+    skill_ids: Array<string>;
     /**
      * Handles of Skills currently equipped onto this Agent
      */
@@ -753,6 +765,17 @@ export type UpdateAgentDto = {
      * Updated desk slot index
      */
     desk_slot?: number;
+    /**
+     * Optional replacement list of Skill UUIDs persistently equipped on this Agent
+     */
+    skill_ids?: Array<string>;
+};
+
+export type SetAgentSkillsDto = {
+    /**
+     * Complete list of Skill UUIDs to persistently equip onto this Agent
+     */
+    skill_ids: Array<string>;
 };
 
 export type SkillListResponseDto = {
@@ -781,9 +804,13 @@ export type SkillListResponseDto = {
          */
         description: string;
         /**
-         * SKILL.md Markdown body with frontmatter and step-by-step instructions
+         * Markdown instruction body without frontmatter
          */
         instructions: string;
+        /**
+         * Canonical SKILL.md document with YAML frontmatter and Markdown instruction body
+         */
+        skill_md: string;
         /**
          * Connector slugs permitted when this Skill is active
          */
@@ -797,6 +824,10 @@ export type SkillListResponseDto = {
          */
         is_starter: boolean;
         /**
+         * UUIDs of Agents that currently have this Skill equipped
+         */
+        equipped_agent_ids: Array<string>;
+        /**
          * UTC creation timestamp
          */
         created_at: string;
@@ -805,6 +836,123 @@ export type SkillListResponseDto = {
          */
         updated_at: string;
     }>;
+};
+
+export type CreateSkillDto = {
+    /**
+     * Complete SKILL.md document with YAML frontmatter and Markdown instruction body
+     */
+    skill_md?: string;
+    /**
+     * Unique Skill /handle per Owner (leading / optional)
+     */
+    handle?: string;
+    /**
+     * Human-readable Skill name
+     */
+    name?: string;
+    /**
+     * Short description explaining when to invoke or equip this Skill
+     */
+    description?: string;
+    /**
+     * Markdown instruction body for this Skill
+     */
+    instructions?: string;
+    /**
+     * Connector slugs permitted when this Skill is active
+     */
+    allowed_connectors?: Array<string>;
+    /**
+     * Tool names permitted when this Skill is active
+     */
+    allowed_tools?: Array<string>;
+};
+
+export type SkillResponseDto = {
+    /**
+     * Unique Skill UUID
+     */
+    id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Unique /skill handle per Owner
+     */
+    handle: string;
+    /**
+     * Human-readable Skill name
+     */
+    name: string;
+    /**
+     * Short summary of when to use this Skill
+     */
+    description: string;
+    /**
+     * Markdown instruction body without frontmatter
+     */
+    instructions: string;
+    /**
+     * Canonical SKILL.md document with YAML frontmatter and Markdown instruction body
+     */
+    skill_md: string;
+    /**
+     * Connector slugs permitted when this Skill is active
+     */
+    allowed_connectors: Array<string>;
+    /**
+     * Tool names permitted when this Skill is active
+     */
+    allowed_tools: Array<string>;
+    /**
+     * Whether this Skill was seeded as a curated starter Skill
+     */
+    is_starter: boolean;
+    /**
+     * UUIDs of Agents that currently have this Skill equipped
+     */
+    equipped_agent_ids: Array<string>;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateSkillDto = {
+    /**
+     * Complete SKILL.md document with YAML frontmatter and Markdown instruction body
+     */
+    skill_md?: string;
+    /**
+     * Unique Skill /handle per Owner (leading / optional)
+     */
+    handle?: string;
+    /**
+     * Human-readable Skill name
+     */
+    name?: string;
+    /**
+     * Short description explaining when to invoke or equip this Skill
+     */
+    description?: string;
+    /**
+     * Markdown instruction body for this Skill
+     */
+    instructions?: string;
+    /**
+     * Connector slugs permitted when this Skill is active
+     */
+    allowed_connectors?: Array<string>;
+    /**
+     * Tool names permitted when this Skill is active
+     */
+    allowed_tools?: Array<string>;
 };
 
 export type ConnectorListResponseDto = {
@@ -3783,6 +3931,10 @@ export type CreateAgentErrors = {
      */
     401: UnauthorizedProblem;
     /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
      * Conflict
      */
     409: ConflictProblem;
@@ -3933,6 +4085,167 @@ export type UpdateAgentResponses = {
 
 export type UpdateAgentResponse = UpdateAgentResponses[keyof UpdateAgentResponses];
 
+export type SetAgentSkillsData = {
+    body: SetAgentSkillsDto;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}/skills';
+};
+
+export type SetAgentSkillsErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type SetAgentSkillsError = SetAgentSkillsErrors[keyof SetAgentSkillsErrors];
+
+export type SetAgentSkillsResponses = {
+    200: AgentResponseDto;
+};
+
+export type SetAgentSkillsResponse = SetAgentSkillsResponses[keyof SetAgentSkillsResponses];
+
+export type UnequipAgentSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}/skills/{skillId}';
+};
+
+export type UnequipAgentSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UnequipAgentSkillError = UnequipAgentSkillErrors[keyof UnequipAgentSkillErrors];
+
+export type UnequipAgentSkillResponses = {
+    200: AgentResponseDto;
+};
+
+export type UnequipAgentSkillResponse = UnequipAgentSkillResponses[keyof UnequipAgentSkillResponses];
+
+export type EquipAgentSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Agent UUID
+         */
+        agentId: string;
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/agents/{agentId}/skills/{skillId}';
+};
+
+export type EquipAgentSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type EquipAgentSkillError = EquipAgentSkillErrors[keyof EquipAgentSkillErrors];
+
+export type EquipAgentSkillResponses = {
+    200: AgentResponseDto;
+};
+
+export type EquipAgentSkillResponse = EquipAgentSkillResponses[keyof EquipAgentSkillResponses];
+
 export type ListSkillsData = {
     body?: never;
     path?: never;
@@ -3966,6 +4279,271 @@ export type ListSkillsResponses = {
 };
 
 export type ListSkillsResponse = ListSkillsResponses[keyof ListSkillsResponses];
+
+export type CreateSkillData = {
+    body: CreateSkillDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/skills';
+};
+
+export type CreateSkillErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CreateSkillError = CreateSkillErrors[keyof CreateSkillErrors];
+
+export type CreateSkillResponses = {
+    201: SkillResponseDto;
+};
+
+export type CreateSkillResponse = CreateSkillResponses[keyof CreateSkillResponses];
+
+export type DeleteSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}';
+};
+
+export type DeleteSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteSkillError = DeleteSkillErrors[keyof DeleteSkillErrors];
+
+export type DeleteSkillResponses = {
+    /**
+     * Custom Skill deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteSkillResponse = DeleteSkillResponses[keyof DeleteSkillResponses];
+
+export type GetSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}';
+};
+
+export type GetSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type GetSkillError = GetSkillErrors[keyof GetSkillErrors];
+
+export type GetSkillResponses = {
+    200: SkillResponseDto;
+};
+
+export type GetSkillResponse = GetSkillResponses[keyof GetSkillResponses];
+
+export type UpdateSkillData = {
+    body: UpdateSkillDto;
+    path: {
+        /**
+         * Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}';
+};
+
+export type UpdateSkillErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateSkillError = UpdateSkillErrors[keyof UpdateSkillErrors];
+
+export type UpdateSkillResponses = {
+    200: SkillResponseDto;
+};
+
+export type UpdateSkillResponse = UpdateSkillResponses[keyof UpdateSkillResponses];
+
+export type ResetSkillData = {
+    body?: never;
+    path: {
+        /**
+         * Starter Skill UUID
+         */
+        skillId: string;
+    };
+    query?: never;
+    url: '/api/v1/skills/{skillId}/reset';
+};
+
+export type ResetSkillErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ResetSkillError = ResetSkillErrors[keyof ResetSkillErrors];
+
+export type ResetSkillResponses = {
+    200: SkillResponseDto;
+};
+
+export type ResetSkillResponse = ResetSkillResponses[keyof ResetSkillResponses];
 
 export type ListConnectorsData = {
     body?: never;

@@ -10,8 +10,10 @@ import {
   type AgentRecord,
   type ConnectorSummary,
   EmptyAgentUpdateError,
+  EmptySkillUpdateError,
   InvalidAgentFieldError,
   InvalidLlmSettingsError,
+  InvalidSkillDocumentError,
   isAgentAvatarKey,
   isLlmProvider,
   type LlmProvider,
@@ -20,7 +22,11 @@ import {
   type OwnerLlmSettingsRecord,
   type OwnerLlmSettingsSummary,
   parseAgentId,
+  parseSkillId,
+  type SkillHandle,
+  type SkillId,
   type SkillRecord,
+  StarterSkillProtectedError,
   validateAgentInstructions,
   validateAgentName,
   validateAgentRole,
@@ -31,6 +37,17 @@ import {
 import type { AgentHqRepository } from './agent-hq.repository';
 import { SEED_AGENTS, SEED_CONNECTORS, SEED_SKILLS } from './agent-hq.seed';
 import { maskSecret, type SecretVault } from './secret-vault';
+import {
+  buildSkillDocumentFromFields,
+  extractSkillMarkdownBody,
+  normalizeSkillHandle,
+  parseSkillMarkdown,
+  validateAllowedConnectors,
+  validateAllowedTools,
+  validateSkillDescription,
+  validateSkillInstructions,
+  validateSkillName,
+} from './skill-document';
 
 export interface DefaultLlmConfig {
   readonly provider: LlmProvider;
@@ -55,6 +72,7 @@ export interface CreateAgentCommand extends AgentHqCancellation {
   readonly instructions?: string | undefined;
   readonly avatarKey?: string | undefined;
   readonly deskSlot?: number | undefined;
+  readonly skillIds?: readonly string[] | undefined;
 }
 
 export interface UpdateAgentCommand extends AgentHqCancellation {
@@ -66,11 +84,62 @@ export interface UpdateAgentCommand extends AgentHqCancellation {
   readonly instructions?: string | undefined;
   readonly avatarKey?: string | undefined;
   readonly deskSlot?: number | undefined;
+  readonly skillIds?: readonly string[] | undefined;
 }
 
 export interface DeleteAgentCommand extends AgentHqCancellation {
   readonly ownerId: OwnerId;
   readonly agentId: AgentId;
+}
+
+export interface GetSkillCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly skillId: SkillId;
+}
+
+export interface CreateSkillCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly skillMd?: string | undefined;
+  readonly handle?: string | undefined;
+  readonly name?: string | undefined;
+  readonly description?: string | undefined;
+  readonly instructions?: string | undefined;
+  readonly allowedConnectors?: readonly string[] | undefined;
+  readonly allowedTools?: readonly string[] | undefined;
+}
+
+export interface UpdateSkillCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly skillId: SkillId;
+  readonly skillMd?: string | undefined;
+  readonly handle?: string | undefined;
+  readonly name?: string | undefined;
+  readonly description?: string | undefined;
+  readonly instructions?: string | undefined;
+  readonly allowedConnectors?: readonly string[] | undefined;
+  readonly allowedTools?: readonly string[] | undefined;
+}
+
+export interface DeleteSkillCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly skillId: SkillId;
+}
+
+export interface ResetStarterSkillCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly skillId: SkillId;
+}
+
+export interface SetAgentSkillsCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly agentId: AgentId;
+  readonly skillIds: readonly string[];
+}
+
+export interface ToggleAgentSkillCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly agentId: AgentId;
+  readonly skillId: SkillId;
 }
 
 export interface UpdateOwnerLlmSettingsCommand extends AgentHqCancellation {
@@ -168,6 +237,9 @@ export class AgentHqService {
       deskSlot = nextSlot;
     }
 
+    const parsedSkillIds =
+      cmd.skillIds !== undefined ? cmd.skillIds.map((raw) => parseSkillId(raw)) : undefined;
+
     const created = await this.repo.createAgent({
       ownerId: cmd.ownerId,
       id: parseAgentId(randomUUID()),
@@ -177,6 +249,7 @@ export class AgentHqService {
       instructions,
       avatarKey,
       deskSlot,
+      skillIds: parsedSkillIds,
       now: this.now(),
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,
@@ -193,7 +266,8 @@ export class AgentHqService {
       cmd.role !== undefined ||
       cmd.instructions !== undefined ||
       cmd.avatarKey !== undefined ||
-      cmd.deskSlot !== undefined;
+      cmd.deskSlot !== undefined ||
+      cmd.skillIds !== undefined;
     if (!hasChanges) {
       throw new EmptyAgentUpdateError();
     }
@@ -213,6 +287,8 @@ export class AgentHqService {
     }
 
     const deskSlot = cmd.deskSlot !== undefined ? validateDeskSlot(cmd.deskSlot) : undefined;
+    const parsedSkillIds =
+      cmd.skillIds !== undefined ? cmd.skillIds.map((raw) => parseSkillId(raw)) : undefined;
 
     const updated = await this.repo.updateAgent({
       ownerId: cmd.ownerId,
@@ -223,6 +299,7 @@ export class AgentHqService {
       instructions,
       avatarKey,
       deskSlot,
+      skillIds: parsedSkillIds,
       now: this.now(),
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,
@@ -237,9 +314,263 @@ export class AgentHqService {
     this.log.info({ ownerId: cmd.ownerId, agentId: cmd.agentId }, 'agent deleted');
   }
 
+  async setAgentSkills(cmd: SetAgentSkillsCommand): Promise<AgentRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const parsedSkillIds = cmd.skillIds.map((raw) => parseSkillId(raw));
+    const updated = await this.repo.setAgentSkills({
+      ownerId: cmd.ownerId,
+      agentId: cmd.agentId,
+      skillIds: parsedSkillIds,
+      now: this.now(),
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    this.log.info(
+      { ownerId: cmd.ownerId, agentId: updated.id, skillCount: updated.skillIds.length },
+      'agent skills updated',
+    );
+    return updated;
+  }
+
+  async equipAgentSkill(cmd: ToggleAgentSkillCommand): Promise<AgentRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const updated = await this.repo.equipAgentSkill({
+      ownerId: cmd.ownerId,
+      agentId: cmd.agentId,
+      skillId: cmd.skillId,
+      now: this.now(),
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    this.log.info(
+      { ownerId: cmd.ownerId, agentId: updated.id, skillId: cmd.skillId },
+      'skill equipped onto agent',
+    );
+    return updated;
+  }
+
+  async unequipAgentSkill(cmd: ToggleAgentSkillCommand): Promise<AgentRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const updated = await this.repo.unequipAgentSkill({
+      ownerId: cmd.ownerId,
+      agentId: cmd.agentId,
+      skillId: cmd.skillId,
+      now: this.now(),
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    this.log.info(
+      { ownerId: cmd.ownerId, agentId: updated.id, skillId: cmd.skillId },
+      'skill unequipped from agent',
+    );
+    return updated;
+  }
+
   async listSkills(params: { ownerId: OwnerId } & AgentHqCancellation): Promise<SkillRecord[]> {
     await this.ensureSeeded(params.ownerId, params);
     return this.repo.listSkills(params);
+  }
+
+  async getSkill(cmd: GetSkillCommand): Promise<SkillRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    return this.repo.getSkillById(cmd);
+  }
+
+  async createSkill(cmd: CreateSkillCommand): Promise<SkillRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const hasSkillMd = cmd.skillMd !== undefined;
+    const hasStructured =
+      cmd.handle !== undefined ||
+      cmd.name !== undefined ||
+      cmd.description !== undefined ||
+      cmd.instructions !== undefined ||
+      cmd.allowedConnectors !== undefined ||
+      cmd.allowedTools !== undefined;
+
+    if (!hasSkillMd && !hasStructured) {
+      throw new InvalidSkillDocumentError(
+        'either skill_md or structured skill fields (handle, name, description, instructions) must be provided',
+      );
+    }
+    if (hasSkillMd && hasStructured) {
+      throw new InvalidSkillDocumentError(
+        'provide either skill_md or structured skill fields, not both at once',
+      );
+    }
+
+    const parsed =
+      cmd.skillMd !== undefined
+        ? parseSkillMarkdown(cmd.skillMd)
+        : buildSkillDocumentFromFields({
+            handle: cmd.handle ?? '',
+            name: cmd.name ?? '',
+            description: cmd.description ?? '',
+            instructions: cmd.instructions ?? '',
+            allowedConnectors: cmd.allowedConnectors,
+            allowedTools: cmd.allowedTools,
+          });
+
+    const created = await this.repo.createSkill({
+      ownerId: cmd.ownerId,
+      id: parseSkillId(randomUUID()),
+      handle: parsed.handle,
+      name: parsed.name,
+      description: parsed.description,
+      instructions: parsed.instructions,
+      allowedConnectors: parsed.allowedConnectors,
+      allowedTools: parsed.allowedTools,
+      now: this.now(),
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    this.log.info(
+      { ownerId: cmd.ownerId, skillId: created.id, handle: created.handle },
+      'skill created',
+    );
+    return created;
+  }
+
+  async updateSkill(cmd: UpdateSkillCommand): Promise<SkillRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const hasSkillMd = cmd.skillMd !== undefined;
+    const hasStructured =
+      cmd.handle !== undefined ||
+      cmd.name !== undefined ||
+      cmd.description !== undefined ||
+      cmd.instructions !== undefined ||
+      cmd.allowedConnectors !== undefined ||
+      cmd.allowedTools !== undefined;
+
+    if (!hasSkillMd && !hasStructured) {
+      throw new EmptySkillUpdateError();
+    }
+    if (hasSkillMd && hasStructured) {
+      throw new InvalidSkillDocumentError(
+        'provide either skill_md or structured skill fields, not both at once',
+      );
+    }
+
+    const existing = await this.repo.getSkillById({
+      ownerId: cmd.ownerId,
+      skillId: cmd.skillId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+
+    if (cmd.skillMd !== undefined) {
+      const parsed = parseSkillMarkdown(cmd.skillMd);
+      if (existing.isStarter && parsed.handle !== existing.handle) {
+        throw new InvalidSkillDocumentError(
+          `starter skill handle "/${existing.handle}" cannot be renamed`,
+        );
+      }
+      const updated = await this.repo.updateSkill({
+        ownerId: cmd.ownerId,
+        skillId: cmd.skillId,
+        handle: parsed.handle,
+        name: parsed.name,
+        description: parsed.description,
+        instructions: parsed.instructions,
+        allowedConnectors: parsed.allowedConnectors,
+        allowedTools: parsed.allowedTools,
+        now: this.now(),
+        signal: cmd.signal,
+        timeoutMs: cmd.timeoutMs,
+      });
+      this.log.info({ ownerId: cmd.ownerId, skillId: updated.id }, 'skill updated from SKILL.md');
+      return updated;
+    }
+
+    let handle: SkillHandle | undefined;
+    if (cmd.handle !== undefined) {
+      handle = normalizeSkillHandle(cmd.handle);
+      if (existing.isStarter && handle !== existing.handle) {
+        throw new InvalidSkillDocumentError(
+          `starter skill handle "/${existing.handle}" cannot be renamed`,
+        );
+      }
+    }
+    const name = cmd.name !== undefined ? validateSkillName(cmd.name) : undefined;
+    const description =
+      cmd.description !== undefined ? validateSkillDescription(cmd.description) : undefined;
+    const instructions =
+      cmd.instructions !== undefined
+        ? validateSkillInstructions(extractSkillMarkdownBody(cmd.instructions))
+        : undefined;
+    const allowedConnectors =
+      cmd.allowedConnectors !== undefined
+        ? validateAllowedConnectors(cmd.allowedConnectors)
+        : undefined;
+    const allowedTools =
+      cmd.allowedTools !== undefined ? validateAllowedTools(cmd.allowedTools) : undefined;
+
+    const updated = await this.repo.updateSkill({
+      ownerId: cmd.ownerId,
+      skillId: cmd.skillId,
+      handle,
+      name,
+      description,
+      instructions,
+      allowedConnectors,
+      allowedTools,
+      now: this.now(),
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    this.log.info({ ownerId: cmd.ownerId, skillId: updated.id }, 'skill updated');
+    return updated;
+  }
+
+  async deleteSkill(cmd: DeleteSkillCommand): Promise<void> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const existing = await this.repo.getSkillById({
+      ownerId: cmd.ownerId,
+      skillId: cmd.skillId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    if (existing.isStarter) {
+      throw new StarterSkillProtectedError(existing.handle);
+    }
+    await this.repo.deleteSkill(cmd);
+    this.log.info({ ownerId: cmd.ownerId, skillId: cmd.skillId }, 'skill deleted');
+  }
+
+  async resetStarterSkill(cmd: ResetStarterSkillCommand): Promise<SkillRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const existing = await this.repo.getSkillById({
+      ownerId: cmd.ownerId,
+      skillId: cmd.skillId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    if (!existing.isStarter) {
+      throw new InvalidSkillDocumentError('only curated starter skills can be reset to defaults');
+    }
+    const blueprint = SEED_SKILLS.find((bp) => bp.handle === existing.handle);
+    if (blueprint === undefined) {
+      throw new InvalidSkillDocumentError(
+        `no default blueprint found for starter skill "/${existing.handle}"`,
+      );
+    }
+    const restored = await this.repo.updateSkill({
+      ownerId: cmd.ownerId,
+      skillId: existing.id,
+      handle: blueprint.handle,
+      name: blueprint.name,
+      description: blueprint.description,
+      instructions: blueprint.instructions,
+      allowedConnectors: [...blueprint.allowedConnectors],
+      allowedTools: [...blueprint.allowedTools],
+      now: this.now(),
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    this.log.info(
+      { ownerId: cmd.ownerId, skillId: restored.id, handle: restored.handle },
+      'starter skill reset to default',
+    );
+    return restored;
   }
 
   async listConnectors(

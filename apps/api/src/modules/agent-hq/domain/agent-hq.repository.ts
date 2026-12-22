@@ -17,7 +17,10 @@ import {
   parseAgentId,
   parseConnectorId,
   parseSkillId,
+  type SkillHandle,
+  SkillHandleConflictError,
   type SkillId,
+  SkillNotFoundError,
   type SkillRecord,
 } from './agent-hq.model';
 import {
@@ -68,6 +71,7 @@ export interface CreateAgentRecordParams extends OwnerQueryParams {
   readonly instructions: string;
   readonly avatarKey: AgentAvatarKey;
   readonly deskSlot: number;
+  readonly skillIds?: readonly SkillId[] | undefined;
   readonly now: Date;
 }
 
@@ -79,11 +83,54 @@ export interface UpdateAgentRecordParams extends OwnerQueryParams {
   readonly instructions?: string | undefined;
   readonly avatarKey?: AgentAvatarKey | undefined;
   readonly deskSlot?: number | undefined;
+  readonly skillIds?: readonly SkillId[] | undefined;
   readonly now: Date;
 }
 
 export interface DeleteAgentParams extends OwnerQueryParams {
   readonly agentId: AgentId;
+}
+
+export interface GetSkillByIdParams extends OwnerQueryParams {
+  readonly skillId: SkillId;
+}
+
+export interface CreateSkillRecordParams extends OwnerQueryParams {
+  readonly id: SkillId;
+  readonly handle: SkillHandle;
+  readonly name: string;
+  readonly description: string;
+  readonly instructions: string;
+  readonly allowedConnectors: readonly string[];
+  readonly allowedTools: readonly string[];
+  readonly now: Date;
+}
+
+export interface UpdateSkillRecordParams extends OwnerQueryParams {
+  readonly skillId: SkillId;
+  readonly handle?: SkillHandle | undefined;
+  readonly name?: string | undefined;
+  readonly description?: string | undefined;
+  readonly instructions?: string | undefined;
+  readonly allowedConnectors?: readonly string[] | undefined;
+  readonly allowedTools?: readonly string[] | undefined;
+  readonly now: Date;
+}
+
+export interface DeleteSkillParams extends OwnerQueryParams {
+  readonly skillId: SkillId;
+}
+
+export interface SetAgentSkillsParams extends OwnerQueryParams {
+  readonly agentId: AgentId;
+  readonly skillIds: readonly SkillId[];
+  readonly now: Date;
+}
+
+export interface AgentSkillLinkParams extends OwnerQueryParams {
+  readonly agentId: AgentId;
+  readonly skillId: SkillId;
+  readonly now: Date;
 }
 
 export interface UpsertOwnerLlmSettingsParams extends OwnerQueryParams {
@@ -214,6 +261,13 @@ export interface AgentHqRepository {
   updateAgent(params: UpdateAgentRecordParams): Promise<AgentRecord>;
   deleteAgent(params: DeleteAgentParams): Promise<void>;
   listSkills(params: OwnerQueryParams): Promise<SkillRecord[]>;
+  getSkillById(params: GetSkillByIdParams): Promise<SkillRecord>;
+  createSkill(params: CreateSkillRecordParams): Promise<SkillRecord>;
+  updateSkill(params: UpdateSkillRecordParams): Promise<SkillRecord>;
+  deleteSkill(params: DeleteSkillParams): Promise<void>;
+  setAgentSkills(params: SetAgentSkillsParams): Promise<AgentRecord>;
+  equipAgentSkill(params: AgentSkillLinkParams): Promise<AgentRecord>;
+  unequipAgentSkill(params: AgentSkillLinkParams): Promise<AgentRecord>;
   listConnectors(params: OwnerQueryParams): Promise<ConnectorRecord[]>;
   getOwnerLlmSettings(params: OwnerQueryParams): Promise<OwnerLlmSettingsRecord | null>;
   upsertOwnerLlmSettings(params: UpsertOwnerLlmSettingsParams): Promise<OwnerLlmSettingsRecord>;
@@ -322,6 +376,7 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
         allowedConnectors: [...bp.allowedConnectors],
         allowedTools: [...bp.allowedTools],
         isStarter: true,
+        equippedAgentIds: [],
         createdAt: ts,
         updatedAt: ts,
       };
@@ -365,14 +420,16 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
   }
 
   private hydrateAgent(stored: StoredAgent): AgentRecord {
-    const skillHandles: string[] = [];
+    const equippedSkills: SkillRecord[] = [];
     for (const skillId of stored.skillIds) {
       const skill = this.skills.get(skillId);
       if (skill !== undefined && skill.ownerId === stored.ownerId) {
-        skillHandles.push(skill.handle);
+        equippedSkills.push(skill);
       }
     }
-    skillHandles.sort();
+    equippedSkills.sort((a, b) => a.handle.localeCompare(b.handle));
+    const skillIds = equippedSkills.map((skill) => skill.id);
+    const skillHandles = equippedSkills.map((skill) => skill.handle);
 
     const connectorSlugs: string[] = [];
     for (const connectorId of stored.connectorIds) {
@@ -393,11 +450,38 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       avatarKey: stored.avatarKey,
       deskSlot: stored.deskSlot,
       isSeeded: stored.isSeeded,
+      skillIds,
       skillHandles,
       connectorSlugs,
       createdAt: stored.createdAt,
       updatedAt: stored.updatedAt,
     };
+  }
+
+  private hydrateSkill(stored: SkillRecord): SkillRecord {
+    const equippedAgentIds = [...this.agents.values()]
+      .filter((agent) => agent.ownerId === stored.ownerId && agent.skillIds.has(stored.id))
+      .toSorted((a, b) => {
+        const diff = a.createdAt.getTime() - b.createdAt.getTime();
+        return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      })
+      .map((agent) => agent.id);
+    return {
+      ...stored,
+      equippedAgentIds,
+    };
+  }
+
+  private validateOwnerSkillIds(ownerId: OwnerId, skillIds: readonly SkillId[]): Set<SkillId> {
+    const validated = new Set<SkillId>();
+    for (const skillId of skillIds) {
+      const found = this.skills.get(skillId);
+      if (found?.ownerId !== ownerId) {
+        throw new SkillNotFoundError();
+      }
+      validated.add(skillId);
+    }
+    return validated;
   }
 
   async listAgents(params: OwnerQueryParams): Promise<AgentRecord[]> {
@@ -424,6 +508,10 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
         throw new AgentHandleConflictError(params.handle);
       }
     }
+    const skillIds =
+      params.skillIds !== undefined
+        ? this.validateOwnerSkillIds(params.ownerId, params.skillIds)
+        : new Set<SkillId>();
     const stored: StoredAgent = {
       id: params.id,
       ownerId: params.ownerId,
@@ -434,7 +522,7 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       avatarKey: params.avatarKey,
       deskSlot: params.deskSlot,
       isSeeded: false,
-      skillIds: new Set<SkillId>(),
+      skillIds,
       connectorIds: new Set<ConnectorId>(),
       createdAt: params.now,
       updatedAt: params.now,
@@ -460,6 +548,10 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
         }
       }
     }
+    const nextSkillIds =
+      params.skillIds !== undefined
+        ? this.validateOwnerSkillIds(params.ownerId, params.skillIds)
+        : existing.skillIds;
     const updated: StoredAgent = {
       ...existing,
       handle: nextHandle,
@@ -468,6 +560,7 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       instructions: params.instructions ?? existing.instructions,
       avatarKey: params.avatarKey ?? existing.avatarKey,
       deskSlot: params.deskSlot ?? existing.deskSlot,
+      skillIds: nextSkillIds,
       updatedAt: params.now,
     };
     this.agents.set(updated.id, updated);
@@ -488,7 +581,143 @@ export class InMemoryAgentHqRepository implements AgentHqRepository {
       .toSorted((a, b) => {
         const diff = a.createdAt.getTime() - b.createdAt.getTime();
         return diff !== 0 ? diff : a.id.localeCompare(b.id);
-      });
+      })
+      .map((skill) => this.hydrateSkill(skill));
+  }
+
+  async getSkillById(params: GetSkillByIdParams): Promise<SkillRecord> {
+    const found = this.skills.get(params.skillId);
+    if (found?.ownerId !== params.ownerId) {
+      throw new SkillNotFoundError();
+    }
+    return this.hydrateSkill(found);
+  }
+
+  async createSkill(params: CreateSkillRecordParams): Promise<SkillRecord> {
+    for (const existing of this.skills.values()) {
+      if (existing.ownerId === params.ownerId && existing.handle === params.handle) {
+        throw new SkillHandleConflictError(params.handle);
+      }
+    }
+    const record: SkillRecord = {
+      id: params.id,
+      ownerId: params.ownerId,
+      handle: params.handle,
+      name: params.name,
+      description: params.description,
+      instructions: params.instructions,
+      allowedConnectors: [...params.allowedConnectors],
+      allowedTools: [...params.allowedTools],
+      isStarter: false,
+      equippedAgentIds: [],
+      createdAt: params.now,
+      updatedAt: params.now,
+    };
+    this.skills.set(record.id, record);
+    return this.hydrateSkill(record);
+  }
+
+  async updateSkill(params: UpdateSkillRecordParams): Promise<SkillRecord> {
+    const existing = this.skills.get(params.skillId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new SkillNotFoundError();
+    }
+    const nextHandle = params.handle ?? existing.handle;
+    if (nextHandle !== existing.handle) {
+      for (const other of this.skills.values()) {
+        if (
+          other.ownerId === params.ownerId &&
+          other.id !== existing.id &&
+          other.handle === nextHandle
+        ) {
+          throw new SkillHandleConflictError(nextHandle);
+        }
+      }
+    }
+    const updated: SkillRecord = {
+      ...existing,
+      handle: nextHandle,
+      name: params.name ?? existing.name,
+      description: params.description ?? existing.description,
+      instructions: params.instructions ?? existing.instructions,
+      allowedConnectors:
+        params.allowedConnectors !== undefined
+          ? [...params.allowedConnectors]
+          : existing.allowedConnectors,
+      allowedTools:
+        params.allowedTools !== undefined ? [...params.allowedTools] : existing.allowedTools,
+      updatedAt: params.now,
+    };
+    this.skills.set(updated.id, updated);
+    return this.hydrateSkill(updated);
+  }
+
+  async deleteSkill(params: DeleteSkillParams): Promise<void> {
+    const existing = this.skills.get(params.skillId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new SkillNotFoundError();
+    }
+    this.skills.delete(existing.id);
+    for (const agent of this.agents.values()) {
+      if (agent.ownerId === params.ownerId) {
+        agent.skillIds.delete(existing.id);
+      }
+    }
+  }
+
+  async setAgentSkills(params: SetAgentSkillsParams): Promise<AgentRecord> {
+    const existing = this.agents.get(params.agentId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new AgentNotFoundError();
+    }
+    const nextSkillIds = this.validateOwnerSkillIds(params.ownerId, params.skillIds);
+    const updated: StoredAgent = {
+      ...existing,
+      skillIds: nextSkillIds,
+      updatedAt: params.now,
+    };
+    this.agents.set(updated.id, updated);
+    return this.hydrateAgent(updated);
+  }
+
+  async equipAgentSkill(params: AgentSkillLinkParams): Promise<AgentRecord> {
+    const existing = this.agents.get(params.agentId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new AgentNotFoundError();
+    }
+    const skill = this.skills.get(params.skillId);
+    if (skill?.ownerId !== params.ownerId) {
+      throw new SkillNotFoundError();
+    }
+    const nextSkillIds = new Set(existing.skillIds);
+    nextSkillIds.add(params.skillId);
+    const updated: StoredAgent = {
+      ...existing,
+      skillIds: nextSkillIds,
+      updatedAt: params.now,
+    };
+    this.agents.set(updated.id, updated);
+    return this.hydrateAgent(updated);
+  }
+
+  async unequipAgentSkill(params: AgentSkillLinkParams): Promise<AgentRecord> {
+    const existing = this.agents.get(params.agentId);
+    if (existing?.ownerId !== params.ownerId) {
+      throw new AgentNotFoundError();
+    }
+    const skill = this.skills.get(params.skillId);
+    if (skill?.ownerId !== params.ownerId) {
+      throw new SkillNotFoundError();
+    }
+    const nextSkillIds = new Set(existing.skillIds);
+    nextSkillIds.delete(params.skillId);
+    const updated: StoredAgent = {
+      ...existing,
+      skillIds: nextSkillIds,
+      updatedAt: params.now,
+    };
+    this.agents.set(updated.id, updated);
+    return this.hydrateAgent(updated);
   }
 
   async listConnectors(params: OwnerQueryParams): Promise<ConnectorRecord[]> {
