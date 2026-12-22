@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { authMe, cancelAgentRun, confirmNoteAttachment, createAgent, createAgentThread, createNote, createSkill, deleteAgent, deleteAgentThread, deleteNote, deleteNoteAttachment, deleteSkill, enqueueNoteImport, equipAgentSkill, exportNotesCsv, getAgentRun, getAgentThread, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, getSkill, healthCheck, issueToken, listAgents, listAgentThreads, listConnectors, listNoteAttachments, listNotes, listSkills, type Options, presignNoteAttachment, resetSkill, setAgentSkills, startAgentRun, unequipAgentSkill, updateAgent, updateNote, updateOwnerLlmSettings, updateSkill } from '../sdk.gen';
-import type { AuthMeData, AuthMeError, AuthMeResponse, CancelAgentRunData, CancelAgentRunError, CancelAgentRunResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateAgentThreadData, CreateAgentThreadError, CreateAgentThreadResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, CreateSkillData, CreateSkillError, CreateSkillResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteAgentThreadData, DeleteAgentThreadError, DeleteAgentThreadResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, DeleteSkillData, DeleteSkillError, DeleteSkillResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, EquipAgentSkillData, EquipAgentSkillError, EquipAgentSkillResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetAgentRunData, GetAgentRunError, GetAgentRunResponse, GetAgentThreadData, GetAgentThreadError, GetAgentThreadResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, GetSkillData, GetSkillError, GetSkillResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListAgentThreadsData, ListAgentThreadsError, ListAgentThreadsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, ResetSkillData, ResetSkillError, ResetSkillResponse, SetAgentSkillsData, SetAgentSkillsError, SetAgentSkillsResponse, StartAgentRunData, StartAgentRunError, StartAgentRunResponse, UnequipAgentSkillData, UnequipAgentSkillError, UnequipAgentSkillResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse, UpdateSkillData, UpdateSkillError, UpdateSkillResponse } from '../types.gen';
+import { approveToolApproval, authMe, cancelAgentRun, confirmNoteAttachment, createAgent, createAgentThread, createConnector, createNote, createSkill, deleteAgent, deleteAgentThread, deleteConnector, deleteNote, deleteNoteAttachment, deleteSkill, enqueueNoteImport, equipAgentSkill, exportNotesCsv, getAgentRun, getAgentThread, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, getOwnerLlmSettings, getSkill, healthCheck, issueToken, listAgents, listAgentThreads, listConnectors, listNoteAttachments, listNotes, listSkills, listToolApprovals, type Options, presignNoteAttachment, rejectToolApproval, resetSkill, setAgentSkills, startAgentRun, testConnector, unequipAgentSkill, updateAgent, updateConnector, updateNote, updateOwnerLlmSettings, updateSkill } from '../sdk.gen';
+import type { ApproveToolApprovalData, ApproveToolApprovalError, ApproveToolApprovalResponse, AuthMeData, AuthMeError, AuthMeResponse, CancelAgentRunData, CancelAgentRunError, CancelAgentRunResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateAgentData, CreateAgentError, CreateAgentResponse, CreateAgentThreadData, CreateAgentThreadError, CreateAgentThreadResponse, CreateConnectorData, CreateConnectorError, CreateConnectorResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, CreateSkillData, CreateSkillError, CreateSkillResponse, DeleteAgentData, DeleteAgentError, DeleteAgentResponse, DeleteAgentThreadData, DeleteAgentThreadError, DeleteAgentThreadResponse, DeleteConnectorData, DeleteConnectorError, DeleteConnectorResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, DeleteSkillData, DeleteSkillError, DeleteSkillResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, EquipAgentSkillData, EquipAgentSkillError, EquipAgentSkillResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetAgentRunData, GetAgentRunError, GetAgentRunResponse, GetAgentThreadData, GetAgentThreadError, GetAgentThreadResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, GetOwnerLlmSettingsData, GetOwnerLlmSettingsError, GetOwnerLlmSettingsResponse, GetSkillData, GetSkillError, GetSkillResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListAgentsData, ListAgentsError, ListAgentsResponse, ListAgentThreadsData, ListAgentThreadsError, ListAgentThreadsResponse, ListConnectorsData, ListConnectorsError, ListConnectorsResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, ListSkillsData, ListSkillsError, ListSkillsResponse, ListToolApprovalsData, ListToolApprovalsError, ListToolApprovalsResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, RejectToolApprovalData, RejectToolApprovalError, RejectToolApprovalResponse, ResetSkillData, ResetSkillError, ResetSkillResponse, SetAgentSkillsData, SetAgentSkillsError, SetAgentSkillsResponse, StartAgentRunData, StartAgentRunError, StartAgentRunResponse, TestConnectorData, TestConnectorError, TestConnectorResponse, UnequipAgentSkillData, UnequipAgentSkillError, UnequipAgentSkillResponse, UpdateAgentData, UpdateAgentError, UpdateAgentResponse, UpdateConnectorData, UpdateConnectorError, UpdateConnectorResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsError, UpdateOwnerLlmSettingsResponse, UpdateSkillData, UpdateSkillError, UpdateSkillResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -621,6 +621,82 @@ export const listConnectorsOptions = (options?: Options<ListConnectorsData>) => 
     queryKey: listConnectorsQueryKey(options)
 });
 
+/**
+ * Create a custom MCP or HTTP Webhook Connector
+ *
+ * Creates a custom Owner-scoped Streamable HTTP MCP or HTTP Webhook Connector with SSRF-checked URL, approval policy, and AES-256-GCM encrypted auth headers.
+ */
+export const createConnectorMutation = (options?: Partial<Options<CreateConnectorData>>): UseMutationOptions<CreateConnectorResponse, CreateConnectorError, Options<CreateConnectorData>> => {
+    const mutationOptions: UseMutationOptions<CreateConnectorResponse, CreateConnectorError, Options<CreateConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete a custom Connector
+ *
+ * Deletes a custom Connector owned by the authenticated principal. Built-in Connectors (C3 Workspace, Ops MCP Server) are protected.
+ */
+export const deleteConnectorMutation = (options?: Partial<Options<DeleteConnectorData>>): UseMutationOptions<DeleteConnectorResponse, DeleteConnectorError, Options<DeleteConnectorData>> => {
+    const mutationOptions: UseMutationOptions<DeleteConnectorResponse, DeleteConnectorError, Options<DeleteConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update a Connector
+ *
+ * Updates Connector configuration, approval policy (auto vs require_approval), enabled state, or encrypted authentication headers.
+ */
+export const updateConnectorMutation = (options?: Partial<Options<UpdateConnectorData>>): UseMutationOptions<UpdateConnectorResponse, UpdateConnectorError, Options<UpdateConnectorData>> => {
+    const mutationOptions: UseMutationOptions<UpdateConnectorResponse, UpdateConnectorError, Options<UpdateConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Test Connector connectivity and discover tools
+ *
+ * Performs a live connection check against the Connector — probing C3 Workspace, discovering MCP tools over Streamable HTTP, or testing an SSRF-checked HTTP Webhook.
+ */
+export const testConnectorMutation = (options?: Partial<Options<TestConnectorData>>): UseMutationOptions<TestConnectorResponse, TestConnectorError, Options<TestConnectorData>> => {
+    const mutationOptions: UseMutationOptions<TestConnectorResponse, TestConnectorError, Options<TestConnectorData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await testConnector({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const getOwnerLlmSettingsQueryKey = (options?: Options<GetOwnerLlmSettingsData>) => createQueryKey('getOwnerLlmSettings', options);
 
 /**
@@ -786,6 +862,64 @@ export const cancelAgentRunMutation = (options?: Partial<Options<CancelAgentRunD
     const mutationOptions: UseMutationOptions<CancelAgentRunResponse, CancelAgentRunError, Options<CancelAgentRunData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await cancelAgentRun({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listToolApprovalsQueryKey = (options?: Options<ListToolApprovalsData>) => createQueryKey('listToolApprovals', options);
+
+/**
+ * List Tool Approvals for the authenticated Owner
+ *
+ * Returns Owner-scoped HITL Tool Approvals, optionally filtered by Agent Run or approval status.
+ */
+export const listToolApprovalsOptions = (options?: Options<ListToolApprovalsData>) => queryOptions<ListToolApprovalsResponse, ListToolApprovalsError, ListToolApprovalsResponse, ReturnType<typeof listToolApprovalsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listToolApprovals({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listToolApprovalsQueryKey(options)
+});
+
+/**
+ * Approve a pending Tool Approval and resume the Agent Run
+ *
+ * Requires an Idempotency-Key header. Executes the approved Connector tool call once, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved and tool_call SSE events, and resumes the Agent Run to completion.
+ */
+export const approveToolApprovalMutation = (options?: Partial<Options<ApproveToolApprovalData>>): UseMutationOptions<ApproveToolApprovalResponse, ApproveToolApprovalError, Options<ApproveToolApprovalData>> => {
+    const mutationOptions: UseMutationOptions<ApproveToolApprovalResponse, ApproveToolApprovalError, Options<ApproveToolApprovalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await approveToolApproval({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Reject a pending Tool Approval and resume the Agent Run gracefully
+ *
+ * Requires an Idempotency-Key header. Declines the pending Connector tool call without executing it, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved over SSE, and resumes the Agent Run so the Agent responds gracefully.
+ */
+export const rejectToolApprovalMutation = (options?: Partial<Options<RejectToolApprovalData>>): UseMutationOptions<RejectToolApprovalResponse, RejectToolApprovalError, Options<RejectToolApprovalData>> => {
+    const mutationOptions: UseMutationOptions<RejectToolApprovalResponse, RejectToolApprovalError, Options<RejectToolApprovalData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await rejectToolApproval({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

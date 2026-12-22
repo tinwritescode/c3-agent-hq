@@ -161,6 +161,8 @@ export async function startTestServer(
       agentLlmProvider: options.agentLlmProvider,
       agentRunEventBus: options.agentRunEventBus,
       secretVault: options.secretVault,
+      loopbackMcpServer: options.loopbackMcpServer,
+      connectorSsrfOptions: options.connectorSsrfOptions,
       idempotencyStore: options.idempotencyStore ?? new MemoryIdempotencyStore(),
       verifier: options.verifier,
       tokenManager: options.tokenManager,

@@ -7,6 +7,8 @@ import type {
   LlmSubAgentSpec,
   LlmSubAgentTaskRequest,
   LlmSubAgentTaskResult,
+  LlmToolCallRequest,
+  LlmToolDefinition,
 } from './llm-provider.port';
 import { parseAgentMentions, parseSkillInvocations } from './mention-parser';
 import { extractSkillMarkdownBody, resolveEffectiveSkillScope } from './skill-document';
@@ -223,6 +225,190 @@ function buildSkillStructuredLines(
   return lines;
 }
 
+function hasExternalTool(tools: readonly LlmToolDefinition[] | undefined, name: string): boolean {
+  return tools?.some((tool) => tool.name === name) ?? false;
+}
+
+function extractQuotedText(prompt: string, fallback: string): string {
+  const match = /["“]([^"”]{1,120})["”]/.exec(prompt);
+  if (match?.[1] !== undefined && match[1].trim() !== '') {
+    return match[1].trim();
+  }
+  return fallback;
+}
+
+function extractUuid(prompt: string): string | undefined {
+  const match = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(prompt);
+  return match?.[0];
+}
+
+function detectDeterministicToolCall(
+  req: LlmStreamTurnRequest,
+  prompt: string,
+): LlmToolCallRequest | undefined {
+  const tools = req.externalTools;
+  if (tools === undefined || tools.length === 0) {
+    return undefined;
+  }
+  const lower = prompt.toLowerCase();
+
+  // Explicit custom webhook invocation
+  const webhookTool = tools.find(
+    (t) =>
+      t.name.startsWith('webhook_') &&
+      (lower.includes(t.name.toLowerCase()) ||
+        (t.connectorSlug !== undefined && lower.includes(t.connectorSlug.toLowerCase())) ||
+        /\b(call|invoke|trigger|send)\s+(the\s+)?webhook\b/i.test(lower)),
+  );
+  if (webhookTool !== undefined) {
+    return {
+      toolName: webhookTool.name,
+      args: {
+        payload: {
+          agent: String(req.agent.handle),
+          prompt: prompt.slice(0, 200),
+        },
+      },
+    };
+  }
+
+  // Tier 1: C3 Workspace Notes & Attachments
+  if (
+    hasExternalTool(tools, 'notes_create') &&
+    (/\bnotes_create\b/i.test(lower) ||
+      /\b(create|save|write)\s+(a\s+)?(new\s+)?(c3\s+)?note\b/i.test(lower))
+  ) {
+    const titleMatch = /(?:titled?|title[:=])\s*["“]([^"”]{1,120})["”]/i.exec(prompt);
+    const bodyMatch = /(?:with\s+body|body[:=])\s*["“]([^"”]{1,1000})["”]/i.exec(prompt);
+    const title =
+      titleMatch?.[1]?.trim() ?? extractQuotedText(prompt, `Agent HQ Note by @${req.agent.handle}`);
+    const body =
+      bodyMatch?.[1]?.trim() ??
+      `Created by @${req.agent.handle} in C3 Agent HQ for request: ${prompt.slice(0, 300)}`;
+    return {
+      toolName: 'notes_create',
+      args: { title, body },
+    };
+  }
+
+  if (
+    hasExternalTool(tools, 'notes_update') &&
+    (/\bnotes_update\b/i.test(lower) || /\b(update|edit)\s+(the\s+)?note\b/i.test(lower))
+  ) {
+    const noteId = extractUuid(prompt);
+    if (noteId !== undefined) {
+      const title = extractQuotedText(prompt, `Updated by @${req.agent.handle}`);
+      return {
+        toolName: 'notes_update',
+        args: {
+          note_id: noteId,
+          title,
+          body: `Updated by @${req.agent.handle} via C3 Workspace Connector.`,
+        },
+      };
+    }
+  }
+
+  if (
+    hasExternalTool(tools, 'notes_search') &&
+    (/\bnotes_search\b/i.test(lower) || /\b(search|find)\s+(my\s+|owner\s+)?notes?\b/i.test(lower))
+  ) {
+    const query = extractQuotedText(prompt, '');
+    return {
+      toolName: 'notes_search',
+      args: { query, limit: 20 },
+    };
+  }
+
+  if (
+    hasExternalTool(tools, 'notes_get') &&
+    (/\bnotes_get\b/i.test(lower) || /\bget\s+note\b/i.test(lower))
+  ) {
+    const noteId = extractUuid(prompt);
+    if (noteId !== undefined) {
+      return {
+        toolName: 'notes_get',
+        args: { note_id: noteId },
+      };
+    }
+  }
+
+  if (
+    hasExternalTool(tools, 'notes_list') &&
+    (/\bnotes_list\b/i.test(lower) ||
+      /\b(list|read|show|inspect)\s+(my\s+|owner\s+|c3\s+)?notes?\b/i.test(lower))
+  ) {
+    return {
+      toolName: 'notes_list',
+      args: { limit: 20 },
+    };
+  }
+
+  if (
+    hasExternalTool(tools, 'attachments_list') &&
+    (/\battachments_list\b/i.test(lower) ||
+      /\b(list|show|inspect)\s+(the\s+)?attachments?\b/i.test(lower))
+  ) {
+    const noteId = extractUuid(prompt);
+    if (noteId !== undefined) {
+      return {
+        toolName: 'attachments_list',
+        args: { note_id: noteId },
+      };
+    }
+  }
+
+  // Tier 2: Built-in Ops MCP Server tools
+  if (
+    hasExternalTool(tools, 'trigger_cache_flush') &&
+    (/\btrigger_cache_flush\b/i.test(lower) ||
+      /\b(flush|evict|clear)\s+(the\s+)?cache\b/i.test(lower))
+  ) {
+    const region = lower.includes('session-cache')
+      ? 'session-cache'
+      : lower.includes('mcp-tools')
+        ? 'mcp-tools'
+        : 'edge-notes';
+    return {
+      toolName: 'trigger_cache_flush',
+      args: { region, reason: `Requested by @${req.agent.handle}` },
+    };
+  }
+
+  if (
+    hasExternalTool(tools, 'inspect_incident_logs') &&
+    (/\binspect_incident_logs\b/i.test(lower) || /\bincident\s+logs?\b/i.test(lower))
+  ) {
+    return {
+      toolName: 'inspect_incident_logs',
+      args: {},
+    };
+  }
+
+  if (
+    hasExternalTool(tools, 'list_deployment_metrics') &&
+    (/\blist_deployment_metrics\b/i.test(lower) || /\bdeployment\s+metrics?\b/i.test(lower))
+  ) {
+    return {
+      toolName: 'list_deployment_metrics',
+      args: { window_minutes: 60 },
+    };
+  }
+
+  if (
+    hasExternalTool(tools, 'service_health_check') &&
+    (/\bservice_health_check\b/i.test(lower) ||
+      /\b(service\s+health|health\s+check|ops\s+mcp)\b/i.test(lower))
+  ) {
+    return {
+      toolName: 'service_health_check',
+      args: { service: 'all' },
+    };
+  }
+
+  return undefined;
+}
+
 function pickNextUnvisitedHandle(
   candidates: readonly string[],
   currentHandle: string,
@@ -266,6 +452,37 @@ export class MockLlmProvider implements LlmProviderPort {
     const effectiveChunkDelayMs = /\bslow\b/i.test(lowerPrompt)
       ? Math.max(this.chunkDelayMs, 45)
       : this.chunkDelayMs;
+
+    // Case 0: Synthesis turn after Connector tool execution or HITL Tool Approval decision.
+    if (req.toolResults !== undefined && req.toolResults.length > 0) {
+      const resultLines = req.toolResults.map((result) => {
+        if (result.status === 'rejected') {
+          return `- **${result.connectorSlug}.${result.toolName}** (declined by Owner): ${result.summary}`;
+        }
+        if (result.status === 'failed') {
+          return `- **${result.connectorSlug}.${result.toolName}** (failed): ${result.summary}`;
+        }
+        return `- **${result.connectorSlug}.${result.toolName}** (completed): ${result.summary}`;
+      });
+      const anyRejected = req.toolResults.some((r) => r.status === 'rejected');
+      const closing = anyRejected
+        ? 'Respected Owner decision — no declined tool call was executed. Let me know if you want an alternative approach.'
+        : 'Connector execution completed and all outputs have been recorded in the Live Trace.';
+
+      const text = [
+        `${skillBanner}**@${currentHandle} Connector Report**:`,
+        '',
+        ...resultLines,
+        '',
+        closing,
+      ].join('\n');
+
+      await this.streamChunks(text, effectiveChunkDelayMs, req.signal, req.onTokenDelta);
+      return {
+        text,
+        tokenCount: estimateTokens(text),
+      };
+    }
 
     // Case 1: Parent synthesis turn after parallel Sub-Agent fan-out completed.
     if (req.subAgentFindings !== undefined && req.subAgentFindings.length > 0) {
@@ -355,6 +572,18 @@ export class MockLlmProvider implements LlmProviderPort {
         text,
         tokenCount: estimateTokens(text),
         spawnSubAgents: specs,
+      };
+    }
+
+    // Case 3.5: Deterministic Connector tool invocation when the prompt requests a real tool.
+    const plannedToolCall = detectDeterministicToolCall(req, prompt);
+    if (plannedToolCall !== undefined) {
+      const intro = `${skillBanner}@${currentHandle} is invoking \`${plannedToolCall.toolName}\` via Connector.`;
+      await this.streamChunks(intro, effectiveChunkDelayMs, req.signal, req.onTokenDelta);
+      return {
+        text: intro,
+        tokenCount: estimateTokens(intro),
+        toolCalls: [plannedToolCall],
       };
     }
 

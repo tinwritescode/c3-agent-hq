@@ -5,24 +5,39 @@ import { resolve } from 'node:path';
 import { runMigrations } from '../../../platform/database/migrator';
 import { PrismaService } from '../../../platform/database/prisma.service';
 import { createSilentLogger } from '../../../platform/logger/logger';
+import { MemoryAttachmentRepository } from '../../attachment/domain/attachment.repository';
+import { AttachmentService } from '../../attachment/domain/attachment.service';
+import { MemoryObjectStorage } from '../../attachment/domain/object-storage.port';
 import { parseOwnerId } from '../../note/domain/note.model';
+import { MemoryNoteRepository } from '../../note/domain/note.repository';
+import { NoteService } from '../../note/domain/note.service';
 import {
   AgentHandleConflictError,
   AgentNotFoundError,
+  BuiltinConnectorProtectedError,
+  ConnectorNotFoundError,
+  ConnectorSlugConflictError,
   SkillHandleConflictError,
   SkillNotFoundError,
   StarterSkillProtectedError,
+  ToolApprovalNotFoundError,
 } from '../domain/agent-hq.model';
 import { AgentHqService } from '../domain/agent-hq.service';
 import {
   AgentRunNotFoundError,
   AgentThreadNotFoundError,
+  parseToolApprovalId,
 } from '../domain/agent-orchestration.model';
 import { AgentOrchestrationService } from '../domain/agent-orchestration.service';
 import { InMemoryAgentRunEventBus } from '../domain/agent-run-event.bus';
+import { CompositeConnectorRuntime, ConnectorService } from '../domain/connector-runtime.port';
 import { MockLlmProvider } from '../domain/mock-llm.provider';
 import { SecretVault } from '../domain/secret-vault';
 
+import { C3WorkspaceConnectorAdapter } from './c3-workspace-connector.adapter';
+import { HttpWebhookConnectorAdapter } from './http-webhook-connector.adapter';
+import { LoopbackMcpServer } from './loopback-mcp.server';
+import { McpConnectorAdapter } from './mcp-connector.adapter';
 import { PrismaAgentHqRepository } from './prisma-agent-hq.repository';
 
 describe('PrismaAgentHqRepository PostgreSQL integration', () => {
@@ -313,6 +328,131 @@ describe('PrismaAgentHqRepository PostgreSQL integration', () => {
       await expect(orchestration.cancelRun({ ownerId: bob, runId: run.id })).rejects.toBeInstanceOf(
         AgentRunNotFoundError,
       );
+
+      // 7. Connector CRUD, encrypted headers in PostgreSQL, built-in protection, and ToolApproval persistence + Owner isolation.
+      const noteRepo = new MemoryNoteRepository();
+      const noteService = new NoteService({ repo: noteRepo });
+      const attachmentService = new AttachmentService({
+        attachmentRepo: new MemoryAttachmentRepository(),
+        noteRepo,
+        storage: new MemoryObjectStorage(),
+      });
+      const loopbackMcp = new LoopbackMcpServer();
+      const connectorService = new ConnectorService({
+        repo,
+        vault,
+        runtime: new CompositeConnectorRuntime(
+          new C3WorkspaceConnectorAdapter(noteService, attachmentService),
+          new McpConnectorAdapter({
+            loopbackServer: loopbackMcp,
+            vault,
+            log: createSilentLogger(),
+          }),
+          new HttpWebhookConnectorAdapter({ vault, log: createSilentLogger() }),
+        ),
+        log: createSilentLogger(),
+      });
+
+      try {
+        const customConn = await connectorService.createConnector({
+          ownerId: alice,
+          slug: 'pg-webhook',
+          name: 'PG Webhook',
+          kind: 'http_webhook',
+          description: 'PostgreSQL persisted webhook',
+          config: { url: 'https://hooks.example.com/pg-test', method: 'POST' },
+          headers: { 'X-Pg-Secret': 'pg-top-secret-header-value' },
+          approvalPolicy: 'require_approval',
+        });
+        expect(customConn.headerKeys).toEqual(['X-Pg-Secret']);
+
+        // Confirm encrypted ciphertext in PostgreSQL (never plaintext).
+        const rawConnRow = await prisma.pool.query<{ encrypted_headers: string | null }>(
+          `SELECT encrypted_headers FROM connectors WHERE id = $1::uuid AND owner_id = $2`,
+          [customConn.connector.id, alice],
+        );
+        const connCipher = rawConnRow.rows[0]?.encrypted_headers ?? '';
+        expect(connCipher).toStartWith('v1:');
+        expect(connCipher).not.toContain('pg-top-secret-header-value');
+
+        // Duplicate slug conflict for same Owner; Bob cannot access or delete Alice's connector.
+        await expect(
+          connectorService.createConnector({
+            ownerId: alice,
+            slug: 'pg-webhook',
+            name: 'Dup',
+            kind: 'http_webhook',
+            config: { url: 'https://hooks.example.com/dup' },
+          }),
+        ).rejects.toBeInstanceOf(ConnectorSlugConflictError);
+        await expect(
+          repo.getConnectorById({ ownerId: bob, connectorId: customConn.connector.id }),
+        ).rejects.toBeInstanceOf(ConnectorNotFoundError);
+
+        // Built-in connectors are protected from deletion.
+        if (c3Connector) {
+          await expect(
+            connectorService.deleteConnector({ ownerId: alice, connectorId: c3Connector.id }),
+          ).rejects.toBeInstanceOf(BuiltinConnectorProtectedError);
+        }
+
+        // Persist & update a ToolApproval row in PostgreSQL with joined handle/connector fields and Owner isolation.
+        const approvalThread = await orchestration.createThread({
+          ownerId: alice,
+          title: 'PG Approval Thread',
+        });
+        const { run: approvalRun } = await orchestration.startRun({
+          ownerId: alice,
+          threadId: approvalThread.id,
+          content: '@builder draft quick note',
+        });
+        await orchestration.waitForRun(approvalRun.id);
+
+        const seededAgents = await service.listAgents({ ownerId: alice });
+        const builderAgent = seededAgents.find((a) => String(a.handle) === 'builder');
+        const createdApproval = await repo.createToolApproval({
+          ownerId: alice,
+          id: parseToolApprovalId(randomUUID()),
+          runId: approvalRun.id,
+          agentId: builderAgent?.id ?? null,
+          agentHandle: 'builder',
+          connectorId: c3Connector?.id ?? null,
+          connectorSlug: 'c3-workspace',
+          connectorName: 'C3 Workspace',
+          toolName: 'notes_create',
+          argumentsJson: { title: 'PG Persisted Note', body: 'Hello Postgres' },
+          now: new Date(),
+        });
+        expect(createdApproval.status).toBe('pending');
+        expect(createdApproval.agentHandle).toBe('builder');
+        expect(createdApproval.connectorSlug).toBe('c3-workspace');
+        expect(createdApproval.connectorName).toBe('C3 Workspace');
+
+        const updatedApproval = await repo.updateToolApproval({
+          ownerId: alice,
+          approvalId: createdApproval.id,
+          status: 'approved',
+          decisionNote: 'Verified in PG test',
+          resultJson: { note_id: 'note-1' },
+          decidedAt: new Date(),
+        });
+        expect(updatedApproval.status).toBe('approved');
+        expect(updatedApproval.decisionNote).toBe('Verified in PG test');
+        expect(updatedApproval.resultJson).toEqual({ note_id: 'note-1' });
+
+        // Bob cannot read Alice's ToolApproval.
+        await expect(
+          repo.getToolApprovalById({ ownerId: bob, approvalId: createdApproval.id }),
+        ).rejects.toBeInstanceOf(ToolApprovalNotFoundError);
+
+        await connectorService.deleteConnector({
+          ownerId: alice,
+          connectorId: customConn.connector.id,
+        });
+        await orchestration.deleteThread({ ownerId: alice, threadId: approvalThread.id });
+      } finally {
+        await loopbackMcp.close();
+      }
 
       // Deleting Alice's thread cascades cleanly.
       await orchestration.deleteThread({ ownerId: alice, threadId: thread.id });

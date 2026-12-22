@@ -6,6 +6,8 @@ import type { AgentHqRepository } from './modules/agent-hq/domain/agent-hq.repos
 import type { AgentRunEventBus } from './modules/agent-hq/domain/agent-run-event.bus';
 import type { LlmProviderPort } from './modules/agent-hq/domain/llm-provider.port';
 import { SecretVault } from './modules/agent-hq/domain/secret-vault';
+import type { SsrfGuardOptions } from './modules/agent-hq/domain/ssrf-guard';
+import type { LoopbackMcpServer } from './modules/agent-hq/infrastructure/loopback-mcp.server';
 import { AttachmentModule } from './modules/attachment/attachment.module';
 import {
   type AttachmentRepository,
@@ -60,6 +62,8 @@ export interface AppModuleOptions {
   readonly agentLlmProvider?: LlmProviderPort | undefined;
   readonly agentRunEventBus?: AgentRunEventBus | undefined;
   readonly secretVault?: SecretVault | undefined;
+  readonly loopbackMcpServer?: LoopbackMcpServer | undefined;
+  readonly connectorSsrfOptions?: SsrfGuardOptions | undefined;
   readonly idempotencyStore: IdempotencyStore;
   readonly prismaService?: PrismaService | undefined;
   readonly verifier?: AuthVerifier | undefined;
@@ -112,6 +116,24 @@ export class AppModule {
       log: options.log.child({ module: 'attachment' }),
     });
     const secretVault = options.secretVault ?? new SecretVault(options.cfg.agentEncryptionKey);
+    const noteModule = NoteModule.register({
+      repository: options.noteRepository,
+      exporter: options.noteExporter,
+      importRepository: options.noteImportRepository,
+      importWakeNotifier: options.noteImportWakeNotifier,
+      importEventSource: options.noteImportEventSource,
+      attachmentCleanup: noteAttachmentCleanup,
+      eventBus: noteEventBus,
+    });
+    const attachmentModule = AttachmentModule.register({
+      noteRepository: options.noteRepository,
+      attachmentRepository,
+      objectStorage,
+      eventBus: noteEventBus,
+      objectCleanup,
+      pendingTtlMs: options.cfg.attachmentPendingTtlMs,
+      cleanupIntervalMs: options.cfg.attachmentCleanupIntervalMs,
+    });
 
     return {
       module: AppModule,
@@ -123,29 +145,15 @@ export class AppModule {
           demoCredentials: options.demoCredentials,
           mountLocalTokenRoute: options.mountLocalTokenRoute,
         }),
-        NoteModule.register({
-          repository: options.noteRepository,
-          exporter: options.noteExporter,
-          importRepository: options.noteImportRepository,
-          importWakeNotifier: options.noteImportWakeNotifier,
-          importEventSource: options.noteImportEventSource,
-          attachmentCleanup: noteAttachmentCleanup,
-          eventBus: noteEventBus,
-        }),
-        AttachmentModule.register({
-          noteRepository: options.noteRepository,
-          attachmentRepository,
-          objectStorage,
-          eventBus: noteEventBus,
-          objectCleanup,
-          pendingTtlMs: options.cfg.attachmentPendingTtlMs,
-          cleanupIntervalMs: options.cfg.attachmentCleanupIntervalMs,
-        }),
+        noteModule,
+        attachmentModule,
         AgentHqModule.register({
           repository: options.agentHqRepository,
           llmProvider: options.agentLlmProvider,
           eventBus: options.agentRunEventBus,
           secretVault,
+          loopbackMcpServer: options.loopbackMcpServer,
+          connectorSsrfOptions: options.connectorSsrfOptions,
           defaultLlm: {
             provider: options.cfg.aiProvider,
             baseUrl: options.cfg.aiBaseUrl,
@@ -157,6 +165,8 @@ export class AppModule {
       controllers: [HealthController],
       providers: sharedProviders,
       exports: [
+        noteModule,
+        attachmentModule,
         APP_CONFIG_TOKEN,
         APP_LOGGER_TOKEN,
         FEATURE_FLAGS_TOKEN,

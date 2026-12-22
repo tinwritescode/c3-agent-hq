@@ -415,6 +415,61 @@ export const zConnectorListResponseDto = z.object({
     }))
 });
 
+export const zCreateConnectorDto = z.object({
+    slug: z.string().min(2).check(maxCodePoints(32)),
+    name: z.string().min(1).check(maxCodePoints(80)),
+    kind: z.enum(['mcp_http', 'http_webhook']),
+    description: z.string().check(maxCodePoints(500)).optional(),
+    config: z.record(z.string(), z.unknown()),
+    headers: z.record(z.string(), z.string()).optional(),
+    approval_policy: z.enum(['auto', 'require_approval']).optional(),
+    enabled: z.boolean().optional()
+});
+
+export const zConnectorResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    slug: z.string(),
+    name: z.string(),
+    kind: z.enum([
+        'c3_workspace',
+        'mcp_http',
+        'http_webhook'
+    ]),
+    description: z.string(),
+    config: z.record(z.string(), z.unknown()),
+    header_keys: z.array(z.string()),
+    approval_policy: z.enum(['auto', 'require_approval']),
+    enabled: z.boolean(),
+    is_builtin: z.boolean(),
+    created_at: z.string(),
+    updated_at: z.string()
+});
+
+export const zUpdateConnectorDto = z.object({
+    name: z.string().min(1).check(maxCodePoints(80)).optional(),
+    description: z.string().check(maxCodePoints(500)).optional(),
+    config: z.record(z.string(), z.unknown()).optional(),
+    headers: z.record(z.string(), z.string()).optional(),
+    clear_headers: z.boolean().optional(),
+    approval_policy: z.enum(['auto', 'require_approval']).optional(),
+    enabled: z.boolean().optional()
+});
+
+export const zConnectorTestResponseDto = z.object({
+    ok: z.boolean(),
+    connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    status_code: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+    latency_ms: z.int().gte(-9007199254740991).lte(9007199254740991),
+    message: z.string(),
+    tools: z.array(z.object({
+        name: z.string(),
+        description: z.string(),
+        mutating: z.boolean(),
+        parameters_schema: z.record(z.string(), z.unknown())
+    }))
+});
+
 export const zOwnerLlmSettingsResponseDto = z.object({
     provider: z.enum(['mock', 'openai_compatible']),
     base_url: z.string(),
@@ -564,7 +619,10 @@ export const zAgentThreadDetailResponseDto = z.object({
         run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
         owner_id: z.string(),
         agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
         connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        connector_slug: z.string().nullable(),
+        connector_name: z.string().nullable(),
         tool_name: z.string(),
         arguments: z.record(z.string(), z.unknown()),
         status: z.enum([
@@ -837,7 +895,10 @@ export const zAgentRunEventDto = z.union([
             run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
             owner_id: z.string(),
             agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            agent_handle: z.string().nullable(),
             connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            connector_slug: z.string().nullable(),
+            connector_name: z.string().nullable(),
             tool_name: z.string(),
             arguments: z.record(z.string(), z.unknown()),
             status: z.enum([
@@ -862,7 +923,10 @@ export const zAgentRunEventDto = z.union([
             run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
             owner_id: z.string(),
             agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            agent_handle: z.string().nullable(),
             connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+            connector_slug: z.string().nullable(),
+            connector_name: z.string().nullable(),
             tool_name: z.string(),
             arguments: z.record(z.string(), z.unknown()),
             status: z.enum([
@@ -1077,7 +1141,10 @@ export const zAgentRunDetailResponseDto = z.object({
         run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
         owner_id: z.string(),
         agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
         connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        connector_slug: z.string().nullable(),
+        connector_name: z.string().nullable(),
         tool_name: z.string(),
         arguments: z.record(z.string(), z.unknown()),
         status: z.enum([
@@ -1115,6 +1182,56 @@ export const zAgentRunResponseDto = z.object({
     completed_at: z.string().nullable(),
     created_at: z.string(),
     updated_at: z.string()
+});
+
+export const zToolApprovalListResponseDto = z.object({
+    items: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        agent_handle: z.string().nullable(),
+        connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+        connector_slug: z.string().nullable(),
+        connector_name: z.string().nullable(),
+        tool_name: z.string(),
+        arguments: z.record(z.string(), z.unknown()),
+        status: z.enum([
+            'pending',
+            'approved',
+            'rejected'
+        ]),
+        decision_note: z.string(),
+        result: z.record(z.string(), z.unknown()),
+        decided_at: z.string().nullable(),
+        created_at: z.string()
+    }))
+});
+
+export const zDecideToolApprovalDto = z.object({
+    note: z.string().check(maxCodePoints(500)).optional()
+});
+
+export const zToolApprovalResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    agent_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+    agent_handle: z.string().nullable(),
+    connector_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).nullable(),
+    connector_slug: z.string().nullable(),
+    connector_name: z.string().nullable(),
+    tool_name: z.string(),
+    arguments: z.record(z.string(), z.unknown()),
+    status: z.enum([
+        'pending',
+        'approved',
+        'rejected'
+    ]),
+    decision_note: z.string(),
+    result: z.record(z.string(), z.unknown()),
+    decided_at: z.string().nullable(),
+    created_at: z.string()
 });
 
 export const zBadRequestProblem = z.object({
@@ -1458,6 +1575,33 @@ export const zResetSkillResponse = zSkillResponseDto;
 
 export const zListConnectorsResponse = zConnectorListResponseDto;
 
+export const zCreateConnectorBody = zCreateConnectorDto;
+
+export const zCreateConnectorResponse = zConnectorResponseDto;
+
+export const zDeleteConnectorPath = z.object({
+    connectorId: z.uuid()
+});
+
+/**
+ * Connector deleted successfully
+ */
+export const zDeleteConnectorResponse = z.void();
+
+export const zUpdateConnectorBody = zUpdateConnectorDto;
+
+export const zUpdateConnectorPath = z.object({
+    connectorId: z.uuid()
+});
+
+export const zUpdateConnectorResponse = zConnectorResponseDto;
+
+export const zTestConnectorPath = z.object({
+    connectorId: z.uuid()
+});
+
+export const zTestConnectorResponse = zConnectorTestResponseDto;
+
 export const zGetOwnerLlmSettingsResponse = zOwnerLlmSettingsResponseDto;
 
 export const zUpdateOwnerLlmSettingsBody = zUpdateOwnerLlmSettingsDto;
@@ -1513,3 +1657,38 @@ export const zStreamAgentRunEventsPath = z.object({
  * Server-Sent Events stream for the requested Owner-scoped Agent Run
  */
 export const zStreamAgentRunEventsResponse = zAgentRunEventDto;
+
+export const zListToolApprovalsQuery = z.object({
+    run_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/).optional(),
+    status: z.enum([
+        'pending',
+        'approved',
+        'rejected'
+    ]).optional()
+});
+
+export const zListToolApprovalsResponse = zToolApprovalListResponseDto;
+
+export const zApproveToolApprovalBody = zDecideToolApprovalDto;
+
+export const zApproveToolApprovalHeaders = z.object({
+    'Idempotency-Key': z.string().min(1).check(maxCodePoints(128))
+});
+
+export const zApproveToolApprovalPath = z.object({
+    approvalId: z.uuid()
+});
+
+export const zApproveToolApprovalResponse = zToolApprovalResponseDto;
+
+export const zRejectToolApprovalBody = zDecideToolApprovalDto;
+
+export const zRejectToolApprovalHeaders = z.object({
+    'Idempotency-Key': z.string().min(1).check(maxCodePoints(128))
+});
+
+export const zRejectToolApprovalPath = z.object({
+    approvalId: z.uuid()
+});
+
+export const zRejectToolApprovalResponse = zToolApprovalResponseDto;

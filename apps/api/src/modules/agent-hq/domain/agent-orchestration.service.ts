@@ -9,6 +9,7 @@ import {
   type AgentRecord,
   normalizeAgentHandle,
   type SkillRecord,
+  ToolApprovalAlreadyDecidedError,
 } from './agent-hq.model';
 import type { AgentHqRepository } from './agent-hq.repository';
 import { SEED_AGENTS, SEED_CONNECTORS, SEED_SKILLS } from './agent-hq.seed';
@@ -37,7 +38,9 @@ import {
   toAgentRunStepJson,
   toSubAgentSpanJson,
   toToolApprovalJson,
+  type ToolApprovalId,
   type ToolApprovalRecord,
+  type ToolApprovalStatus,
   validateMaxHops,
   validateMaxSteps,
   validateMessageContent,
@@ -51,6 +54,7 @@ import type {
   LlmSubAgentFinding,
   LlmToolCallRequest,
   LlmToolDefinition,
+  LlmToolResultSummary,
 } from './llm-provider.port';
 import { detectImplicitHandoff, parseAgentMentions, parseSkillInvocations } from './mention-parser';
 import type { SecretVault } from './secret-vault';
@@ -115,6 +119,13 @@ export type ToolExecutionOutcome =
       readonly errorMessage: string;
     };
 
+export interface ApprovedToolExecutionResult {
+  readonly ok: boolean;
+  readonly output: Readonly<Record<string, unknown>>;
+  readonly summary: string;
+  readonly errorMessage?: string | undefined;
+}
+
 export interface ToolExecutionPort {
   listAvailableTools(params: {
     readonly ownerId: OwnerId;
@@ -122,6 +133,11 @@ export interface ToolExecutionPort {
     readonly activeSkills: readonly SkillRecord[];
   }): Promise<readonly LlmToolDefinition[]>;
   executeToolCall(ctx: ToolExecutionContext): Promise<ToolExecutionOutcome>;
+  executeApprovedToolCall(params: {
+    readonly ownerId: OwnerId;
+    readonly approval: ToolApprovalRecord;
+    readonly signal?: AbortSignal | undefined;
+  }): Promise<ApprovedToolExecutionResult>;
 }
 
 export interface AgentOrchestrationServiceDeps {
@@ -175,6 +191,18 @@ export interface CancelAgentRunCommand extends AgentHqCancellation {
   readonly ownerId: OwnerId;
   readonly runId: AgentRunId;
   readonly reason?: string | undefined;
+}
+
+export interface ListToolApprovalsCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly runId?: AgentRunId | undefined;
+  readonly status?: ToolApprovalStatus | undefined;
+}
+
+export interface DecideToolApprovalCommand extends AgentHqCancellation {
+  readonly ownerId: OwnerId;
+  readonly approvalId: ToolApprovalId;
+  readonly note?: string | undefined;
 }
 
 interface ActiveRunState {
@@ -561,6 +589,561 @@ export class AgentOrchestrationService {
     return cancelled;
   }
 
+  async listToolApprovals(cmd: ListToolApprovalsCommand): Promise<ToolApprovalRecord[]> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    return this.repo.listToolApprovalsByOwner({
+      ownerId: cmd.ownerId,
+      runId: cmd.runId,
+      status: cmd.status,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+  }
+
+  async approveToolApproval(cmd: DecideToolApprovalCommand): Promise<ToolApprovalRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const approval = await this.repo.getToolApprovalById({
+      ownerId: cmd.ownerId,
+      approvalId: cmd.approvalId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    if (approval.status !== 'pending') {
+      throw new ToolApprovalAlreadyDecidedError(approval.status);
+    }
+
+    const run = await this.repo.getRunById({
+      ownerId: cmd.ownerId,
+      runId: approval.runId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+
+    const startMs = Date.now();
+    const execution =
+      this.toolExecutor !== undefined
+        ? await this.toolExecutor.executeApprovedToolCall({
+            ownerId: cmd.ownerId,
+            approval,
+            signal: cmd.signal,
+          })
+        : {
+            ok: false,
+            output: { error: 'Connector runtime is not configured' },
+            summary: 'Connector runtime unavailable',
+            errorMessage: 'Connector runtime is not configured',
+          };
+    const latencyMs = Math.max(1, Date.now() - startMs);
+
+    const now = this.now();
+    const decisionNote = cmd.note?.trim() ?? '';
+    const updatedApproval = await this.repo.updateToolApproval({
+      ownerId: cmd.ownerId,
+      approvalId: approval.id,
+      status: 'approved',
+      decisionNote,
+      resultJson: execution.output,
+      decidedAt: now,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+
+    const existingSteps = await this.repo.listRunStepsByRun({
+      ownerId: cmd.ownerId,
+      runId: run.id,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    let nextStepSeq =
+      existingSteps.length > 0 ? Math.max(...existingSteps.map((s) => s.sequence)) + 1 : 0;
+
+    let eventSeq = this.nextEventSeq(cmd.ownerId, run.id);
+    const publishEvent = (payload: AgentRunEventPayload): void => {
+      eventSeq += 1;
+      this.eventBus.publish(cmd.ownerId, run.id, {
+        ...payload,
+        seq: eventSeq,
+        run_id: run.id,
+        thread_id: run.threadId,
+        timestamp: formatRfc3339Utc(this.now()),
+      });
+    };
+
+    const connectorSlug = updatedApproval.connectorSlug ?? 'connector';
+    const agentHandle = updatedApproval.agentHandle ?? 'lead';
+
+    const gateStep = await this.repo.createRunStep({
+      ownerId: cmd.ownerId,
+      id: parseAgentRunStepId(randomUUID()),
+      runId: run.id,
+      sequence: nextStepSeq,
+      stepType: 'approval_gate',
+      agentId: updatedApproval.agentId,
+      targetAgentId: null,
+      agentHandle: updatedApproval.agentHandle,
+      targetAgentHandle: null,
+      connectorId: updatedApproval.connectorId,
+      toolName: updatedApproval.toolName,
+      inputJson: {
+        approval_id: updatedApproval.id,
+        decision: 'approved',
+        decision_note: decisionNote,
+      },
+      outputJson: { status: 'approved' },
+      latencyMs: 1,
+      tokenCount: 0,
+      status: 'completed',
+      now,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    nextStepSeq += 1;
+    publishEvent({ type: 'step_recorded', step: toAgentRunStepJson(gateStep) });
+
+    publishEvent({
+      type: 'approval_resolved',
+      approval: toToolApprovalJson(updatedApproval),
+    });
+
+    const toolStep = await this.repo.createRunStep({
+      ownerId: cmd.ownerId,
+      id: parseAgentRunStepId(randomUUID()),
+      runId: run.id,
+      sequence: nextStepSeq,
+      stepType: 'tool_call',
+      agentId: updatedApproval.agentId,
+      targetAgentId: null,
+      agentHandle: updatedApproval.agentHandle,
+      targetAgentHandle: null,
+      connectorId: updatedApproval.connectorId,
+      toolName: updatedApproval.toolName,
+      inputJson: {
+        connector_slug: connectorSlug,
+        arguments: updatedApproval.argumentsJson,
+      },
+      outputJson: execution.output,
+      latencyMs,
+      tokenCount: 0,
+      status: execution.ok ? 'completed' : 'failed',
+      now,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    publishEvent({ type: 'step_recorded', step: toAgentRunStepJson(toolStep) });
+
+    publishEvent({
+      type: 'tool_call',
+      agent_handle: agentHandle,
+      connector_slug: connectorSlug,
+      tool_name: updatedApproval.toolName,
+      status: execution.ok ? 'completed' : 'failed',
+      summary: execution.ok ? execution.summary : (execution.errorMessage ?? execution.summary),
+    });
+
+    if (run.status === 'awaiting_approval') {
+      const toolSummary: LlmToolResultSummary = {
+        toolName: updatedApproval.toolName,
+        connectorSlug,
+        status: execution.ok ? 'completed' : 'failed',
+        summary: execution.ok ? execution.summary : (execution.errorMessage ?? execution.summary),
+        output: execution.output,
+      };
+      this.scheduleResumeAfterApproval({
+        ownerId: cmd.ownerId,
+        run,
+        approval: updatedApproval,
+        toolResult: toolSummary,
+      });
+    }
+
+    return updatedApproval;
+  }
+
+  async rejectToolApproval(cmd: DecideToolApprovalCommand): Promise<ToolApprovalRecord> {
+    await this.ensureSeeded(cmd.ownerId, cmd);
+    const approval = await this.repo.getToolApprovalById({
+      ownerId: cmd.ownerId,
+      approvalId: cmd.approvalId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    if (approval.status !== 'pending') {
+      throw new ToolApprovalAlreadyDecidedError(approval.status);
+    }
+
+    const run = await this.repo.getRunById({
+      ownerId: cmd.ownerId,
+      runId: approval.runId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+
+    const now = this.now();
+    const decisionNote = cmd.note?.trim() ?? '';
+    const reason =
+      decisionNote !== ''
+        ? `Owner rejected tool call: ${decisionNote}`
+        : 'Owner rejected tool call';
+
+    const updatedApproval = await this.repo.updateToolApproval({
+      ownerId: cmd.ownerId,
+      approvalId: approval.id,
+      status: 'rejected',
+      decisionNote,
+      resultJson: { declined: true, reason },
+      decidedAt: now,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+
+    const existingSteps = await this.repo.listRunStepsByRun({
+      ownerId: cmd.ownerId,
+      runId: run.id,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    const nextStepSeq =
+      existingSteps.length > 0 ? Math.max(...existingSteps.map((s) => s.sequence)) + 1 : 0;
+
+    let eventSeq = this.nextEventSeq(cmd.ownerId, run.id);
+    const publishEvent = (payload: AgentRunEventPayload): void => {
+      eventSeq += 1;
+      this.eventBus.publish(cmd.ownerId, run.id, {
+        ...payload,
+        seq: eventSeq,
+        run_id: run.id,
+        thread_id: run.threadId,
+        timestamp: formatRfc3339Utc(this.now()),
+      });
+    };
+
+    const gateStep = await this.repo.createRunStep({
+      ownerId: cmd.ownerId,
+      id: parseAgentRunStepId(randomUUID()),
+      runId: run.id,
+      sequence: nextStepSeq,
+      stepType: 'approval_gate',
+      agentId: updatedApproval.agentId,
+      targetAgentId: null,
+      agentHandle: updatedApproval.agentHandle,
+      targetAgentHandle: null,
+      connectorId: updatedApproval.connectorId,
+      toolName: updatedApproval.toolName,
+      inputJson: {
+        approval_id: updatedApproval.id,
+        decision: 'rejected',
+        decision_note: decisionNote,
+      },
+      outputJson: { status: 'rejected', reason },
+      latencyMs: 1,
+      tokenCount: 0,
+      status: 'cancelled',
+      now,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+    publishEvent({ type: 'step_recorded', step: toAgentRunStepJson(gateStep) });
+
+    publishEvent({
+      type: 'approval_resolved',
+      approval: toToolApprovalJson(updatedApproval),
+    });
+
+    if (run.status === 'awaiting_approval') {
+      const toolSummary: LlmToolResultSummary = {
+        toolName: updatedApproval.toolName,
+        connectorSlug: updatedApproval.connectorSlug ?? 'connector',
+        status: 'rejected',
+        summary: reason,
+        output: { declined: true, reason },
+      };
+      this.scheduleResumeAfterApproval({
+        ownerId: cmd.ownerId,
+        run,
+        approval: updatedApproval,
+        toolResult: toolSummary,
+      });
+    }
+
+    return updatedApproval;
+  }
+
+  private nextEventSeq(ownerId: OwnerId, runId: AgentRunId): number {
+    const buffered = this.eventBus.getBufferedEvents(ownerId, runId);
+    if (buffered.length === 0) {
+      return 0;
+    }
+    return Math.max(...buffered.map((event) => event.seq));
+  }
+
+  private scheduleResumeAfterApproval(params: {
+    readonly ownerId: OwnerId;
+    readonly run: AgentRunRecord;
+    readonly approval: ToolApprovalRecord;
+    readonly toolResult: LlmToolResultSummary;
+  }): void {
+    const controller = new AbortController();
+    let completionPromise: Promise<void> = Promise.resolve();
+    const activeState: ActiveRunState = {
+      ownerId: params.ownerId,
+      threadId: params.run.threadId,
+      controller,
+      cancelReason: undefined,
+      get completion() {
+        return completionPromise;
+      },
+    };
+    this.activeRuns.set(params.run.id, activeState);
+
+    completionPromise = this.resumeRunAfterApproval({
+      ownerId: params.ownerId,
+      run: params.run,
+      approval: params.approval,
+      toolResult: params.toolResult,
+      activeState,
+    }).finally(() => {
+      if (this.activeRuns.get(params.run.id) === activeState) {
+        this.activeRuns.delete(params.run.id);
+      }
+    });
+  }
+
+  private async resumeRunAfterApproval(params: {
+    readonly ownerId: OwnerId;
+    readonly run: AgentRunRecord;
+    readonly approval: ToolApprovalRecord;
+    readonly toolResult: LlmToolResultSummary;
+    readonly activeState: ActiveRunState;
+  }): Promise<void> {
+    const { ownerId, approval, toolResult, activeState } = params;
+    const signal = activeState.controller.signal;
+    let currentRun = params.run;
+    let eventSeq = this.nextEventSeq(ownerId, currentRun.id);
+
+    const emit = (payload: AgentRunEventPayload): void => {
+      eventSeq += 1;
+      this.eventBus.publish(ownerId, currentRun.id, {
+        ...payload,
+        seq: eventSeq,
+        run_id: currentRun.id,
+        thread_id: currentRun.threadId,
+        timestamp: formatRfc3339Utc(this.now()),
+      });
+    };
+
+    try {
+      const [agents, allSkills, existingSteps, existingMessages] = await Promise.all([
+        this.repo.listAgents({ ownerId }),
+        this.repo.listSkills({ ownerId }),
+        this.repo.listRunStepsByRun({ ownerId, runId: currentRun.id }),
+        this.repo.listMessagesByThread({ ownerId, threadId: currentRun.threadId }),
+      ]);
+
+      let stepSequence =
+        existingSteps.length > 0 ? Math.max(...existingSteps.map((s) => s.sequence)) + 1 : 0;
+
+      const currentAgent =
+        agents.find((a) => a.id === approval.agentId) ??
+        agents.find((a) => String(a.handle) === approval.agentHandle) ??
+        agents.find((a) => a.id === currentRun.rootAgentId) ??
+        agents[0];
+
+      if (currentAgent === undefined) {
+        const now = this.now();
+        currentRun = await this.repo.updateRun({
+          ownerId,
+          runId: currentRun.id,
+          status: 'completed',
+          completedAt: now,
+          now,
+        });
+        emit({ type: 'run_completed', run: toAgentRunJson(currentRun) });
+        return;
+      }
+
+      const resumeNow = this.now();
+      const nextStepCount = currentRun.stepCount + 1;
+      currentRun = await this.repo.updateRun({
+        ownerId,
+        runId: currentRun.id,
+        status: 'running',
+        stepCount: nextStepCount,
+        now: resumeNow,
+      });
+
+      const activeSkills = this.skillResolver.resolveActiveSkills({
+        agent: currentAgent,
+        allSkills,
+        invokedSkillHandles: currentRun.activeSkillHandles,
+      });
+      const llmConfig = await this.resolveOwnerLlmConfig(ownerId);
+      const conversation: LlmChatMessage[] = existingMessages.map((msg) => ({
+        role: msg.role === 'owner' ? 'user' : msg.role === 'system' ? 'system' : 'assistant',
+        content: msg.content,
+        agentHandle: msg.agentHandle ?? undefined,
+      }));
+      conversation.push({
+        role: 'system',
+        content:
+          toolResult.status === 'rejected'
+            ? `Tool call ${toolResult.connectorSlug}.${toolResult.toolName} was declined by the Owner: ${toolResult.summary}`
+            : `Tool call ${toolResult.connectorSlug}.${toolResult.toolName} (${toolResult.status}): ${toolResult.summary}`,
+      });
+
+      emit({
+        type: 'agent_state',
+        agent_handle: String(currentAgent.handle),
+        state: 'thinking',
+        detail:
+          toolResult.status === 'rejected'
+            ? 'Acknowledging declined Tool Approval'
+            : 'Summarizing approved Connector result',
+      });
+
+      const finalMessageId = parseAgentMessageId(randomUUID());
+      const turnStartMs = Date.now();
+      let emittedResponding = false;
+
+      const turnResult = await this.llmProvider.streamAgentTurn({
+        config: llmConfig,
+        agent: currentAgent,
+        availableAgents: agents,
+        activeSkills,
+        conversation,
+        toolResults: [toolResult],
+        allowHandoff: false,
+        allowSubAgents: false,
+        hopCount: currentRun.hopCount,
+        stepCount: nextStepCount,
+        visitedHandles: [String(currentAgent.handle)],
+        signal,
+        onTokenDelta: (delta) => {
+          if (signal.aborted || delta.length === 0) {
+            return;
+          }
+          if (!emittedResponding) {
+            emittedResponding = true;
+            emit({
+              type: 'agent_state',
+              agent_handle: String(currentAgent.handle),
+              state: 'responding',
+              detail: 'Streaming post-approval response',
+            });
+          }
+          emit({
+            type: 'token_delta',
+            agent_handle: String(currentAgent.handle),
+            message_id: finalMessageId,
+            delta,
+          });
+        },
+      });
+
+      if (signal.aborted) {
+        const cancelNow = this.now();
+        const reason = activeState.cancelReason ?? 'Cancelled by Owner';
+        currentRun = await this.repo.updateRun({
+          ownerId,
+          runId: currentRun.id,
+          status: 'cancelled',
+          errorMessage: reason,
+          completedAt: cancelNow,
+          now: cancelNow,
+        });
+        emit({ type: 'run_cancelled', run: toAgentRunJson(currentRun), reason });
+        return;
+      }
+
+      const doneNow = this.now();
+      const agentMessage = await this.repo.createMessage({
+        ownerId,
+        id: finalMessageId,
+        threadId: currentRun.threadId,
+        runId: currentRun.id,
+        role: 'agent',
+        agentId: currentAgent.id,
+        targetAgentId: null,
+        agentHandle: String(currentAgent.handle),
+        targetAgentHandle: null,
+        content: turnResult.text,
+        metadataJson: {
+          token_count: turnResult.tokenCount,
+          approval_id: approval.id,
+          approval_status: approval.status,
+        },
+        now: doneNow,
+      });
+      emit({ type: 'message_created', message: toAgentMessageJson(agentMessage) });
+
+      const turnStep = await this.repo.createRunStep({
+        ownerId,
+        id: parseAgentRunStepId(randomUUID()),
+        runId: currentRun.id,
+        sequence: stepSequence,
+        stepType: 'agent_turn',
+        agentId: currentAgent.id,
+        targetAgentId: null,
+        agentHandle: String(currentAgent.handle),
+        targetAgentHandle: null,
+        connectorId: null,
+        toolName: '',
+        inputJson: {
+          agent_handle: String(currentAgent.handle),
+          resumed_from_approval_id: approval.id,
+        },
+        outputJson: {
+          message_id: agentMessage.id,
+          preview: turnResult.text.slice(0, 160),
+        },
+        latencyMs: Math.max(1, Date.now() - turnStartMs),
+        tokenCount: turnResult.tokenCount,
+        status: 'completed',
+        now: doneNow,
+      });
+      stepSequence += 1;
+      emit({ type: 'step_recorded', step: toAgentRunStepJson(turnStep) });
+
+      emit({
+        type: 'agent_state',
+        agent_handle: String(currentAgent.handle),
+        state: 'done',
+        detail: 'Turn completed',
+      });
+
+      currentRun = await this.repo.updateRun({
+        ownerId,
+        runId: currentRun.id,
+        status: 'completed',
+        stepCount: nextStepCount,
+        completedAt: doneNow,
+        now: doneNow,
+      });
+      await this.repo.updateThread({ ownerId, threadId: currentRun.threadId, now: doneNow });
+      emit({ type: 'run_completed', run: toAgentRunJson(currentRun) });
+    } catch (err) {
+      const failNow = this.now();
+      const message =
+        err instanceof Error && err.message.trim().length > 0
+          ? err.message
+          : 'Failed to resume Agent Run after Tool Approval';
+      this.log.error({ err, ownerId, runId: currentRun.id }, 'resume after approval failed');
+      currentRun = await this.repo.updateRun({
+        ownerId,
+        runId: currentRun.id,
+        status: 'failed',
+        errorMessage: message,
+        completedAt: failNow,
+        now: failNow,
+      });
+      emit({
+        type: 'run_failed',
+        run: toAgentRunJson(currentRun),
+        error_message: message,
+        guardrail_triggered: false,
+      });
+    }
+  }
+
   /**
    * Wait for an in-flight run to settle (primarily useful for deterministic unit tests and graceful shutdown).
    */
@@ -809,7 +1392,14 @@ export class AgentOrchestrationService {
           allSkills,
           invokedSkillHandles,
         });
-        const skillScope = resolveEffectiveSkillScope(activeSkills);
+        const invokedHandleSet = new Set(invokedSkillHandles.map((h) => h.toLowerCase()));
+        // Enforce strict Connector/Tool scope for custom Skills and any Skill explicitly
+        // invoked via `/skill-handle`. Passively pre-equipped starter Skills still inject
+        // their SKILL.md guidance without blocking Owner-added custom Connectors/Webhooks.
+        const scopingSkills = activeSkills.filter(
+          (skill) => !skill.isStarter || invokedHandleSet.has(String(skill.handle).toLowerCase()),
+        );
+        const skillScope = resolveEffectiveSkillScope(scopingSkills);
         const rawExternalTools = this.toolExecutor
           ? await this.toolExecutor.listAvailableTools({
               ownerId,
@@ -1116,6 +1706,29 @@ export class AgentOrchestrationService {
           turnResult.toolCalls !== undefined &&
           turnResult.toolCalls.length > 0
         ) {
+          if (turnResult.text.trim().length > 0) {
+            const introMsg = await this.repo.createMessage({
+              ownerId,
+              id: finalMessageId,
+              threadId,
+              runId: currentRun.id,
+              role: 'agent',
+              agentId: currentAgent.id,
+              targetAgentId: null,
+              agentHandle: String(currentAgent.handle),
+              targetAgentHandle: null,
+              content: turnResult.text,
+              metadataJson: {
+                kind: 'tool_invocation',
+                tools: turnResult.toolCalls.map((call) => call.toolName),
+              },
+              now: this.now(),
+            });
+            emit({ type: 'message_created', message: toAgentMessageJson(introMsg) });
+          }
+
+          const collectedToolResults: LlmToolResultSummary[] = [];
+
           for (const toolCall of turnResult.toolCalls) {
             const targetConnectorSlug = connectorSlugByTool.get(toolCall.toolName);
             if (
@@ -1162,6 +1775,13 @@ export class AgentOrchestrationService {
                 status: 'failed',
                 summary: deniedReason,
               });
+              collectedToolResults.push({
+                toolName: toolCall.toolName,
+                connectorSlug: targetConnectorSlug ?? 'skill-scope',
+                status: 'failed',
+                summary: deniedReason,
+                output: { blocked_by_skill_scope: true, error: deniedReason },
+              });
               continue;
             }
 
@@ -1171,6 +1791,7 @@ export class AgentOrchestrationService {
               state: 'using_tool',
               detail: `Calling ${toolCall.toolName}`,
             });
+            const toolStartMs = Date.now();
             const outcome = await this.toolExecutor.executeToolCall({
               ownerId,
               runId: currentRun.id,
@@ -1179,11 +1800,41 @@ export class AgentOrchestrationService {
               toolCall,
               signal,
             });
+            const toolLatencyMs = Math.max(1, Date.now() - toolStartMs);
+
             if (outcome.status === 'awaiting_approval') {
+              const gateStep = await this.repo.createRunStep({
+                ownerId,
+                id: parseAgentRunStepId(randomUUID()),
+                runId: currentRun.id,
+                sequence: stepSequence,
+                stepType: 'approval_gate',
+                agentId: currentAgent.id,
+                targetAgentId: null,
+                agentHandle: String(currentAgent.handle),
+                targetAgentHandle: null,
+                connectorId: outcome.connectorId,
+                toolName: toolCall.toolName,
+                inputJson: {
+                  approval_id: outcome.approval.id,
+                  connector_slug: outcome.connectorSlug,
+                  arguments: toolCall.args,
+                },
+                outputJson: { status: 'pending' },
+                latencyMs: toolLatencyMs,
+                tokenCount: 0,
+                status: 'awaiting_approval',
+                now: this.now(),
+              });
+              stepSequence += 1;
+              emit({ type: 'step_recorded', step: toAgentRunStepJson(gateStep) });
+
               currentRun = await this.repo.updateRun({
                 ownerId,
                 runId: currentRun.id,
                 status: 'awaiting_approval',
+                hopCount,
+                stepCount,
                 now: this.now(),
               });
               emit({
@@ -1198,6 +1849,33 @@ export class AgentOrchestrationService {
               });
               return;
             }
+
+            const toolStep = await this.repo.createRunStep({
+              ownerId,
+              id: parseAgentRunStepId(randomUUID()),
+              runId: currentRun.id,
+              sequence: stepSequence,
+              stepType: 'tool_call',
+              agentId: currentAgent.id,
+              targetAgentId: null,
+              agentHandle: String(currentAgent.handle),
+              targetAgentHandle: null,
+              connectorId: outcome.connectorId,
+              toolName: toolCall.toolName,
+              inputJson: {
+                connector_slug: outcome.connectorSlug,
+                arguments: toolCall.args,
+              },
+              outputJson:
+                outcome.status === 'completed' ? outcome.output : { error: outcome.errorMessage },
+              latencyMs: toolLatencyMs,
+              tokenCount: 0,
+              status: outcome.status === 'completed' ? 'completed' : 'failed',
+              now: this.now(),
+            });
+            stepSequence += 1;
+            emit({ type: 'step_recorded', step: toAgentRunStepJson(toolStep) });
+
             emit({
               type: 'tool_call',
               agent_handle: String(currentAgent.handle),
@@ -1206,7 +1884,79 @@ export class AgentOrchestrationService {
               status: outcome.status === 'completed' ? 'completed' : 'failed',
               summary: outcome.status === 'completed' ? outcome.summary : outcome.errorMessage,
             });
+
+            collectedToolResults.push({
+              toolName: toolCall.toolName,
+              connectorSlug: outcome.connectorSlug,
+              status: outcome.status === 'completed' ? 'completed' : 'failed',
+              summary: outcome.status === 'completed' ? outcome.summary : outcome.errorMessage,
+              output:
+                outcome.status === 'completed' ? outcome.output : { error: outcome.errorMessage },
+            });
           }
+
+          if (signal.aborted) {
+            await cancelRunNow();
+            return;
+          }
+
+          // Follow-up Agent synthesis turn using the real Connector tool results.
+          stepCount += 1;
+          currentRun = await this.repo.updateRun({
+            ownerId,
+            runId: currentRun.id,
+            hopCount,
+            stepCount,
+            now: this.now(),
+          });
+
+          const postToolStartMs = Date.now();
+          finalMessageId = parseAgentMessageId(randomUUID());
+          emittedResponding = false;
+
+          turnResult = await this.llmProvider.streamAgentTurn({
+            config: llmConfig,
+            agent: currentAgent,
+            availableAgents: agents,
+            activeSkills,
+            conversation,
+            toolResults: collectedToolResults,
+            externalTools,
+            allowHandoff: true,
+            allowSubAgents: false,
+            hopCount,
+            stepCount,
+            visitedHandles,
+            signal,
+            onTokenDelta: (delta) => {
+              if (signal.aborted || delta.length === 0) {
+                return;
+              }
+              if (!emittedResponding) {
+                emittedResponding = true;
+                emit({
+                  type: 'agent_state',
+                  agent_handle: String(currentAgent.handle),
+                  state: 'responding',
+                  detail: 'Synthesizing Connector results',
+                });
+              }
+              emit({
+                type: 'token_delta',
+                agent_handle: String(currentAgent.handle),
+                message_id: finalMessageId,
+                delta,
+              });
+            },
+          });
+
+          if (signal.aborted) {
+            await cancelRunNow();
+            return;
+          }
+
+          turnLatencyMs = Math.max(1, Date.now() - postToolStartMs);
+          turnTokenCount = turnResult.tokenCount;
         }
 
         // Determine if this turn delegates via structured handoff tool or implicit @mention.

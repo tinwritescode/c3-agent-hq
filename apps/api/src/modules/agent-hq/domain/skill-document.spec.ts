@@ -260,10 +260,19 @@ describe('Skill prompt injection and tool-scoping enforcement', () => {
           summary: `Executed ${ctx.toolCall.toolName}`,
         };
       },
+      async executeApprovedToolCall() {
+        return { ok: true, output: {}, summary: 'Approved' };
+      },
     };
 
     const probingLlm: LlmProviderPort = {
       async streamAgentTurn(req) {
+        if (req.toolResults !== undefined && req.toolResults.length > 0) {
+          return {
+            text: `Synthesized ${req.toolResults.length} tool outcome(s) with ${req.activeSkills.map((s) => `/${s.handle}`).join(', ')}.`,
+            tokenCount: 16,
+          };
+        }
         advertisedToolNames.push((req.externalTools ?? []).map((t) => t.name));
         // Even if the model tries to call a disallowed tool (`delete_note`), the orchestrator must block it!
         return {

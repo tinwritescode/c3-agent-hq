@@ -15,6 +15,12 @@ export const MAX_DESK_SLOT = 32;
 export const MAX_LLM_MODEL_RUNES = 120;
 export const MAX_LLM_BASE_URL_RUNES = 500;
 export const MAX_LLM_API_KEY_RUNES = 512;
+export const MAX_CONNECTOR_NAME_RUNES = 80;
+export const MAX_CONNECTOR_DESCRIPTION_RUNES = 500;
+export const MAX_CONNECTOR_URL_RUNES = 1000;
+export const MAX_CONNECTOR_HEADERS = 16;
+export const MAX_CONNECTOR_HEADER_NAME_RUNES = 100;
+export const MAX_CONNECTOR_HEADER_VALUE_RUNES = 2048;
 
 export const AGENT_AVATAR_KEYS = [
   'lead',
@@ -120,6 +126,71 @@ export function normalizeAgentHandle(raw: string): AgentHandle {
   return cleaned;
 }
 
+export function normalizeConnectorSlug(raw: string): ConnectorSlug {
+  const cleaned = raw.trim().toLowerCase();
+  if (!isConnectorSlug(cleaned)) {
+    throw new InvalidConnectorError(
+      `connector slug must be ${MIN_AGENT_HANDLE_LENGTH}–${MAX_AGENT_HANDLE_LENGTH} lowercase letters, numbers, or hyphens, starting with a letter`,
+    );
+  }
+  return cleaned;
+}
+
+export function validateConnectorName(raw: string): string {
+  const trimmed = raw.trim();
+  const len = countCodePoints(trimmed);
+  if (len < 1 || len > MAX_CONNECTOR_NAME_RUNES) {
+    throw new InvalidConnectorError(
+      `connector name must be between 1 and ${MAX_CONNECTOR_NAME_RUNES} characters`,
+    );
+  }
+  return trimmed;
+}
+
+export function validateConnectorDescription(raw: string): string {
+  const trimmed = raw.trim();
+  if (countCodePoints(trimmed) > MAX_CONNECTOR_DESCRIPTION_RUNES) {
+    throw new InvalidConnectorError(
+      `connector description must be at most ${MAX_CONNECTOR_DESCRIPTION_RUNES} characters`,
+    );
+  }
+  return trimmed;
+}
+
+const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9a-zA-Z]+$/;
+
+export function validateConnectorHeaders(
+  headers: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const entries = Object.entries(headers);
+  if (entries.length > MAX_CONNECTOR_HEADERS) {
+    throw new InvalidConnectorError(
+      `connector may specify at most ${MAX_CONNECTOR_HEADERS} headers`,
+    );
+  }
+  const normalized: Record<string, string> = {};
+  for (const [rawKey, rawValue] of entries) {
+    const key = rawKey.trim();
+    const value = rawValue.trim();
+    if (
+      key.length === 0 ||
+      key.length > MAX_CONNECTOR_HEADER_NAME_RUNES ||
+      !HEADER_NAME_PATTERN.test(key)
+    ) {
+      throw new InvalidConnectorError(`invalid HTTP header name "${rawKey}"`);
+    }
+    if (
+      value.length === 0 ||
+      countCodePoints(value) > MAX_CONNECTOR_HEADER_VALUE_RUNES ||
+      /[\r\n]/.test(value)
+    ) {
+      throw new InvalidConnectorError(`invalid value for HTTP header "${key}"`);
+    }
+    normalized[key] = value;
+  }
+  return normalized;
+}
+
 export function validateAgentName(raw: string): string {
   const trimmed = raw.trim();
   const len = countCodePoints(trimmed);
@@ -197,6 +268,8 @@ export type AgentHqDomainErrorKind =
   | 'not_found'
   | 'handle_conflict'
   | 'starter_skill_protected'
+  | 'conflict'
+  | 'bad_request'
   | 'invalid_handle'
   | 'invalid_field'
   | 'empty_update'
@@ -304,6 +377,62 @@ export class AgentHqAbortedError extends AgentHqDomainError {
   constructor(message = 'request timeout exceeded') {
     super(message);
     this.name = 'AgentHqAbortedError';
+  }
+}
+
+export class ConnectorNotFoundError extends AgentHqDomainError {
+  readonly kind = 'not_found' as const;
+  constructor() {
+    super('connector not found');
+    this.name = 'ConnectorNotFoundError';
+  }
+}
+
+export class ConnectorSlugConflictError extends AgentHqDomainError {
+  readonly kind = 'conflict' as const;
+  constructor(slug: string) {
+    super(`a connector with slug "${slug}" already exists`);
+    this.name = 'ConnectorSlugConflictError';
+  }
+}
+
+export class BuiltinConnectorProtectedError extends AgentHqDomainError {
+  readonly kind = 'conflict' as const;
+  constructor() {
+    super('built-in connectors cannot be deleted');
+    this.name = 'BuiltinConnectorProtectedError';
+  }
+}
+
+export class InvalidConnectorError extends AgentHqDomainError {
+  readonly kind = 'invalid_field' as const;
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidConnectorError';
+  }
+}
+
+export class ToolApprovalNotFoundError extends AgentHqDomainError {
+  readonly kind = 'not_found' as const;
+  constructor() {
+    super('tool approval not found');
+    this.name = 'ToolApprovalNotFoundError';
+  }
+}
+
+export class ToolApprovalAlreadyDecidedError extends AgentHqDomainError {
+  readonly kind = 'conflict' as const;
+  constructor(status: string) {
+    super(`tool approval was already ${status}`);
+    this.name = 'ToolApprovalAlreadyDecidedError';
+  }
+}
+
+export class MissingIdempotencyKeyError extends AgentHqDomainError {
+  readonly kind = 'bad_request' as const;
+  constructor() {
+    super('Idempotency-Key header is required for tool approval decisions');
+    this.name = 'MissingIdempotencyKeyError';
   }
 }
 

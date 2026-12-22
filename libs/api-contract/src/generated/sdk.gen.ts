@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthMeData, AuthMeErrors, AuthMeResponses, CancelAgentRunData, CancelAgentRunErrors, CancelAgentRunResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadErrors, CreateAgentThreadResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, CreateSkillData, CreateSkillErrors, CreateSkillResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteAgentThreadData, DeleteAgentThreadErrors, DeleteAgentThreadResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteSkillData, DeleteSkillErrors, DeleteSkillResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, EquipAgentSkillData, EquipAgentSkillErrors, EquipAgentSkillResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetAgentRunData, GetAgentRunErrors, GetAgentRunResponses, GetAgentThreadData, GetAgentThreadErrors, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, GetSkillData, GetSkillErrors, GetSkillResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListAgentThreadsData, ListAgentThreadsErrors, ListAgentThreadsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, ResetSkillData, ResetSkillErrors, ResetSkillResponses, SetAgentSkillsData, SetAgentSkillsErrors, SetAgentSkillsResponses, StartAgentRunData, StartAgentRunErrors, StartAgentRunResponses, StreamAgentRunEventsData, StreamAgentRunEventsErrors, StreamAgentRunEventsResponse, StreamAgentRunEventsResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UnequipAgentSkillData, UnequipAgentSkillErrors, UnequipAgentSkillResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses, UpdateSkillData, UpdateSkillErrors, UpdateSkillResponses } from './types.gen';
+import type { ApproveToolApprovalData, ApproveToolApprovalErrors, ApproveToolApprovalResponses, AuthMeData, AuthMeErrors, AuthMeResponses, CancelAgentRunData, CancelAgentRunErrors, CancelAgentRunResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, CreateAgentThreadData, CreateAgentThreadErrors, CreateAgentThreadResponses, CreateConnectorData, CreateConnectorErrors, CreateConnectorResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, CreateSkillData, CreateSkillErrors, CreateSkillResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteAgentThreadData, DeleteAgentThreadErrors, DeleteAgentThreadResponses, DeleteConnectorData, DeleteConnectorErrors, DeleteConnectorResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteSkillData, DeleteSkillErrors, DeleteSkillResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, EquipAgentSkillData, EquipAgentSkillErrors, EquipAgentSkillResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetAgentRunData, GetAgentRunErrors, GetAgentRunResponses, GetAgentThreadData, GetAgentThreadErrors, GetAgentThreadResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, GetOwnerLlmSettingsData, GetOwnerLlmSettingsErrors, GetOwnerLlmSettingsResponses, GetSkillData, GetSkillErrors, GetSkillResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListAgentsData, ListAgentsErrors, ListAgentsResponses, ListAgentThreadsData, ListAgentThreadsErrors, ListAgentThreadsResponses, ListConnectorsData, ListConnectorsErrors, ListConnectorsResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListSkillsData, ListSkillsErrors, ListSkillsResponses, ListToolApprovalsData, ListToolApprovalsErrors, ListToolApprovalsResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, RejectToolApprovalData, RejectToolApprovalErrors, RejectToolApprovalResponses, ResetSkillData, ResetSkillErrors, ResetSkillResponses, SetAgentSkillsData, SetAgentSkillsErrors, SetAgentSkillsResponses, StartAgentRunData, StartAgentRunErrors, StartAgentRunResponses, StreamAgentRunEventsData, StreamAgentRunEventsErrors, StreamAgentRunEventsResponse, StreamAgentRunEventsResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, TestConnectorData, TestConnectorErrors, TestConnectorResponses, UnequipAgentSkillData, UnequipAgentSkillErrors, UnequipAgentSkillResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateConnectorData, UpdateConnectorErrors, UpdateConnectorResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateOwnerLlmSettingsData, UpdateOwnerLlmSettingsErrors, UpdateOwnerLlmSettingsResponses, UpdateSkillData, UpdateSkillErrors, UpdateSkillResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -395,6 +395,58 @@ export const listConnectors = <ThrowOnError extends boolean = false>(options?: O
 });
 
 /**
+ * Create a custom MCP or HTTP Webhook Connector
+ *
+ * Creates a custom Owner-scoped Streamable HTTP MCP or HTTP Webhook Connector with SSRF-checked URL, approval policy, and AES-256-GCM encrypted auth headers.
+ */
+export const createConnector = <ThrowOnError extends boolean = false>(options: Options<CreateConnectorData, ThrowOnError>): RequestResult<CreateConnectorResponses, CreateConnectorErrors, ThrowOnError> => (options.client ?? client).post<CreateConnectorResponses, CreateConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a custom Connector
+ *
+ * Deletes a custom Connector owned by the authenticated principal. Built-in Connectors (C3 Workspace, Ops MCP Server) are protected.
+ */
+export const deleteConnector = <ThrowOnError extends boolean = false>(options: Options<DeleteConnectorData, ThrowOnError>): RequestResult<DeleteConnectorResponses, DeleteConnectorErrors, ThrowOnError> => (options.client ?? client).delete<DeleteConnectorResponses, DeleteConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors/{connectorId}',
+    ...options
+});
+
+/**
+ * Update a Connector
+ *
+ * Updates Connector configuration, approval policy (auto vs require_approval), enabled state, or encrypted authentication headers.
+ */
+export const updateConnector = <ThrowOnError extends boolean = false>(options: Options<UpdateConnectorData, ThrowOnError>): RequestResult<UpdateConnectorResponses, UpdateConnectorErrors, ThrowOnError> => (options.client ?? client).patch<UpdateConnectorResponses, UpdateConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors/{connectorId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Test Connector connectivity and discover tools
+ *
+ * Performs a live connection check against the Connector — probing C3 Workspace, discovering MCP tools over Streamable HTTP, or testing an SSRF-checked HTTP Webhook.
+ */
+export const testConnector = <ThrowOnError extends boolean = false>(options: Options<TestConnectorData, ThrowOnError>): RequestResult<TestConnectorResponses, TestConnectorErrors, ThrowOnError> => (options.client ?? client).post<TestConnectorResponses, TestConnectorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/connectors/{connectorId}/test',
+    ...options
+});
+
+/**
  * Get Owner LLM provider settings
  *
  * Returns the active LLM provider, base URL, model, and masked API key summary for the authenticated Owner without ever exposing plaintext secrets.
@@ -514,4 +566,45 @@ export const streamAgentRunEvents = <ThrowOnError extends boolean = false>(optio
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/agent-runs/{runId}/events',
     ...options
+});
+
+/**
+ * List Tool Approvals for the authenticated Owner
+ *
+ * Returns Owner-scoped HITL Tool Approvals, optionally filtered by Agent Run or approval status.
+ */
+export const listToolApprovals = <ThrowOnError extends boolean = false>(options?: Options<ListToolApprovalsData, ThrowOnError>): RequestResult<ListToolApprovalsResponses, ListToolApprovalsErrors, ThrowOnError> => (options?.client ?? client).get<ListToolApprovalsResponses, ListToolApprovalsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-approvals',
+    ...options
+});
+
+/**
+ * Approve a pending Tool Approval and resume the Agent Run
+ *
+ * Requires an Idempotency-Key header. Executes the approved Connector tool call once, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved and tool_call SSE events, and resumes the Agent Run to completion.
+ */
+export const approveToolApproval = <ThrowOnError extends boolean = false>(options: Options<ApproveToolApprovalData, ThrowOnError>): RequestResult<ApproveToolApprovalResponses, ApproveToolApprovalErrors, ThrowOnError> => (options.client ?? client).post<ApproveToolApprovalResponses, ApproveToolApprovalErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-approvals/{approvalId}/approve',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reject a pending Tool Approval and resume the Agent Run gracefully
+ *
+ * Requires an Idempotency-Key header. Declines the pending Connector tool call without executing it, replays the exact decision on duplicate Idempotency-Key retries, emits approval_resolved over SSE, and resumes the Agent Run so the Agent responds gracefully.
+ */
+export const rejectToolApproval = <ThrowOnError extends boolean = false>(options: Options<RejectToolApprovalData, ThrowOnError>): RequestResult<RejectToolApprovalResponses, RejectToolApprovalErrors, ThrowOnError> => (options.client ?? client).post<RejectToolApprovalResponses, RejectToolApprovalErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tool-approvals/{approvalId}/reject',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

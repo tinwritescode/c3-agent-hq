@@ -37,10 +37,8 @@ import { NoteDomainError, parseOwnerId } from '../../note/domain/note.model';
 import {
   AgentHqDomainError,
   type AgentJson,
-  type ConnectorJson,
   type OwnerLlmSettingsJson,
   toAgentJson,
-  toConnectorJson,
   toOwnerLlmSettingsJson,
 } from '../domain/agent-hq.model';
 import { AgentHqService } from '../domain/agent-hq.service';
@@ -50,7 +48,6 @@ import {
   AgentListResponseDto,
   AgentResponseDto,
   AgentSkillParamDto,
-  ConnectorListResponseDto,
   CreateAgentDto,
   OwnerLlmSettingsResponseDto,
   SetAgentSkillsDto,
@@ -104,8 +101,14 @@ export function mapAgentHqDomainError(
         });
       case 'handle_conflict':
       case 'starter_skill_protected':
+      case 'conflict':
         return new ProblemDetailsException({
           status: HttpStatus.CONFLICT,
+          detail: err.message,
+        });
+      case 'bad_request':
+        return new ProblemDetailsException({
+          status: HttpStatus.BAD_REQUEST,
           detail: err.message,
         });
       case 'invalid_handle':
@@ -403,47 +406,6 @@ export class AgentsController {
         signal: cancellation.signal,
         timeoutMs: cancellation.timeoutMs,
       });
-    } catch (err) {
-      throw mapAgentHqDomainError(err, this.log);
-    }
-  }
-}
-
-/**
- * Owner-scoped Connector stations endpoints (C3 TS Extension — ADR 0007, ADR 0012).
- */
-@ApiTags('Agent HQ')
-@RequireBearerAuth()
-@Controller('/api/v1/connectors')
-export class ConnectorsController {
-  constructor(
-    private readonly service: AgentHqService,
-    @Optional()
-    @Inject(APP_LOGGER_TOKEN)
-    private readonly log?: AppLogger,
-  ) {}
-
-  @Get()
-  @TsExtension()
-  @ApiOperation({
-    operationId: 'list-connectors',
-    summary: 'List Connectors in the Owner workspace',
-    description:
-      'Idempotently seeds built-in Connectors (C3 Workspace and Ops MCP Server) on first access and returns all Connectors with masked auth header keys only.',
-  })
-  @ApiOkResponse({ type: ConnectorListResponseDto })
-  async list(
-    @CurrentPrincipal() principal: Principal,
-    @Req() req: Request,
-  ): Promise<{ items: ConnectorJson[] }> {
-    try {
-      const cancellation = getRequestCancellation(req);
-      const connectors = await this.service.listConnectors({
-        ownerId: parseOwnerId(principal.user_id),
-        signal: cancellation.signal,
-        timeoutMs: cancellation.timeoutMs,
-      });
-      return { items: connectors.map(toConnectorJson) };
     } catch (err) {
       throw mapAgentHqDomainError(err, this.log);
     }

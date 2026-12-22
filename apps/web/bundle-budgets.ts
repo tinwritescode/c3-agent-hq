@@ -36,8 +36,9 @@ export default {
     // Edit Conflict host, and live Note Events (hey-api's SSE client in @c3/api-contract)
     // alongside the shared design system and theme switcher. The Note composer and the search
     // bar have their own icons, frames and field counts. Includes shared `@c3/api-contract`
-    // Agent HQ + orchestration operation schemas and SiteHeader nav links.
-    '/notes/': 218,
+    // Agent HQ (orchestration, SKILL.md, Connectors, and Tool Approval) schemas and SiteHeader
+    // nav links.
+    '/notes/': 219,
     // Composes NoteDetail (with edit/delete dialogs, remote-deletion alert, Unsynced Note
     // temporary-id sync, and offline Edit Conflict recovery), NoteAttachments (presigned upload
     // UI and private expiring view links), and live Note Events (hey-api's SSE client in
@@ -46,9 +47,10 @@ export default {
     '/notes/$noteId': 209,
     // Bundles the CSV/JSON import parser, polling UI, and live Note Events (including
     // import.finished and Attachment event schemas in @c3/api-contract/zod) on top of the
-    // shared design system, theme switcher, and offline shell/IndexedDB persistence hooks. The file drop zone, the
-    // progress bar and the status badges come from the design system. Includes shared
-    // `@c3/api-contract/zod` Agent HQ + orchestration schemas and SiteHeader nav links.
-    '/notes/import': 207,
+    // shared design system, theme switcher, and offline shell/IndexedDB persistence hooks. The
+    // file drop zone, the progress bar and the status badges come from the design system.
+    // Includes shared `@c3/api-contract/zod` Agent HQ (orchestration, SKILL.md, Connectors, and
+    // Tool Approval) schemas and SiteHeader nav links.
+    '/notes/import': 208,
   },
 } satisfies Budgets;

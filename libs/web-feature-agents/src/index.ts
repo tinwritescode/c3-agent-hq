@@ -1,5 +1,6 @@
 export type { AgentHqWorkspaceProps } from './agent-hq-workspace';
 export { AgentHqWorkspaceHost } from './agent-hq-workspace-host';
+export { ConnectorDrawer, type ConnectorDrawerProps } from './connector-drawer';
 export { LiveTracePanel, type LiveTracePanelProps } from './live-trace-panel';
 export {
   type MissionChatMentionPrefill,
@@ -11,6 +12,7 @@ export type { AgentVisualActivity, PixelHqSelection } from './pixel-hq/office-si
 export type { PixelHqStageProps } from './pixel-hq/pixel-hq-stage';
 export { PixelHqStageHost } from './pixel-hq/pixel-hq-stage-host';
 export type { SkillShelfDrawerProps } from './skill-shelf-drawer';
+export { ToolApprovalCard, type ToolApprovalCardProps } from './tool-approval-card';
 export {
   type AgentLiveHandoff,
   type AgentLivePhase,

@@ -1017,6 +1017,183 @@ export type ConnectorListResponseDto = {
     }>;
 };
 
+export type CreateConnectorDto = {
+    /**
+     * Unique Connector slug per Owner
+     */
+    slug: string;
+    /**
+     * Human-readable Connector display name
+     */
+    name: string;
+    /**
+     * Custom Connector transport tier (mcp_http or http_webhook)
+     */
+    kind: 'mcp_http' | 'http_webhook';
+    /**
+     * Optional description of the Connector capabilities
+     */
+    description?: string;
+    /**
+     * Non-secret Connector configuration (must include valid public url)
+     */
+    config: {
+        [key: string]: unknown;
+    };
+    /**
+     * Write-only authentication headers encrypted at rest with AES-256-GCM; values are never returned
+     */
+    headers?: {
+        [key: string]: string;
+    };
+    /**
+     * Tool Approval policy governing tool calls on this Connector
+     */
+    approval_policy?: 'auto' | 'require_approval';
+    /**
+     * Whether this Connector is enabled (default true)
+     */
+    enabled?: boolean;
+};
+
+export type ConnectorResponseDto = {
+    /**
+     * Unique Connector UUID
+     */
+    id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Unique Connector slug per Owner
+     */
+    slug: string;
+    /**
+     * Display name of the Connector
+     */
+    name: string;
+    /**
+     * Connector transport tier
+     */
+    kind: 'c3_workspace' | 'mcp_http' | 'http_webhook';
+    /**
+     * Short description of the tools this Connector provides
+     */
+    description: string;
+    /**
+     * Non-secret Connector configuration metadata
+     */
+    config: {
+        [key: string]: unknown;
+    };
+    /**
+     * Names of encrypted auth headers configured on this Connector (values are never returned)
+     */
+    header_keys: Array<string>;
+    /**
+     * Tool Approval policy governing tool calls on this Connector
+     */
+    approval_policy: 'auto' | 'require_approval';
+    /**
+     * Whether this Connector is currently active
+     */
+    enabled: boolean;
+    /**
+     * Whether this Connector was seeded as a built-in station
+     */
+    is_builtin: boolean;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type UpdateConnectorDto = {
+    /**
+     * Updated display name
+     */
+    name?: string;
+    /**
+     * Updated description
+     */
+    description?: string;
+    /**
+     * Updated non-secret configuration fields
+     */
+    config?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Write-only replacement authentication headers encrypted at rest
+     */
+    headers?: {
+        [key: string]: string;
+    };
+    /**
+     * Set true to remove all stored encrypted authentication headers
+     */
+    clear_headers?: boolean;
+    /**
+     * Updated Tool Approval policy (auto or require_approval)
+     */
+    approval_policy?: 'auto' | 'require_approval';
+    /**
+     * Enable or disable this Connector
+     */
+    enabled?: boolean;
+};
+
+export type ConnectorTestResponseDto = {
+    /**
+     * Whether the live connection and discovery check succeeded
+     */
+    ok: boolean;
+    /**
+     * UUID of the tested Connector
+     */
+    connector_id: string;
+    /**
+     * Observed HTTP status code when applicable, or null on network/SSRF failure
+     */
+    status_code: number | null;
+    /**
+     * Measured probe round-trip latency in milliseconds
+     */
+    latency_ms: number;
+    /**
+     * Human-readable summary of the connection test outcome
+     */
+    message: string;
+    /**
+     * Tools discovered on this Connector during the live probe
+     */
+    tools: Array<{
+        /**
+         * Tool identifier exposed to Agents
+         */
+        name: string;
+        /**
+         * Human-readable description of what the tool does
+         */
+        description: string;
+        /**
+         * Whether the tool performs a write or external side effect
+         */
+        mutating: boolean;
+        /**
+         * JSON Schema describing tool input arguments
+         */
+        parameters_schema: {
+            [key: string]: unknown;
+        };
+    }>;
+};
+
 export type OwnerLlmSettingsResponseDto = {
     /**
      * Active LLM provider for this Owner
@@ -1410,9 +1587,21 @@ export type AgentThreadDetailResponseDto = {
          */
         agent_id: string | null;
         /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
          * Target Connector UUID
          */
         connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
         /**
          * Name of the tool awaiting or granted approval
          */
@@ -1923,9 +2112,21 @@ export type AgentRunEventDto = {
          */
         agent_id: string | null;
         /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
          * Target Connector UUID
          */
         connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
         /**
          * Name of the tool awaiting or granted approval
          */
@@ -1983,9 +2184,21 @@ export type AgentRunEventDto = {
          */
         agent_id: string | null;
         /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
          * Target Connector UUID
          */
         connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
         /**
          * Name of the tool awaiting or granted approval
          */
@@ -2491,9 +2704,21 @@ export type AgentRunDetailResponseDto = {
          */
         agent_id: string | null;
         /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
          * Target Connector UUID
          */
         connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
         /**
          * Name of the tool awaiting or granted approval
          */
@@ -2590,6 +2815,152 @@ export type AgentRunResponseDto = {
      * UTC last update timestamp
      */
     updated_at: string;
+};
+
+export type ToolApprovalListResponseDto = {
+    /**
+     * Owner-scoped Tool Approvals ordered newest first
+     */
+    items: Array<{
+        /**
+         * Unique Tool Approval UUID
+         */
+        id: string;
+        /**
+         * Parent Agent Run UUID
+         */
+        run_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Requesting Agent UUID
+         */
+        agent_id: string | null;
+        /**
+         * Requesting Agent @handle without leading @
+         */
+        agent_handle: string | null;
+        /**
+         * Target Connector UUID
+         */
+        connector_id: string | null;
+        /**
+         * Target Connector slug
+         */
+        connector_slug: string | null;
+        /**
+         * Target Connector display name
+         */
+        connector_name: string | null;
+        /**
+         * Name of the tool awaiting or granted approval
+         */
+        tool_name: string;
+        /**
+         * Tool call arguments presented for Owner approval
+         */
+        arguments: {
+            [key: string]: unknown;
+        };
+        /**
+         * Approval decision status
+         */
+        status: 'pending' | 'approved' | 'rejected';
+        /**
+         * Optional Owner decision note
+         */
+        decision_note: string;
+        /**
+         * Tool execution result once approved and executed
+         */
+        result: {
+            [key: string]: unknown;
+        };
+        /**
+         * UTC timestamp of Owner decision
+         */
+        decided_at: string | null;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+    }>;
+};
+
+export type DecideToolApprovalDto = {
+    /**
+     * Optional Owner decision note recorded on the Tool Approval
+     */
+    note?: string;
+};
+
+export type ToolApprovalResponseDto = {
+    /**
+     * Unique Tool Approval UUID
+     */
+    id: string;
+    /**
+     * Parent Agent Run UUID
+     */
+    run_id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Requesting Agent UUID
+     */
+    agent_id: string | null;
+    /**
+     * Requesting Agent @handle without leading @
+     */
+    agent_handle: string | null;
+    /**
+     * Target Connector UUID
+     */
+    connector_id: string | null;
+    /**
+     * Target Connector slug
+     */
+    connector_slug: string | null;
+    /**
+     * Target Connector display name
+     */
+    connector_name: string | null;
+    /**
+     * Name of the tool awaiting or granted approval
+     */
+    tool_name: string;
+    /**
+     * Tool call arguments presented for Owner approval
+     */
+    arguments: {
+        [key: string]: unknown;
+    };
+    /**
+     * Approval decision status
+     */
+    status: 'pending' | 'approved' | 'rejected';
+    /**
+     * Optional Owner decision note
+     */
+    decision_note: string;
+    /**
+     * Tool execution result once approved and executed
+     */
+    result: {
+        [key: string]: unknown;
+    };
+    /**
+     * UTC timestamp of Owner decision
+     */
+    decided_at: string | null;
+    /**
+     * UTC creation timestamp
+     */
+    created_at: string;
 };
 
 export type BadRequestProblem = {
@@ -4579,6 +4950,220 @@ export type ListConnectorsResponses = {
 
 export type ListConnectorsResponse = ListConnectorsResponses[keyof ListConnectorsResponses];
 
+export type CreateConnectorData = {
+    body: CreateConnectorDto;
+    path?: never;
+    query?: never;
+    url: '/api/v1/connectors';
+};
+
+export type CreateConnectorErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type CreateConnectorError = CreateConnectorErrors[keyof CreateConnectorErrors];
+
+export type CreateConnectorResponses = {
+    201: ConnectorResponseDto;
+};
+
+export type CreateConnectorResponse = CreateConnectorResponses[keyof CreateConnectorResponses];
+
+export type DeleteConnectorData = {
+    body?: never;
+    path: {
+        /**
+         * Connector UUID
+         */
+        connectorId: string;
+    };
+    query?: never;
+    url: '/api/v1/connectors/{connectorId}';
+};
+
+export type DeleteConnectorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteConnectorError = DeleteConnectorErrors[keyof DeleteConnectorErrors];
+
+export type DeleteConnectorResponses = {
+    /**
+     * Connector deleted successfully
+     */
+    204: void;
+};
+
+export type DeleteConnectorResponse = DeleteConnectorResponses[keyof DeleteConnectorResponses];
+
+export type UpdateConnectorData = {
+    body: UpdateConnectorDto;
+    path: {
+        /**
+         * Connector UUID
+         */
+        connectorId: string;
+    };
+    query?: never;
+    url: '/api/v1/connectors/{connectorId}';
+};
+
+export type UpdateConnectorErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type UpdateConnectorError = UpdateConnectorErrors[keyof UpdateConnectorErrors];
+
+export type UpdateConnectorResponses = {
+    200: ConnectorResponseDto;
+};
+
+export type UpdateConnectorResponse = UpdateConnectorResponses[keyof UpdateConnectorResponses];
+
+export type TestConnectorData = {
+    body?: never;
+    path: {
+        /**
+         * Connector UUID
+         */
+        connectorId: string;
+    };
+    query?: never;
+    url: '/api/v1/connectors/{connectorId}/test';
+};
+
+export type TestConnectorErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type TestConnectorError = TestConnectorErrors[keyof TestConnectorErrors];
+
+export type TestConnectorResponses = {
+    200: ConnectorTestResponseDto;
+};
+
+export type TestConnectorResponse = TestConnectorResponses[keyof TestConnectorResponses];
+
 export type GetOwnerLlmSettingsData = {
     body?: never;
     path?: never;
@@ -5046,3 +5631,188 @@ export type StreamAgentRunEventsResponses = {
 };
 
 export type StreamAgentRunEventsResponse = StreamAgentRunEventsResponses[keyof StreamAgentRunEventsResponses];
+
+export type ListToolApprovalsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Optional Agent Run UUID filter
+         */
+        run_id?: string;
+        /**
+         * Optional status filter (pending, approved, or rejected)
+         */
+        status?: 'pending' | 'approved' | 'rejected';
+    };
+    url: '/api/v1/tool-approvals';
+};
+
+export type ListToolApprovalsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListToolApprovalsError = ListToolApprovalsErrors[keyof ListToolApprovalsErrors];
+
+export type ListToolApprovalsResponses = {
+    200: ToolApprovalListResponseDto;
+};
+
+export type ListToolApprovalsResponse = ListToolApprovalsResponses[keyof ListToolApprovalsResponses];
+
+export type ApproveToolApprovalData = {
+    body: DecideToolApprovalDto;
+    headers: {
+        /**
+         * Required idempotency key preventing duplicate tool execution on retries.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Tool Approval UUID
+         */
+        approvalId: string;
+    };
+    query?: never;
+    url: '/api/v1/tool-approvals/{approvalId}/approve';
+};
+
+export type ApproveToolApprovalErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ApproveToolApprovalError = ApproveToolApprovalErrors[keyof ApproveToolApprovalErrors];
+
+export type ApproveToolApprovalResponses = {
+    200: ToolApprovalResponseDto;
+};
+
+export type ApproveToolApprovalResponse = ApproveToolApprovalResponses[keyof ApproveToolApprovalResponses];
+
+export type RejectToolApprovalData = {
+    body: DecideToolApprovalDto;
+    headers: {
+        /**
+         * Required idempotency key preventing duplicate approval decisions on retries.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Tool Approval UUID
+         */
+        approvalId: string;
+    };
+    query?: never;
+    url: '/api/v1/tool-approvals/{approvalId}/reject';
+};
+
+export type RejectToolApprovalErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type RejectToolApprovalError = RejectToolApprovalErrors[keyof RejectToolApprovalErrors];
+
+export type RejectToolApprovalResponses = {
+    200: ToolApprovalResponseDto;
+};
+
+export type RejectToolApprovalResponse = RejectToolApprovalResponses[keyof RejectToolApprovalResponses];

@@ -196,9 +196,9 @@ describe('Agent HQ SKILL.md Registry, Equipping, and /skill Invocation HTTP endp
     const restoredStarter = await parseJsonResponse(resetStarterRes, skillResponseSchema);
     expect(restoredStarter.name).toBe('Architecture & Code Review');
     expect(restoredStarter.allowed_tools).toEqual([
-      'list_notes',
-      'get_note',
-      'list_recent_incidents',
+      'notes_list',
+      'notes_get',
+      'inspect_incident_logs',
     ]);
 
     // 7. Edit & delete custom Skill cleanly.

@@ -911,6 +911,131 @@ export type ListConnectorsResponseHeaders = {
     };
 };
 
+export type CreateConnectorResponseHeaders = {
+    201: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type UpdateConnectorResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type DeleteConnectorResponseHeaders = {
+    204: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type TestConnectorResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
 export type GetOwnerLlmSettingsResponseHeaders = {
     200: {
         'X-Request-Id': string;
@@ -1162,6 +1287,107 @@ export type StreamAgentRunEventsResponseHeaders = {
         'X-Request-Id': string;
     };
     404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type ListToolApprovalsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type ApproveToolApprovalResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+        'Idempotency-Replayed'?: "true";
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type RejectToolApprovalResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+        'Idempotency-Replayed'?: "true";
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
         'X-Request-Id': string;
     };
     422: {

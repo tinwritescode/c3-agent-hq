@@ -101,7 +101,7 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
       '3. Return a crisp summary with findings, trade-offs, and open questions.',
     ].join('\n'),
     allowedConnectors: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
-    allowedTools: ['list_notes', 'get_note', 'search_notes', 'get_service_status'],
+    allowedTools: ['notes_list', 'notes_get', 'notes_search', 'service_health_check'],
   },
   {
     handle: ARCHITECTURE_REVIEW_HANDLE,
@@ -115,7 +115,7 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
       '3. Emit a prioritized checklist of blocking issues and recommended improvements.',
     ].join('\n'),
     allowedConnectors: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
-    allowedTools: ['list_notes', 'get_note', 'list_recent_incidents'],
+    allowedTools: ['notes_list', 'notes_get', 'inspect_incident_logs'],
   },
   {
     handle: NOTE_SYNTHESIZER_HANDLE,
@@ -129,7 +129,7 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
       '3. Propose saving or updating the Note through the C3 Workspace Connector.',
     ].join('\n'),
     allowedConnectors: [C3_WORKSPACE_SLUG],
-    allowedTools: ['list_notes', 'get_note', 'create_note', 'update_note'],
+    allowedTools: ['notes_list', 'notes_get', 'notes_create', 'notes_update'],
   },
   {
     handle: INCIDENT_TRIAGE_HANDLE,
@@ -144,7 +144,12 @@ export const SEED_SKILLS: readonly SeedSkillBlueprint[] = [
       '3. Document the incident brief and follow-up actions in C3 Notes.',
     ].join('\n'),
     allowedConnectors: [C3_WORKSPACE_SLUG, OPS_MCP_SLUG],
-    allowedTools: ['get_service_status', 'list_recent_incidents', 'create_note'],
+    allowedTools: [
+      'service_health_check',
+      'inspect_incident_logs',
+      'trigger_cache_flush',
+      'notes_create',
+    ],
   },
 ];
 

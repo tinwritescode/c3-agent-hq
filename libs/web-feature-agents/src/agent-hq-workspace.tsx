@@ -1,6 +1,5 @@
 import type {
   AgentResponseDto,
-  ConnectorListResponseDto,
   OwnerLlmSettingsResponseDto,
   SkillListResponseDto,
 } from '@c3/api-contract';
@@ -41,6 +40,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useId, useState } from 'react';
 
 import { formatAgentHqError, type FormattedAgentHqError } from './agent-hq-error';
+import { ConnectorDrawer } from './connector-drawer';
 import { LiveTracePanel } from './live-trace-panel';
 import { type MissionChatMentionPrefill, MissionChatPanel } from './mission-chat-panel';
 import type { ConnectorStationKind } from './pixel-hq/office-map';
@@ -51,11 +51,8 @@ import { type ToolApprovalItem, useAgentRunStream } from './use-agent-run-stream
 const SkillShelfDrawer = lazy(() => import('./skill-shelf-drawer'));
 
 type SkillItem = SkillListResponseDto['items'][number];
-type ConnectorItem = ConnectorListResponseDto['items'][number];
 type AvatarKey = AgentResponseDto['avatar_key'];
 type LlmProvider = OwnerLlmSettingsResponseDto['provider'];
-type ConnectorKind = ConnectorItem['kind'];
-type ApprovalPolicy = ConnectorItem['approval_policy'];
 
 const AVATAR_KEYS: readonly AvatarKey[] = [
   'lead',
@@ -116,34 +113,6 @@ function providerLabel(provider: LlmProvider): string {
       return m.agents_provider_openai_compatible();
     default: {
       const _exhaustive: never = provider;
-      return _exhaustive;
-    }
-  }
-}
-
-function connectorKindLabel(kind: ConnectorKind): string {
-  switch (kind) {
-    case 'c3_workspace':
-      return m.agents_connector_kind_c3_workspace();
-    case 'mcp_http':
-      return m.agents_connector_kind_mcp_http();
-    case 'http_webhook':
-      return m.agents_connector_kind_http_webhook();
-    default: {
-      const _exhaustive: never = kind;
-      return _exhaustive;
-    }
-  }
-}
-
-function approvalPolicyLabel(policy: ApprovalPolicy): string {
-  switch (policy) {
-    case 'require_approval':
-      return m.agents_connector_policy_require_approval();
-    case 'auto':
-      return m.agents_connector_policy_auto();
-    default: {
-      const _exhaustive: never = policy;
       return _exhaustive;
     }
   }
@@ -599,61 +568,6 @@ function SkillShelfSummary({
   );
 }
 
-function ConnectorStationsSummary({
-  connectors,
-  highlightedKind,
-}: {
-  readonly connectors: readonly ConnectorItem[];
-  readonly highlightedKind: ConnectorStationKind | undefined;
-}) {
-  return (
-    <Card className={highlightedKind !== undefined ? 'ring-primary ring-2' : undefined}>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle>{m.agents_connectors_heading()}</CardTitle>
-          <Badge variant="secondary">
-            {m.agents_connectors_count({ count: connectors.length })}
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {connectors.map((connector) => (
-          <div
-            key={connector.id}
-            className={`flex flex-col gap-1.5 rounded-xl border p-3 ${
-              highlightedKind === connector.kind
-                ? 'border-primary bg-primary/5'
-                : 'border-border/70'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium">{connector.name}</span>
-                <span className="text-muted-foreground font-mono text-xs">{connector.slug}</span>
-              </div>
-              <Badge
-                variant={connector.approval_policy === 'require_approval' ? 'warning' : 'success'}
-                dot
-              >
-                {approvalPolicyLabel(connector.approval_policy)}
-              </Badge>
-            </div>
-            <p className="text-muted-foreground text-xs leading-relaxed">{connector.description}</p>
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <Badge variant="secondary">{connectorKindLabel(connector.kind)}</Badge>
-              <Badge variant="outline">
-                {connector.header_keys.length > 0
-                  ? m.agents_connector_headers_count({ count: connector.header_keys.length })
-                  : m.agents_connector_no_headers()}
-              </Badge>
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
 export interface AgentHqWorkspaceProps {
   readonly extraPendingApprovals?: readonly ToolApprovalItem[] | undefined;
   readonly extraActiveSkillHandles?: readonly string[] | undefined;
@@ -681,6 +595,7 @@ export default function AgentHqWorkspace({
   const [selectedThreadId, setSelectedThreadId] = useState<string | undefined>(undefined);
   const [streamingRunId, setStreamingRunId] = useState<string | undefined>(undefined);
   const [selectedEntity, setSelectedEntity] = useState<PixelHqSelection | undefined>(undefined);
+  const [connectorFocusNonce, setConnectorFocusNonce] = useState(0);
   const [prefillMention, setPrefillMention] = useState<MissionChatMentionPrefill | undefined>(
     undefined,
   );
@@ -710,7 +625,9 @@ export default function AgentHqWorkspace({
   const activeRunId =
     streamingRunId ??
     (latestPersistedRun !== undefined &&
-    (latestPersistedRun.status === 'queued' || latestPersistedRun.status === 'running')
+    (latestPersistedRun.status === 'queued' ||
+      latestPersistedRun.status === 'running' ||
+      latestPersistedRun.status === 'awaiting_approval')
       ? latestPersistedRun.id
       : undefined);
 
@@ -825,6 +742,16 @@ export default function AgentHqWorkspace({
       client,
       path: { runId },
     });
+  }
+
+  function handleApprovalResolved(approval: ToolApprovalItem): void {
+    liveRun.recordApprovalResolved(approval);
+    setStreamingRunId(approval.run_id);
+    if (activeThreadId !== undefined) {
+      void queryClient.invalidateQueries({
+        queryKey: getAgentThreadQueryKey({ client, path: { threadId: activeThreadId } }),
+      });
+    }
   }
 
   const isLoading =
@@ -980,6 +907,7 @@ export default function AgentHqWorkspace({
         }}
         onSelectConnector={(kind) => {
           setSelectedEntity({ kind: 'connector', connectorKind: kind });
+          setConnectorFocusNonce((prev) => prev + 1);
           onOpenConnectors?.(kind);
         }}
         onFocusApproval={(approval) => {
@@ -988,6 +916,7 @@ export default function AgentHqWorkspace({
             kind: 'connector',
             connectorKind: matchedConnector?.kind ?? 'c3_workspace',
           });
+          setConnectorFocusNonce((prev) => prev + 1);
           onFocusApproval?.(approval);
         }}
       />
@@ -999,6 +928,7 @@ export default function AgentHqWorkspace({
           threads={threads}
           activeThreadId={activeThreadId}
           messages={liveRun.messages}
+          toolApprovals={mergedToolApprovals}
           streamingMessage={liveRun.streamingMessage}
           isStreaming={liveRun.isStreaming}
           isStartingRun={startRunMutation.isPending || createThreadMutation.isPending}
@@ -1027,6 +957,7 @@ export default function AgentHqWorkspace({
             void handleSendMessage(content);
           }}
           onCancelRun={handleCancelRun}
+          onApprovalResolved={handleApprovalResolved}
         />
 
         <LiveTracePanel
@@ -1034,6 +965,8 @@ export default function AgentHqWorkspace({
           steps={liveRun.steps}
           subAgentSpans={liveRun.subAgentSpans}
           selectedSpanId={selectedEntity?.kind === 'sub_agent' ? selectedEntity.spanId : undefined}
+          toolApprovals={mergedToolApprovals}
+          onApprovalResolved={handleApprovalResolved}
         />
       </div>
 
@@ -1171,11 +1104,12 @@ export default function AgentHqWorkspace({
               setSkillDrawerOpen(true);
             }}
           />
-          <ConnectorStationsSummary
+          <ConnectorDrawer
             connectors={connectors}
             highlightedKind={
               selectedEntity?.kind === 'connector' ? selectedEntity.connectorKind : undefined
             }
+            focusNonce={connectorFocusNonce}
           />
         </aside>
       </div>
