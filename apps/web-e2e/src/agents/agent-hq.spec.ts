@@ -83,7 +83,7 @@ test('runs Scenario 2 (Parallel Sub-Agent Architecture Audit) with /architecture
   // Expand a Sub-Agent span to verify isolated task and rolled-up output.
   await page.getByRole('button', { name: 'Show details' }).first().click();
   await expect(page.getByText('Rolled-up output')).toBeVisible();
-  await expect(page.getByText(/Consolidated 3 isolated Sub-Agent reports/i)).toBeVisible();
+  await expect(page.getByText(/Consolidated 3 isolated Sub-Agent reports/i).first()).toBeVisible();
 
   expect(problems).toEqual([]);
 });
