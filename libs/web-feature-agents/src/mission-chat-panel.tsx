@@ -17,6 +17,11 @@ import type {
   StreamingDraftMessage,
 } from './use-agent-run-stream';
 
+export interface MissionChatMentionPrefill {
+  readonly handle: string;
+  readonly nonce: number;
+}
+
 export interface MissionChatPanelProps {
   readonly agents: readonly AgentResponseDto[];
   readonly threads: readonly AgentThreadResponseDto[];
@@ -29,6 +34,7 @@ export interface MissionChatPanelProps {
   readonly activeAgentHandle: string | undefined;
   readonly activeAgentStatus: AgentLiveStatus | undefined;
   readonly activeHandoff: AgentLiveHandoff | undefined;
+  readonly prefillMention?: MissionChatMentionPrefill | undefined;
   readonly error: FormattedAgentHqError | undefined;
   readonly onSelectThread: (threadId: string) => void;
   readonly onCreateThread: () => void;
@@ -120,6 +126,7 @@ export function MissionChatPanel({
   activeAgentHandle,
   activeAgentStatus,
   activeHandoff,
+  prefillMention,
   error,
   onSelectThread,
   onCreateThread,
@@ -132,6 +139,16 @@ export function MissionChatPanel({
   const [draft, setDraft] = useState('');
   const [caretPos, setCaretPos] = useState(0);
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0);
+  const [appliedPrefillNonce, setAppliedPrefillNonce] = useState(0);
+
+  if (prefillMention !== undefined && prefillMention.nonce !== appliedPrefillNonce) {
+    const targetPrefix = `@${prefillMention.handle} `;
+    const stripped = draft.replace(/^@[a-z][a-z0-9-]{1,31}\s+/i, '');
+    const next = `${targetPrefix}${stripped}`;
+    setAppliedPrefillNonce(prefillMention.nonce);
+    setDraft(next);
+    setCaretPos(next.length);
+  }
 
   const mentionMatch = useMemo(() => findActiveMentionToken(draft, caretPos), [draft, caretPos]);
 

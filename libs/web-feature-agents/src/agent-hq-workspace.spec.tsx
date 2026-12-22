@@ -223,6 +223,10 @@ test('renders seeded Agent Roster, Skill Shelf, Connector Stations, and handles 
 
   await expect.element(screen.getByText('Security Auditor')).toBeVisible();
   await expect.element(screen.getByText('@security-auditor').first()).toBeVisible();
+
+  // Clicking an Agent in the Pixel HQ HUD targets it and pre-fills @handle in Mission Chat.
+  await screen.getByRole('button', { name: 'Target @researcher in Mission Chat' }).click();
+  await expect.element(screen.getByLabelText('Mission prompt')).toHaveValue('@researcher ');
 });
 
 test('updates Owner LLM settings and shows masked BYOK key without exposing plaintext', async ({

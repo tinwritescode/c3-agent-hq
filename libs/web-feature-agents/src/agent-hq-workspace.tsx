@@ -35,7 +35,6 @@ import { AlertIcon, MonitorIcon, PencilIcon, TrashIcon } from '@c3/web-ui/icon';
 import { Input } from '@c3/web-ui/input';
 import { Label } from '@c3/web-ui/label';
 import { Select } from '@c3/web-ui/select';
-import { Separator } from '@c3/web-ui/separator';
 import { Skeleton } from '@c3/web-ui/skeleton';
 import { Textarea } from '@c3/web-ui/textarea';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -43,8 +42,11 @@ import { useId, useState } from 'react';
 
 import { formatAgentHqError, type FormattedAgentHqError } from './agent-hq-error';
 import { LiveTracePanel } from './live-trace-panel';
-import { MissionChatPanel } from './mission-chat-panel';
-import { useAgentRunStream } from './use-agent-run-stream';
+import { type MissionChatMentionPrefill, MissionChatPanel } from './mission-chat-panel';
+import type { ConnectorStationKind } from './pixel-hq/office-map';
+import type { PixelHqSelection } from './pixel-hq/office-simulation';
+import { PixelHqStageHost } from './pixel-hq/pixel-hq-stage-host';
+import { type ToolApprovalItem, useAgentRunStream } from './use-agent-run-stream';
 
 type SkillItem = SkillListResponseDto['items'][number];
 type ConnectorItem = ConnectorListResponseDto['items'][number];
@@ -533,9 +535,15 @@ function AgentEditorCard({
   );
 }
 
-function SkillShelfSummary({ skills }: { readonly skills: readonly SkillItem[] }) {
+function SkillShelfSummary({
+  skills,
+  highlighted,
+}: {
+  readonly skills: readonly SkillItem[];
+  readonly highlighted: boolean;
+}) {
   return (
-    <Card>
+    <Card className={highlighted ? 'ring-primary ring-2' : undefined}>
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle>{m.agents_skills_heading()}</CardTitle>
@@ -577,11 +585,13 @@ function SkillShelfSummary({ skills }: { readonly skills: readonly SkillItem[] }
 
 function ConnectorStationsSummary({
   connectors,
+  highlightedKind,
 }: {
   readonly connectors: readonly ConnectorItem[];
+  readonly highlightedKind: ConnectorStationKind | undefined;
 }) {
   return (
-    <Card>
+    <Card className={highlightedKind !== undefined ? 'ring-primary ring-2' : undefined}>
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle>{m.agents_connectors_heading()}</CardTitle>
@@ -594,7 +604,11 @@ function ConnectorStationsSummary({
         {connectors.map((connector) => (
           <div
             key={connector.id}
-            className="border-border/70 flex flex-col gap-1.5 rounded-xl border p-3"
+            className={`flex flex-col gap-1.5 rounded-xl border p-3 ${
+              highlightedKind === connector.kind
+                ? 'border-primary bg-primary/5'
+                : 'border-border/70'
+            }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -624,7 +638,21 @@ function ConnectorStationsSummary({
   );
 }
 
-export default function AgentHqWorkspace() {
+export interface AgentHqWorkspaceProps {
+  readonly extraPendingApprovals?: readonly ToolApprovalItem[] | undefined;
+  readonly extraActiveSkillHandles?: readonly string[] | undefined;
+  readonly onOpenSkills?: (() => void) | undefined;
+  readonly onOpenConnectors?: ((kind: ConnectorStationKind) => void) | undefined;
+  readonly onFocusApproval?: ((approval: ToolApprovalItem) => void) | undefined;
+}
+
+export default function AgentHqWorkspace({
+  extraPendingApprovals,
+  extraActiveSkillHandles,
+  onOpenSkills,
+  onOpenConnectors,
+  onFocusApproval,
+}: AgentHqWorkspaceProps = {}) {
   const client = useApiClient();
   const queryClient = useQueryClient();
 
@@ -634,6 +662,10 @@ export default function AgentHqWorkspace() {
   const [chatError, setChatError] = useState<FormattedAgentHqError | undefined>(undefined);
   const [selectedThreadId, setSelectedThreadId] = useState<string | undefined>(undefined);
   const [streamingRunId, setStreamingRunId] = useState<string | undefined>(undefined);
+  const [selectedEntity, setSelectedEntity] = useState<PixelHqSelection | undefined>(undefined);
+  const [prefillMention, setPrefillMention] = useState<MissionChatMentionPrefill | undefined>(
+    undefined,
+  );
 
   const agentsQuery = useQuery(listAgentsOptions({ client }));
   const skillsQuery = useQuery(listSkillsOptions({ client }));
@@ -815,6 +847,29 @@ export default function AgentHqWorkspace() {
   const connectors = connectorsQuery.data?.items ?? [];
   const llmSettings = llmQuery.data;
 
+  const mergedToolApprovals =
+    extraPendingApprovals !== undefined && extraPendingApprovals.length > 0
+      ? [
+          ...liveRun.toolApprovals,
+          ...extraPendingApprovals.filter(
+            (item) => !liveRun.toolApprovals.some((existing) => existing.id === item.id),
+          ),
+        ]
+      : liveRun.toolApprovals;
+
+  const activeSkillHandles = [
+    ...(liveRun.run?.active_skill_handles ?? []),
+    ...(extraActiveSkillHandles ?? []),
+  ];
+
+  function handleSelectAgentFromStage(agent: AgentResponseDto): void {
+    setSelectedEntity({ kind: 'agent', handle: agent.handle, agentId: agent.id });
+    setPrefillMention((prev) => ({
+      handle: agent.handle,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -871,6 +926,40 @@ export default function AgentHqWorkspace() {
         />
       ) : null}
 
+      <PixelHqStageHost
+        agents={agents}
+        connectors={connectors}
+        skillsCount={skills.length}
+        activeSkillHandles={activeSkillHandles}
+        isStreaming={liveRun.isStreaming}
+        agentStates={liveRun.agentStates}
+        activeHandoff={liveRun.activeHandoff}
+        activeToolCall={liveRun.activeToolCall}
+        subAgentSpans={liveRun.subAgentSpans}
+        toolApprovals={mergedToolApprovals}
+        selectedEntity={selectedEntity}
+        onSelectAgent={handleSelectAgentFromStage}
+        onSelectSubAgent={(spanId) => {
+          setSelectedEntity({ kind: 'sub_agent', spanId });
+        }}
+        onSelectSkills={() => {
+          setSelectedEntity({ kind: 'skills' });
+          onOpenSkills?.();
+        }}
+        onSelectConnector={(kind) => {
+          setSelectedEntity({ kind: 'connector', connectorKind: kind });
+          onOpenConnectors?.(kind);
+        }}
+        onFocusApproval={(approval) => {
+          const matchedConnector = connectors.find((item) => item.id === approval.connector_id);
+          setSelectedEntity({
+            kind: 'connector',
+            connectorKind: matchedConnector?.kind ?? 'c3_workspace',
+          });
+          onFocusApproval?.(approval);
+        }}
+      />
+
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <MissionChatPanel
           agents={agents}
@@ -888,6 +977,7 @@ export default function AgentHqWorkspace() {
               : undefined
           }
           activeHandoff={liveRun.activeHandoff}
+          prefillMention={prefillMention}
           error={chatError ?? liveRun.streamError}
           onSelectThread={(threadId) => {
             setChatError(undefined);
@@ -910,11 +1000,12 @@ export default function AgentHqWorkspace() {
           run={liveRun.run}
           steps={liveRun.steps}
           subAgentSpans={liveRun.subAgentSpans}
+          selectedSpanId={selectedEntity?.kind === 'sub_agent' ? selectedEntity.spanId : undefined}
         />
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-labelledby="agent-roster-heading" className="flex flex-col gap-4">
+        <section aria-labelledby="agent-roster-heading" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 id="agent-roster-heading" className="text-lg font-semibold tracking-tight">
               {m.agents_roster_heading()}
@@ -928,113 +1019,111 @@ export default function AgentHqWorkspace() {
               <EmptyDescription>{m.agents_roster_empty_description()}</EmptyDescription>
             </Empty>
           ) : (
-            <ul className="grid gap-4 sm:grid-cols-2">
-              {agents.map((agent) => (
-                <li key={agent.id} className="list-none">
-                  <Card className="h-full gap-4 py-5">
-                    <CardHeader className="px-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            aria-hidden="true"
-                            className={`flex size-10 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold uppercase ${avatarSwatchClass(agent.avatar_key)}`}
-                          >
-                            {agent.handle.slice(0, 2)}
+            <ul className="flex flex-col gap-2.5">
+              {agents.map((agent) => {
+                const isSelected =
+                  selectedEntity?.kind === 'agent' && selectedEntity.agentId === agent.id;
+                return (
+                  <li key={agent.id} className="list-none">
+                    <Card
+                      className={`gap-3 py-3.5 ${isSelected ? 'border-primary ring-primary/40 ring-2' : ''}`}
+                    >
+                      <CardContent className="flex flex-col gap-2.5 px-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-3">
+                            <div
+                              aria-hidden="true"
+                              className={`flex size-9 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold uppercase ${avatarSwatchClass(agent.avatar_key)}`}
+                            >
+                              {agent.handle.slice(0, 2)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="truncate text-sm font-semibold">{agent.name}</span>
+                                <span className="text-muted-foreground font-mono text-xs">
+                                  @{agent.handle}
+                                </span>
+                                <Badge variant={agent.is_seeded ? 'secondary' : 'outline'}>
+                                  {agent.is_seeded
+                                    ? m.agents_agent_seeded_badge()
+                                    : m.agents_agent_custom_badge()}
+                                </Badge>
+                              </div>
+                              <p className="text-muted-foreground text-xs">{agent.role}</p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <CardTitle className="truncate text-base">{agent.name}</CardTitle>
-                            <CardDescription className="font-mono text-xs">
-                              @{agent.handle}
-                            </CardDescription>
+
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleSelectAgentFromStage(agent)}
+                            >
+                              {m.agents_hq_selected_target_button({ handle: agent.handle })}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={m.agents_agent_edit_label({ name: agent.name })}
+                              onClick={() => setAgentForm(editFormFromAgent(agent))}
+                            >
+                              <PencilIcon />
+                              {m.agents_agent_edit_button()}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label={m.agents_agent_delete_label({ name: agent.name })}
+                              disabled={deleteMutation.isPending}
+                              onClick={() =>
+                                deleteMutation.mutate({
+                                  client,
+                                  path: { agentId: agent.id },
+                                })
+                              }
+                            >
+                              <TrashIcon />
+                              {m.agents_agent_delete_button()}
+                            </Button>
                           </div>
                         </div>
-                        <Badge variant={agent.is_seeded ? 'secondary' : 'outline'}>
-                          {agent.is_seeded
-                            ? m.agents_agent_seeded_badge()
-                            : m.agents_agent_custom_badge()}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="flex flex-1 flex-col gap-3 px-5">
-                      <p className="text-muted-foreground text-sm leading-relaxed">{agent.role}</p>
 
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <Badge variant="outline">
-                          {m.agents_agent_desk_label({ slot: agent.desk_slot + 1 })}
-                        </Badge>
-                        <Badge variant="outline">{avatarLabel(agent.avatar_key)}</Badge>
-                      </div>
-
-                      {agent.skill_handles.length > 0 ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-muted-foreground text-xs font-medium">
-                            {m.agents_agent_skills_label()}
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {agent.skill_handles.map((handle) => (
-                              <Badge key={handle} variant="secondary">
-                                /{handle}
-                              </Badge>
-                            ))}
-                          </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <Badge variant="outline">
+                            {m.agents_agent_desk_label({ slot: agent.desk_slot + 1 })}
+                          </Badge>
+                          <Badge variant="outline">{avatarLabel(agent.avatar_key)}</Badge>
+                          {agent.skill_handles.map((handle) => (
+                            <Badge key={handle} variant="secondary">
+                              /{handle}
+                            </Badge>
+                          ))}
+                          {agent.connector_slugs.map((slug) => (
+                            <Badge key={slug} variant="outline">
+                              {slug}
+                            </Badge>
+                          ))}
                         </div>
-                      ) : null}
-
-                      {agent.connector_slugs.length > 0 ? (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-muted-foreground text-xs font-medium">
-                            {m.agents_agent_connectors_label()}
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {agent.connector_slugs.map((slug) => (
-                              <Badge key={slug} variant="outline">
-                                {slug}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      ) : null}
-
-                      <Separator className="mt-auto" />
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={m.agents_agent_edit_label({ name: agent.name })}
-                          onClick={() => setAgentForm(editFormFromAgent(agent))}
-                        >
-                          <PencilIcon />
-                          {m.agents_agent_edit_button()}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={m.agents_agent_delete_label({ name: agent.name })}
-                          disabled={deleteMutation.isPending}
-                          onClick={() =>
-                            deleteMutation.mutate({
-                              client,
-                              path: { agentId: agent.id },
-                            })
-                          }
-                        >
-                          <TrashIcon />
-                          {m.agents_agent_delete_button()}
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
+                      </CardContent>
+                    </Card>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
 
         <aside className="flex flex-col gap-4">
-          <SkillShelfSummary skills={skills} />
-          <ConnectorStationsSummary connectors={connectors} />
+          <SkillShelfSummary skills={skills} highlighted={selectedEntity?.kind === 'skills'} />
+          <ConnectorStationsSummary
+            connectors={connectors}
+            highlightedKind={
+              selectedEntity?.kind === 'connector' ? selectedEntity.connectorKind : undefined
+            }
+          />
         </aside>
       </div>
     </div>

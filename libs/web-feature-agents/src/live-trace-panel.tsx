@@ -14,6 +14,7 @@ export interface LiveTracePanelProps {
   readonly run: AgentRunResponseDto | undefined;
   readonly steps: readonly AgentRunStepItem[];
   readonly subAgentSpans: readonly SubAgentSpanItem[];
+  readonly selectedSpanId?: string | undefined;
 }
 
 type RunStatus = AgentRunResponseDto['status'];
@@ -126,7 +127,7 @@ function stepTypeLabel(stepType: StepType): string {
   }
 }
 
-export function LiveTracePanel({ run, steps, subAgentSpans }: LiveTracePanelProps) {
+export function LiveTracePanel({ run, steps, subAgentSpans, selectedSpanId }: LiveTracePanelProps) {
   const [expandedSpans, setExpandedSpans] = useState<Readonly<Record<string, boolean>>>({});
 
   const totalTokens = steps.reduce((sum, step) => sum + step.token_count, 0);
@@ -197,11 +198,14 @@ export function LiveTracePanel({ run, steps, subAgentSpans }: LiveTracePanelProp
               ) : (
                 <ul className="flex flex-col gap-2">
                   {subAgentSpans.map((span) => {
-                    const expanded = expandedSpans[span.id] ?? false;
+                    const isSelected = selectedSpanId === span.id;
+                    const expanded = expandedSpans[span.id] ?? isSelected;
                     return (
                       <li
                         key={span.id}
-                        className="border-border/70 flex list-none flex-col gap-2 rounded-xl border p-3"
+                        className={`flex list-none flex-col gap-2 rounded-xl border p-3 ${
+                          isSelected ? 'border-primary bg-primary/5' : 'border-border/70'
+                        }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">

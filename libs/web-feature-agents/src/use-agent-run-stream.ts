@@ -30,6 +30,16 @@ export interface AgentLiveHandoff {
   readonly hopCount: number;
 }
 
+export type AgentLiveToolCallStatus = Extract<AgentRunEventDto, { type: 'tool_call' }>['status'];
+
+export interface AgentLiveToolCall {
+  readonly agentHandle: string;
+  readonly connectorSlug: string;
+  readonly toolName: string;
+  readonly status: AgentLiveToolCallStatus;
+  readonly summary: string;
+}
+
 export interface StreamingDraftMessage {
   readonly messageId: string;
   readonly agentHandle: string;
@@ -47,6 +57,7 @@ export interface AgentLiveSnapshot {
   readonly activeAgentHandle: string | undefined;
   readonly agentStates: Readonly<Record<string, AgentLiveStatus>>;
   readonly activeHandoff: AgentLiveHandoff | undefined;
+  readonly activeToolCall: AgentLiveToolCall | undefined;
   readonly streamingMessage: StreamingDraftMessage | undefined;
   readonly messages: readonly AgentMessageItem[];
   readonly steps: readonly AgentRunStepItem[];
@@ -130,6 +141,7 @@ function emptyState(): StreamReducerState {
     activeAgentHandle: undefined,
     agentStates: {},
     activeHandoff: undefined,
+    activeToolCall: undefined,
     streamingMessage: undefined,
     messages: [],
     steps: [],
@@ -227,6 +239,16 @@ function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): Stre
       return {
         ...state,
         activeAgentHandle: event.agent_handle,
+        activeToolCall:
+          event.status === 'running' || event.status === 'awaiting_approval'
+            ? {
+                agentHandle: event.agent_handle,
+                connectorSlug: event.connector_slug,
+                toolName: event.tool_name,
+                status: event.status,
+                summary: event.summary,
+              }
+            : undefined,
       };
     case 'approval_requested':
     case 'approval_resolved':
@@ -241,6 +263,7 @@ function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): Stre
         isStreaming: false,
         streamingMessage: undefined,
         activeHandoff: undefined,
+        activeToolCall: undefined,
       };
     case 'run_cancelled':
       return {
@@ -249,6 +272,7 @@ function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): Stre
         isStreaming: false,
         streamingMessage: undefined,
         activeHandoff: undefined,
+        activeToolCall: undefined,
       };
     case 'run_failed':
       return {
@@ -257,6 +281,7 @@ function applyRunEvent(state: StreamReducerState, event: AgentRunEventDto): Stre
         isStreaming: false,
         streamingMessage: undefined,
         activeHandoff: undefined,
+        activeToolCall: undefined,
       };
     default: {
       const _exhaustive: never = event;
@@ -295,6 +320,7 @@ function streamReducer(state: StreamReducerState, action: StreamAction): StreamR
         activeAgentHandle: undefined,
         agentStates: {},
         activeHandoff: undefined,
+        activeToolCall: undefined,
         streamingMessage: undefined,
         messages: action.detail.messages,
         steps: action.detail.steps,
@@ -313,6 +339,7 @@ function streamReducer(state: StreamReducerState, action: StreamAction): StreamR
         activeAgentHandle: action.ownerMessage.target_agent_handle ?? undefined,
         agentStates: {},
         activeHandoff: undefined,
+        activeToolCall: undefined,
         streamingMessage: undefined,
         messages: upsertById(state.messages, action.ownerMessage),
         steps: [],
@@ -327,6 +354,7 @@ function streamReducer(state: StreamReducerState, action: StreamAction): StreamR
         isStreaming: terminal ? false : state.isStreaming,
         streamingMessage: terminal ? undefined : state.streamingMessage,
         activeHandoff: terminal ? undefined : state.activeHandoff,
+        activeToolCall: terminal ? undefined : state.activeToolCall,
       };
     }
     case 'stream_open':
@@ -498,6 +526,7 @@ export function useAgentRunStream({
     activeAgentHandle: state.activeAgentHandle,
     agentStates: state.agentStates,
     activeHandoff: state.activeHandoff,
+    activeToolCall: state.activeToolCall,
     streamingMessage: state.streamingMessage,
     messages: state.messages,
     steps: state.steps,
